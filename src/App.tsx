@@ -1889,6 +1889,19 @@ export default function App() {
           ) : (
             /* VISTA PRINCIPAL DEL DRAWER */
             <>
+              {/* Logo de la aplicación */}
+              <div className="flex items-center gap-3 pb-5 mb-5 border-b border-slate-100">
+                <img
+                  src="/faviconclaro.png"
+                  alt="Traigo Logo"
+                  className="h-10 w-10 rounded-2xl object-cover shadow-soft"
+                />
+                <div>
+                  <h3 className="font-extrabold text-base text-slate-900 leading-tight">Traigo</h3>
+                  <p className="text-[11px] text-slate-400 font-semibold">Viajes & Domicilios</p>
+                </div>
+              </div>
+
               {/* Cabecera usuario */}
               <div className="flex items-center gap-4">
                 <div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand-500 to-emerald-300 grid place-items-center text-white text-2xl font-extrabold">
