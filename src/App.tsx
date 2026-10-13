@@ -1,4 +1,7 @@
+"use client";
+
 import { useState, useEffect, useRef } from "react";
+import { motion, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
@@ -318,19 +321,10 @@ export default function App() {
   const [chatInput, setChatInput] = useState<string>("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Estado del Bottom Sheet y arrastre fluido con inercia estilo Reel / TikTok
+  // Estado del Bottom Sheet y arrastre fluido con framer-motion y Snap Points reales
   const [snap, setSnap] = useState<SheetSnap>("mid");
-  const sheetRef = useRef<HTMLElement | null>(null);
-  const dragRef = useRef<{
-    startY: number;
-    startTranslateY: number;
-    lastY: number;
-    lastTime: number;
-    velocity: number;
-    moved: boolean;
-  } | null>(null);
-
-  const curTranslateYRef = useRef<number>(0);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const sheetY = useMotionValue(0);
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<Map | null>(null);
@@ -361,152 +355,94 @@ export default function App() {
   };
 
   // Puntos de snap en píxeles (translateY respecto a top: 72px)
+  // full: 85% de la pantalla | mid: 50% de la pantalla | peek: contraído
   const getSnaps = (currentMode: Mode, status: typeof confirmState, pendingOrder: PendingOrder | null) => {
-    const H = sheetRef.current ? sheetRef.current.offsetHeight : window.innerHeight - 72;
-    const vh = window.innerHeight;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const availableHeight = vh - 72; // Altura máxima que el sheet puede ocupar
 
+    // 85% de la pantalla => deja 15% arriba
+    const fullY = Math.max(0, Math.round(availableHeight * 0.15));
+    // 50% de la pantalla => deja 50% arriba
+    const midY = Math.round(availableHeight * 0.50);
+
+    // Contraído (peek): ajustado para dejar visible la sección principal según estado
+    let peekY = availableHeight - 165;
     if (currentMode === "ride") {
-      const peekY = status === "done" ? Math.max(0, H - 250) : Math.max(0, H - 155);
-      return {
-        full: 0,
-        mid: peekY,
-        peek: peekY,
-      };
+      peekY = status === "done" ? availableHeight - 250 : availableHeight - 165;
+    } else {
+      peekY = pendingOrder ? availableHeight - 280 : availableHeight - 150;
     }
-
-    // Domicilios
-    const foodMidY = pendingOrder ? Math.max(0, H - 280) : Math.max(0, Math.round(H - vh * 0.52));
 
     return {
-      full: 0,
-      mid: foodMidY,
-      peek: Math.max(0, H - 140),
+      full: fullY,
+      mid: midY,
+      peek: Math.max(midY, peekY),
     };
   };
 
-  // Posicionar el Bottom Sheet con animación suave
-  const setSheetSnap = (targetSnap: SheetSnap, animate = true) => {
+  // Posicionar el Bottom Sheet con animación de resorte usando framer-motion
+  const setSheetSnap = (targetSnap: SheetSnap, withAnimation = true) => {
     setSnap(targetSnap);
-    if (!sheetRef.current) return;
     const snaps = getSnaps(mode, confirmState, pendingFoodOrder);
     const targetY = snaps[targetSnap] ?? snaps.mid;
-    curTranslateYRef.current = targetY;
 
-    if (animate) {
-      sheetRef.current.classList.remove("dragging");
+    if (withAnimation) {
+      animate(sheetY, targetY, {
+        type: "spring",
+        damping: 32,
+        stiffness: 300,
+        mass: 0.8,
+      });
     } else {
-      sheetRef.current.classList.add("dragging");
+      sheetY.set(targetY);
     }
-
-    sheetRef.current.style.transform = `translateY(${targetY}px)`;
-    sheetRef.current.classList.toggle("is-full", targetSnap === "full");
-  };
-
-  // Event handlers con cálculo de velocidad instantánea
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest("button, input, select, textarea")) return;
-
-    const body = document.getElementById("sheet-body");
-    if (snap === "full" && body && body.scrollTop > 0) return;
-
-    dragRef.current = {
-      startY: e.clientY,
-      startTranslateY: curTranslateYRef.current,
-      lastY: e.clientY,
-      lastTime: performance.now(),
-      velocity: 0,
-      moved: false,
-    };
 
     if (sheetRef.current) {
-      try {
-        sheetRef.current.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignorar
-      }
+      sheetRef.current.classList.toggle("is-full", targetSnap === "full");
     }
   };
 
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!dragRef.current || !sheetRef.current) return;
-    const drag = dragRef.current;
-    const deltaY = e.clientY - drag.startY;
-
-    if (!drag.moved && Math.abs(deltaY) < 5) return;
-
-    const body = document.getElementById("sheet-body");
-    if (snap === "full" && body && deltaY < 0) {
-      return;
-    }
-
-    if (!drag.moved) {
-      drag.moved = true;
-      sheetRef.current.classList.add("dragging");
-    }
-
-    const now = performance.now();
-    const dt = Math.max(1, now - drag.lastTime);
-    drag.velocity = (e.clientY - drag.lastY) / dt;
-    drag.lastY = e.clientY;
-    drag.lastTime = now;
-
+  // Cálculo de snapPoints al terminar el arrastre usando posición y velocidad (inercia)
+  const handleDragEnd = (_: any, info: PanInfo) => {
     const snaps = getSnaps(mode, confirmState, pendingFoodOrder);
-    const newY = Math.min(snaps.peek + 40, Math.max(-10, drag.startTranslateY + deltaY));
-    curTranslateYRef.current = newY;
-    sheetRef.current.style.transform = `translateY(${newY}px)`;
-  };
+    const curY = sheetY.get();
+    const vy = info.velocity.y; // Velocidad del gesto en px/s
 
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (!dragRef.current || !sheetRef.current) return;
-    const drag = dragRef.current;
-    dragRef.current = null;
+    // Proyección de posición final según inercia
+    const projectedY = curY + vy * 0.16;
 
-    try {
-      sheetRef.current.releasePointerCapture(e.pointerId);
-    } catch {
-      // Ignorar
-    }
+    let targetSnap: SheetSnap = "mid";
 
-    sheetRef.current.classList.remove("dragging");
-
-    if (!drag.moved) {
-      return;
-    }
-
-    const snaps = getSnaps(mode, confirmState, pendingFoodOrder);
-    const curY = curTranslateYRef.current;
-    const v = drag.velocity;
-
-    if (v < -0.35) {
+    // Si el usuario desliza con fuerza hacia arriba (vy < -400)
+    if (vy < -400) {
       if (curY > snaps.mid + 30) {
-        setSheetSnap("mid", true);
+        targetSnap = "mid";
       } else {
-        setSheetSnap("full", true);
+        targetSnap = "full";
       }
-      return;
     }
-
-    if (v > 0.35) {
+    // Si el usuario desliza con fuerza hacia abajo (vy > 400)
+    else if (vy > 400) {
       if (curY < snaps.mid - 30) {
-        setSheetSnap("mid", true);
+        targetSnap = "mid";
       } else {
-        setSheetSnap(mode === "ride" ? "mid" : "peek", true);
+        targetSnap = "peek";
       }
-      return;
+    }
+    // Si el arrastre es lento, buscar el snap point más cercano a la posición proyectada
+    else {
+      const candidates: SheetSnap[] = ["full", "mid", "peek"];
+      targetSnap = candidates.reduce((prev, curr) => {
+        const prevDiff = Math.abs(snaps[prev] - projectedY);
+        const currDiff = Math.abs(snaps[curr] - projectedY);
+        return currDiff < prevDiff ? curr : prev;
+      }, "mid" as SheetSnap);
     }
 
-    const projectedY = curY + v * 120;
-    const candidates: SheetSnap[] = mode === "ride" ? ["full", "mid"] : ["full", "mid", "peek"];
-    const best = candidates.reduce((prev, curr) => {
-      const prevDiff = Math.abs(snaps[prev] - projectedY);
-      const currDiff = Math.abs(snaps[curr] - projectedY);
-      return currDiff < prevDiff ? curr : prev;
-    }, "mid" as SheetSnap);
-
-    setSheetSnap(best, true);
+    setSheetSnap(targetSnap, true);
   };
 
-  // Sincronizar posición del sheet al cambiar modo, estado de confirmación o pedido pendiente
+  // Sincronizar posición del sheet al cambiar modo, estado de confirmación o resize
   useEffect(() => {
     setSheetSnap(snap, false);
     const onResize = () => setSheetSnap(snap, false);
@@ -1061,41 +997,44 @@ export default function App() {
           <LocateFixed className="h-5 w-5 text-brand-600" />
         </button>
 
-        {/* BOTTOM SHEET ADAPTABLE CON ARRASTRE FLUIDO ESTILO REEL */}
-        <section
+        {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES (85%, 50%, CONTRAÍDO) */}
+        <motion.div
           ref={sheetRef}
           id="sheet"
-          className="absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col will-change-transform select-none"
           style={{
             top: "72px",
+            y: sheetY,
           }}
+          className="absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col will-change-transform select-none"
         >
-          {/* Manija táctil limpia: con solo hacer clic sube o baja enseguida */}
-          <div
+          {/* DRAG HANDLE: touch-none y select-none para no interceptar el mapa y controlar el gesto */}
+          <motion.div
             id="sheet-handle"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={0.08}
+            onDrag={(_, info) => {
+              const current = sheetY.get();
+              sheetY.set(Math.max(-10, current + info.delta.y));
+            }}
+            onDragEnd={handleDragEnd}
             onClick={() => {
               if (snap === "full") {
                 setSheetSnap("mid", true);
-              } else {
+              } else if (snap === "mid") {
                 setSheetSnap("full", true);
+              } else {
+                setSheetSnap("mid", true);
               }
             }}
-            className="pt-3 pb-3.5 cursor-pointer touch-none select-none flex items-center justify-center group"
+            className="pt-3 pb-3.5 cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center group w-full"
             aria-label="Subir o bajar panel"
           >
-            <div className="h-1.5 w-12 rounded-full bg-slate-300 group-hover:bg-slate-500 active:scale-95 transition-all" />
-          </div>
+            <div className="h-1.5 w-12 rounded-full bg-slate-300 group-hover:bg-slate-500 active:scale-95 transition-all pointer-events-none" />
+          </motion.div>
 
           <div
             id="sheet-body"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
             className={`flex-1 no-scrollbar px-4 ${mode === "ride" ? "pb-3 pt-0" : "pb-28"}`}
           >
             
@@ -1651,7 +1590,7 @@ export default function App() {
             )}
 
           </div>
-        </section>
+        </motion.div>
 
         {/* PILL / BARRA DEL CARRITO (CARGA EL CARRITO DENTRO DEL PANEL) */}
         {cartCount > 0 && mode === "food" && !viewingCart && (

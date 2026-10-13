@@ -39,11 +39,7 @@ html, body {
 }
 
 #sheet {
-  transition: transform .42s cubic-bezier(.32,.72,0,1);
   will-change: transform;
-}
-#sheet.dragging {
-  transition: none !important;
 }
 #sheet-body {
   touch-action: pan-y;
