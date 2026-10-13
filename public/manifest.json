@@ -15,7 +15,7 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/favicooscuro.png",
+      "src": "/faviconclaro.png",
       "type": "image/png",
       "sizes": "650x650",
       "purpose": "any"

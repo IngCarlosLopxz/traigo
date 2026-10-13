@@ -1892,7 +1892,7 @@ export default function App() {
               {/* Logo de la aplicación */}
               <div className="flex items-center gap-3 pb-5 mb-5 border-b border-slate-100">
                 <img
-                  src="/favicooscuro.png"
+                  src="/faviconclaro.png"
                   alt="Traigo Logo"
                   className="h-10 w-10 rounded-2xl object-cover shadow-soft"
                 />
