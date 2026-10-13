@@ -1,1 +1,32 @@
-{"data":"ewogICJuYW1lIjogImRlbGl2ZXJ5LXJpZGUtYXBwIiwKICAicHJpdmF0ZSI6IHRydWUsCiAgInZlcnNpb24iOiAiMC4wLjAiLAogICJ0eXBlIjogIm1vZHVsZSIsCiAgInNjcmlwdHMiOiB7CiAgICAiZGV2IjogInZpdGUiLAogICAgImJ1aWxkIjogInRzYyAtYiAmJiB2aXRlIGJ1aWxkIiwKICAgICJsaW50IjogIm94bGludCIsCiAgICAicHJldmlldyI6ICJ2aXRlIHByZXZpZXciCiAgfSwKICAiZGVwZW5kZW5jaWVzIjogewogICAgIkB0YWlsd2luZGNzcy92aXRlIjogIl40LjMuMyIsCiAgICAiY2xzeCI6ICJeMi4xLjEiLAogICAgImZyYW1lci1tb3Rpb24iOiAiXjE0LjEuMCIsCiAgICAibHVjaWRlLXJlYWN0IjogIl4xLjU1LjAiLAogICAgIm1hcGxpYnJlLWdsIjogIl42LjEzLjAiLAogICAgInJlYWN0IjogIl4xOS4yLjgiLAogICAgInJlYWN0LWRvbSI6ICJeMTkuMi44IiwKICAgICJ0YWlsd2luZC1tZXJnZSI6ICJeMy43LjAiLAogICAgInRhaWx3aW5kY3NzIjogIl40LjMuMyIKICB9LAogICJkZXZEZXBlbmRlbmNpZXMiOiB7CiAgICAiQHR5cGVzL25vZGUiOiAiXjI0LjEzLjMiLAogICAgIkB0eXBlcy9yZWFjdCI6ICJeMTkuMi4xOCIsCiAgICAiQHR5cGVzL3JlYWN0LWRvbSI6ICJeMTkuMi43IiwKICAgICJAdml0ZWpzL3BsdWdpbi1yZWFjdCI6ICJeNi4xLjEiLAogICAgIm94bGludCI6ICJeMS44MS4wIiwKICAgICJ0eXBlc2NyaXB0IjogIn42LjAuMiIsCiAgICAidml0ZSI6ICJeOC4zLjAiCiAgfQp9Cg=="}
+{
+  "name": "delivery-ride-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "clsx": "^2.1.1",
+    "framer-motion": "^14.1.0",
+    "lucide-react": "^1.55.0",
+    "maplibre-gl": "^6.13.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "oxlint": "^1.81.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}
