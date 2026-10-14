@@ -39,21 +39,21 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./android/gradlew
 
-      - name: Build Android App Bundle (.aab) & APK
+      - name: Build Android App Bundle (.aab) & APKs
         run: |
           cd android
-          ./gradlew bundleRelease assembleRelease --no-daemon --stacktrace
+          ./gradlew bundleRelease assembleRelease assembleDebug --no-daemon --stacktrace
 
-      - name: Upload Android App Bundle (.aab)
+      - name: Upload Android App Bundle (.aab) para Play Store
         uses: actions/upload-artifact@v4
         with:
-          name: app-release-aab
+          name: app-release-aab-playstore
           path: android/app/build/outputs/bundle/release/*.aab
           retention-days: 14
 
-      - name: Upload Android APK (.apk)
+      - name: Upload APK Instalable Directo (Debug APK)
         uses: actions/upload-artifact@v4
         with:
-          name: app-release-unsigned-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          name: Traigo-Instalar-En-Celular-APK
+          path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
