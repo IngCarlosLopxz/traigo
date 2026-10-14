@@ -44,7 +44,9 @@ import {
   Send,
   X,
   Trash2,
-  Navigation
+  Navigation,
+  Settings,
+  Loader2,
 } from "lucide-react";
 
 type Mode = "ride" | "food";
@@ -295,6 +297,7 @@ function CustomerView() {
   const [activeDrawerView, setActiveDrawerView] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
   const [userPoints, setUserPoints] = useState<number>(1450);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
 
   // Pedido pendiente de domicilio
   const [pendingFoodOrder, setPendingFoodOrder] = useState<PendingOrder | null>({
@@ -385,9 +388,10 @@ function CustomerView() {
   };
 
   // Posicionar el Bottom Sheet con animación de resorte usando framer-motion
-  const setSheetSnap = (targetSnap: SheetSnap, withAnimation = true) => {
+  const setSheetSnap = (targetSnap: SheetSnap, withAnimation = true, overrideMode?: Mode) => {
     setSnap(targetSnap);
-    const snaps = getSnaps(mode, confirmState, pendingFoodOrder);
+    const currentMode = overrideMode ?? mode;
+    const snaps = getSnaps(currentMode, confirmState, pendingFoodOrder);
     const targetY = snaps[targetSnap] ?? snaps.mid;
 
     if (withAnimation) {
@@ -720,6 +724,9 @@ function CustomerView() {
   ) => {
     const nearby = getNearbyLocations(coords);
 
+    // Mantener siempre el marcador de ubicación del usuario visible en el mapa
+    renderUserMarker(map, rideStatus === "loading", coords);
+
     if (currentMode === "ride") {
       toggleFoodRouteLine(map, false);
       toggleFoodMarkers(map, false);
@@ -758,9 +765,10 @@ function CustomerView() {
     setMode(newMode);
     setSelectedMerchant(null);
     setViewingCart(false);
-    setSheetSnap("mid", true);
+    setSheetSnap("mid", true, newMode);
 
     if (mapInstance.current) {
+      renderUserMarker(mapInstance.current, confirmState === "loading", userCoords);
       updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, userCoords);
     }
   };
@@ -1722,7 +1730,7 @@ function CustomerView() {
 
         <aside
           id="drawer"
-          className={`drawer absolute top-0 bottom-0 left-0 w-[84%] z-[60] bg-white rounded-r-[2rem] shadow-float transition-transform duration-300 ease-out flex flex-col p-6 pt-[max(env(safe-area-inset-top),28px)] ${
+          className={`drawer absolute inset-0 w-full h-full z-[60] bg-white transition-transform duration-300 ease-out flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar ${
             drawerOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
@@ -1732,12 +1740,20 @@ function CustomerView() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <button
                   onClick={() => setActiveDrawerView(null)}
-                  className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
+                  className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" /> Volver
                 </button>
                 <h4 className="font-extrabold text-sm text-slate-900">{activeDrawerView}</h4>
-                <div className="w-6" />
+                <button
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setActiveDrawerView(null);
+                  }}
+                  className="tap p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
 
               <div className="flex-1 overflow-y-auto py-4 space-y-3 no-scrollbar text-xs">
@@ -1784,7 +1800,7 @@ function CustomerView() {
                     <div className="p-4 bg-slate-900 text-white rounded-2xl space-y-2">
                       <p className="text-[11px] text-slate-400 font-semibold uppercase">Saldo Disponible</p>
                       <p className="text-2xl font-black text-white">$45.000</p>
-                      <button onClick={() => showToast("Recarga disponible próximamente")} className="tap w-full h-9 bg-brand-500 rounded-xl font-bold text-xs">
+                      <button onClick={() => showToast("Recarga disponible próximamente")} className="tap w-full h-9 bg-brand-500 rounded-xl font-bold text-xs cursor-pointer">
                         Recargar Billetera
                       </button>
                     </div>
@@ -1813,9 +1829,54 @@ function CustomerView() {
                     <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
                       <p className="font-extrabold text-slate-900">Línea de soporte 24/7</p>
                       <p className="text-slate-500">¿Problemas con un viaje o pedido? Te respondemos al instante.</p>
-                      <button onClick={() => showToast("Conectando con un agente…")} className="tap mt-2 w-full h-9 bg-slate-900 text-white rounded-xl font-bold text-xs">
+                      <button onClick={() => showToast("Conectando con un agente…")} className="tap mt-2 w-full h-9 bg-slate-900 text-white rounded-xl font-bold text-xs cursor-pointer">
                         Chatear con soporte
                       </button>
+                    </div>
+                  </div>
+                )}
+
+                {activeDrawerView === "Configuración" && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                      <h5 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">Cuenta y Perfil</h5>
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-slate-500">Nombre</span>
+                          <span className="font-bold text-slate-800">{profile?.full_name || "Cliente Traigo"}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-xs pt-1.5 border-t border-slate-200/60">
+                          <span className="text-slate-500">Teléfono</span>
+                          <span className="font-bold text-slate-800">{profile?.phone || "300 000 0000"}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-xs pt-1.5 border-t border-slate-200/60">
+                          <span className="text-slate-500">Tipo de cuenta</span>
+                          <span className="font-bold text-emerald-600 capitalize">{profile?.role || "Cliente"}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                      <h5 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">Preferencias de la App</h5>
+                      <div className="space-y-3 text-xs">
+                        <label className="flex items-center justify-between cursor-pointer">
+                          <span className="text-slate-700 font-semibold">Notificaciones sonoras</span>
+                          <input type="checkbox" defaultChecked className="accent-brand-500 w-4 h-4 rounded cursor-pointer" />
+                        </label>
+                        <label className="flex items-center justify-between cursor-pointer pt-1.5 border-t border-slate-200/60">
+                          <span className="text-slate-700 font-semibold">Vibración al llegar conductor</span>
+                          <input type="checkbox" defaultChecked className="accent-brand-500 w-4 h-4 rounded cursor-pointer" />
+                        </label>
+                        <label className="flex items-center justify-between cursor-pointer pt-1.5 border-t border-slate-200/60">
+                          <span className="text-slate-700 font-semibold">Tráfico en vivo en el mapa</span>
+                          <input type="checkbox" defaultChecked className="accent-brand-500 w-4 h-4 rounded cursor-pointer" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs text-slate-500 space-y-1 text-center">
+                      <p className="font-bold text-slate-700">Traigo App v1.0.0</p>
+                      <p className="text-[11px] text-slate-400">Desarrollado por Leapcol · © 2026</p>
                     </div>
                   </div>
                 )}
@@ -1824,17 +1885,29 @@ function CustomerView() {
           ) : (
             /* VISTA PRINCIPAL DEL DRAWER */
             <>
-              {/* Logo de la aplicación */}
-              <div className="flex items-center gap-3 pb-5 mb-5 border-b border-slate-100">
-                <img
-                  src="/faviconclaro.png"
-                  alt="Traigo Logo"
-                  className="h-10 w-10 rounded-2xl object-cover shadow-soft"
-                />
-                <div>
-                  <h3 className="font-extrabold text-base text-slate-900 leading-tight">Traigo</h3>
-                  <p className="text-[11px] text-slate-400 font-semibold">Viajes & Domicilios</p>
+              {/* Encabezado con logo y botón cerrar */}
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/traigo-logo-transparent.png"
+                    alt="Traigo"
+                    className="h-8 w-auto object-contain"
+                  />
+                  <div>
+                    <h3 className="font-extrabold text-base text-slate-900 leading-tight">Traigo</h3>
+                    <p className="text-[11px] text-slate-400 font-semibold">Menú principal</p>
+                  </div>
                 </div>
+                <button
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setActiveDrawerView(null);
+                  }}
+                  className="tap p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                  aria-label="Cerrar menú"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
 
               {/* Cabecera usuario */}
@@ -1854,7 +1927,7 @@ function CustomerView() {
               </div>
 
               {/* Puntos Abo Pass */}
-              <div className="mt-6 p-4 rounded-2xl bg-brand-50 border border-brand-100">
+              <div className="mt-5 p-4 rounded-2xl bg-brand-50 border border-brand-100">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-brand-700 flex items-center gap-1.5 uppercase tracking-wider">
                     <Sparkles className="h-4 w-4 text-brand-600" /> Puntos Abo Pass
@@ -1865,18 +1938,19 @@ function CustomerView() {
               </div>
 
               {/* Menú de navegación que abre vistas independientes */}
-              <nav className="mt-6 space-y-1">
+              <nav className="mt-5 space-y-1 flex-1 overflow-y-auto no-scrollbar">
                 {[
                   { icon: History, label: "Mis viajes" },
                   { icon: Receipt, label: "Mis pedidos" },
                   { icon: Wallet, label: "Pagos y billetera" },
                   { icon: TicketPercent, label: "Promociones" },
                   { icon: LifeBuoy, label: "Ayuda" },
+                  { icon: Settings, label: "Configuración" },
                 ].map((item, i) => (
                   <button
                     key={i}
                     onClick={() => setActiveDrawerView(item.label)}
-                    className="tap w-full flex items-center gap-4 rounded-2xl px-3 py-3.5 font-semibold text-slate-700 active:bg-slate-100 text-left"
+                    className="tap w-full flex items-center gap-4 rounded-2xl px-3 py-3.5 font-semibold text-slate-700 active:bg-slate-100 text-left cursor-pointer"
                   >
                     <item.icon className="h-5 w-5 text-slate-400" />
                     <span className="flex-1">{item.label}</span>
@@ -1885,16 +1959,31 @@ function CustomerView() {
                 ))}
               </nav>
 
-              {/* Botón cerrar sesión */}
+              {/* Botón cerrar sesión con Loader */}
               <button
+                disabled={isLoggingOut}
                 onClick={async () => {
-                  setDrawerOpen(false);
-                  await signOut();
+                  setIsLoggingOut(true);
+                  try {
+                    await signOut();
+                  } finally {
+                    setIsLoggingOut(false);
+                    setDrawerOpen(false);
+                  }
                 }}
-                className="tap mt-auto h-14 rounded-3xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="tap mt-4 h-14 rounded-2xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60 text-slate-700 font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
               >
-                <LogOut className="h-5 w-5" />
-                <span>Cerrar sesión</span>
+                {isLoggingOut ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin text-rose-600" />
+                    <span>Cerrando sesión...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="h-5 w-5" />
+                    <span>Cerrar sesión</span>
+                  </>
+                )}
               </button>
             </>
           )}
