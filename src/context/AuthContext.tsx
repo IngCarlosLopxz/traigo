@@ -31,6 +31,16 @@ interface AuthContextType {
     vehicle_plate?: string;
     vehicle_type?: "motocarro" | "moto" | "bicicleta" | "carro";
     guild_code?: string;
+    vehicle_model?: string;
+    vehicle_color?: string;
+    vehicle_photo_url?: string;
+    license_doc_url?: string;
+    soat_doc_url?: string;
+    driver_rating?: number;
+    total_rides_count?: number;
+    is_available?: boolean;
+    current_lat?: number;
+    current_lng?: number;
   }) => Promise<{ error: string | null }>;
 }
 
@@ -256,6 +266,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     vehicle_plate?: string;
     vehicle_type?: "motocarro" | "moto" | "bicicleta" | "carro";
     guild_code?: string;
+    vehicle_model?: string;
+    vehicle_color?: string;
+    vehicle_photo_url?: string;
+    license_doc_url?: string;
+    soat_doc_url?: string;
+    driver_rating?: number;
+    total_rides_count?: number;
+    is_available?: boolean;
+    current_lat?: number;
+    current_lng?: number;
   }): Promise<{ error: string | null }> => {
     try {
       if (!user) return { error: "No hay sesión activa" };
@@ -270,6 +290,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...(updates.vehicle_plate !== undefined ? { vehicle_plate: updates.vehicle_plate } : {}),
           ...(updates.vehicle_type !== undefined ? { vehicle_type: updates.vehicle_type } : {}),
           ...(updates.guild_code !== undefined ? { guild_code: updates.guild_code } : {}),
+          ...(updates.vehicle_model !== undefined ? { vehicle_model: updates.vehicle_model } : {}),
+          ...(updates.vehicle_color !== undefined ? { vehicle_color: updates.vehicle_color } : {}),
+          ...(updates.vehicle_photo_url !== undefined ? { vehicle_photo_url: updates.vehicle_photo_url } : {}),
         },
       });
       if (authError) console.warn("Aviso auth updateUser:", authError.message);
@@ -284,6 +307,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           vehicle_plate: updates.vehicle_plate ?? profile?.vehicle_plate ?? "",
           vehicle_type: updates.vehicle_type ?? profile?.vehicle_type,
           guild_code: updates.guild_code ?? profile?.guild_code ?? "",
+          vehicle_model: updates.vehicle_model ?? profile?.vehicle_model ?? "",
+          vehicle_color: updates.vehicle_color ?? profile?.vehicle_color ?? "",
+          vehicle_photo_url: updates.vehicle_photo_url ?? profile?.vehicle_photo_url ?? "",
+          driver_rating: updates.driver_rating ?? profile?.driver_rating ?? 5.0,
+          total_rides_count: updates.total_rides_count ?? profile?.total_rides_count ?? 0,
         }));
       } catch {}
 
@@ -299,7 +327,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           vehicle_plate: updates.vehicle_plate ?? profile?.vehicle_plate ?? "",
           vehicle_type: updates.vehicle_type ?? profile?.vehicle_type,
           guild_code: updates.guild_code ?? profile?.guild_code ?? "",
-          is_available: profile?.is_available ?? true,
+          vehicle_model: updates.vehicle_model ?? profile?.vehicle_model,
+          vehicle_color: updates.vehicle_color ?? profile?.vehicle_color,
+          vehicle_photo_url: updates.vehicle_photo_url ?? profile?.vehicle_photo_url,
+          license_doc_url: updates.license_doc_url ?? profile?.license_doc_url,
+          soat_doc_url: updates.soat_doc_url ?? profile?.soat_doc_url,
+          driver_rating: updates.driver_rating ?? profile?.driver_rating ?? 5.0,
+          total_rides_count: updates.total_rides_count ?? profile?.total_rides_count ?? 0,
+          is_available: updates.is_available ?? profile?.is_available ?? true,
+          current_lat: updates.current_lat ?? profile?.current_lat,
+          current_lng: updates.current_lng ?? profile?.current_lng,
           updated_at: new Date().toISOString(),
         };
         const res = await supabase.from("profiles").upsert(fullPayload);

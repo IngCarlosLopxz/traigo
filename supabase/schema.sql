@@ -28,7 +28,25 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_plate TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_type TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS guild_code TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_model TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_color TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_photo_url TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS driver_rating NUMERIC(3,2) DEFAULT 5.0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS total_rides_count INTEGER DEFAULT 0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS license_doc_url TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS soat_doc_url TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_lat NUMERIC(10,7);
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS current_lng NUMERIC(10,7);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_phone ON public.profiles(phone);
+
+-- Columnas añadidas para geolocalización y calificación en orders
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS pickup_lat NUMERIC(10,7);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS pickup_lng NUMERIC(10,7);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS dropoff_lat NUMERIC(10,7);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS dropoff_lng NUMERIC(10,7);
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS client_rating INTEGER;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS driver_rating INTEGER;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS rating_comment TEXT;
 
 -- 3. TABLA DE ÓRDENES Y SERVICIOS (orders)
 CREATE TABLE IF NOT EXISTS public.orders (
