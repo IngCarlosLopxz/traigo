@@ -135,7 +135,7 @@ export const MotocarroDashboard: React.FC = () => {
         {/* Header Superior Blanco */}
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-100 p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={logoImg} alt="Traigo" className="h-7 w-auto object-contain" />
+            <img src={logoImg} alt="Traigo" className="h-7 w-auto object-contain dark:brightness-0 dark:invert" />
             <div>
               <div className="flex items-center gap-1.5">
                 <h2 className="text-xs font-black text-slate-900">

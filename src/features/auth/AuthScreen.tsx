@@ -117,7 +117,7 @@ export const AuthScreen: React.FC = () => {
               <img
                 src={logoImg}
                 alt="Traigo"
-                className="h-10 w-auto object-contain transition-transform hover:scale-105"
+                className="h-10 w-auto object-contain transition-transform hover:scale-105 dark:brightness-0 dark:invert"
               />
             </div>
             <p className="text-[12px] font-semibold text-slate-400">

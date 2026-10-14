@@ -27,6 +27,7 @@ interface AuthContextType {
     full_name?: string;
     phone?: string;
     avatar_url?: string;
+    role?: UserRole;
   }) => Promise<{ error: string | null }>;
 }
 
@@ -224,6 +225,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     full_name?: string;
     phone?: string;
     avatar_url?: string;
+    role?: UserRole;
   }): Promise<{ error: string | null }> => {
     try {
       if (!user) return { error: "No hay sesión activa" };
@@ -234,36 +236,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
           ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
           ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
+          ...(updates.role !== undefined ? { role: updates.role } : {}),
         },
       });
       if (authError) console.warn("Aviso auth updateUser:", authError.message);
 
-      // Actualizar en tabla profiles
+      // Usar upsert en la tabla profiles (funciona tanto para cuentas nuevas de Google como existentes)
       const { error: dbError } = await supabase
         .from("profiles")
-        .update({
-          ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
-          ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
-          ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
+        .upsert({
+          id: user.id,
+          full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
+          phone: updates.phone ?? profile?.phone ?? "",
+          role: updates.role ?? profile?.role ?? "cliente",
+          avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
+          is_available: profile?.is_available ?? true,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", user.id);
+        });
 
       if (dbError) {
-        console.warn("Aviso profiles update:", dbError.message);
+        console.warn("Aviso profiles upsert:", dbError.message);
       }
 
       // Actualizar estado local inmediatamente
-      setProfile((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
-              ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
-              ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
-            }
-          : null
-      );
+      setProfile((prev) => ({
+        id: user.id,
+        full_name: updates.full_name ?? prev?.full_name ?? "Usuario",
+        phone: updates.phone ?? prev?.phone ?? "",
+        role: updates.role ?? prev?.role ?? "cliente",
+        avatar_url: updates.avatar_url ?? prev?.avatar_url ?? "",
+        is_available: prev?.is_available ?? true,
+        updated_at: new Date().toISOString(),
+      }));
 
       return { error: null };
     } catch (err: any) {

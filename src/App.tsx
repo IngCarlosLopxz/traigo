@@ -9,7 +9,7 @@ setWorkerUrl(workerUrl);
 
 import { useAuth } from "./context/AuthContext";
 import { supabase } from "./lib/supabase";
-import type { Order } from "./types/database.types";
+import type { Order, UserRole } from "./types/database.types";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 
@@ -20,6 +20,8 @@ import {
   LocateFixed,
   Plus,
   Minus,
+  User,
+  Bike,
   ChevronLeft,
   History,
   Receipt,
@@ -518,8 +520,22 @@ function CustomerView() {
     }
   }, [isDarkMode]);
 
-  // Ubicación del usuario (dinámica desde el GPS del navegador o fallback Parque 93)
-  const [userCoords, setUserCoords] = useState<[number, number]>(DEFAULT_ORIGIN);
+  // Ubicación del usuario: null por defecto (ninguna ubicación premarcada sin autorización del usuario)
+  // Si el usuario la acepta, queda guardada permanentemente en localStorage
+  const [userCoords, setUserCoords] = useState<[number, number] | null>(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("traigo_accepted_coords");
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length === 2 && typeof parsed[0] === "number") {
+            return [parsed[0], parsed[1]];
+          }
+        } catch {}
+      }
+    }
+    return null;
+  });
 
   // Carrito detallado: itemId -> cantidad
   const [cartItems, setCartItems] = useState<{ [itemId: string]: number }>({});
@@ -887,8 +903,8 @@ function CustomerView() {
       style: isDarkMode
         ? "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
         : "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-      center: userCoords,
-      zoom: 14.5,
+      center: userCoords || DEFAULT_ORIGIN,
+      zoom: userCoords ? 14.5 : 13.5,
       attributionControl: false,
       pitchWithRotate: false,
     });
@@ -906,7 +922,8 @@ function CustomerView() {
         }
       });
 
-      const nearby = getNearbyLocations(userCoords);
+      const effectiveCoords = userCoords || DEFAULT_ORIGIN;
+      const nearby = getNearbyLocations(effectiveCoords);
 
       // 1. Capa de ruta de viajes
       map.addSource("route", {
@@ -966,8 +983,10 @@ function CustomerView() {
         paint: { "line-color": "#10b981", "line-width": 4.5 },
       });
 
-      // Marcador de ubicación actual del usuario
-      renderUserMarker(map, false, userCoords);
+      // Marcador de ubicación: solo se muestra si el usuario ya aceptó previamente su ubicación
+      if (userCoords) {
+        renderUserMarker(map, false, userCoords);
+      }
 
       // Sincronizar capas según estado inicial
       updateMapForMode(map, mode, confirmState, pendingFoodOrder, userCoords);
@@ -981,11 +1000,14 @@ function CustomerView() {
     };
   }, []);
 
-  // Actualizar marcador de usuario (con círculo radar grande o normal)
-  const renderUserMarker = (map: Map, isSearching: boolean, coords: [number, number] = userCoords) => {
+  // Actualizar marcador de usuario (solo se dibuja si el usuario aceptó su ubicación)
+  const renderUserMarker = (map: Map, isSearching: boolean, coords: [number, number] | null = userCoords) => {
     if (userMarkerRef.current) {
       userMarkerRef.current.remove();
+      userMarkerRef.current = null;
     }
+
+    if (!coords) return; // ¡NO RENDERIZAR MARCADOR SI NO HAY UBICACIÓN ACEPTADA!
 
     const uEl = document.createElement("div");
     uEl.className = "relative flex items-center justify-center cursor-pointer";
@@ -1006,7 +1028,7 @@ function CustomerView() {
   };
 
   // Crear o quitar el marcador del auto del conductor
-  const toggleDriverMarker = (map: Map, show: boolean, coords: [number, number] = userCoords) => {
+  const toggleDriverMarker = (map: Map, show: boolean, coords: [number, number] = userCoords || DEFAULT_ORIGIN) => {
     if (driverMarkerRef.current) {
       driverMarkerRef.current.remove();
       driverMarkerRef.current = null;
@@ -1026,7 +1048,7 @@ function CustomerView() {
   };
 
   // Marcadores de Domicilios: Restaurante y Domiciliario en moto
-  const toggleFoodMarkers = (map: Map, show: boolean, coords: [number, number] = userCoords) => {
+  const toggleFoodMarkers = (map: Map, show: boolean, coords: [number, number] = userCoords || DEFAULT_ORIGIN) => {
     if (foodCourierMarkerRef.current) {
       foodCourierMarkerRef.current.remove();
       foodCourierMarkerRef.current = null;
@@ -1090,12 +1112,18 @@ function CustomerView() {
     currentMode: Mode,
     rideStatus: typeof confirmState,
     pendingOrder: PendingOrder | null,
-    coords: [number, number] = userCoords
+    coords: [number, number] | null = userCoords
   ) => {
-    const nearby = getNearbyLocations(coords);
+    const effectiveCoords = coords || DEFAULT_ORIGIN;
+    const nearby = getNearbyLocations(effectiveCoords);
 
-    // Mantener siempre el marcador de ubicación del usuario visible en el mapa
-    renderUserMarker(map, rideStatus === "loading", coords);
+    // Solo dibujar marcador de usuario si este ya lo aceptó y existe
+    if (coords) {
+      renderUserMarker(map, rideStatus === "loading", coords);
+    } else if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
 
     if (currentMode === "ride") {
       toggleFoodRouteLine(map, false);
@@ -1103,12 +1131,12 @@ function CustomerView() {
 
       if (rideStatus === "done") {
         toggleRouteLine(map, true);
-        toggleDriverMarker(map, true, coords);
-        map.fitBounds([coords, nearby.driverCoords], { padding: { top: 120, bottom: 270, left: 50, right: 50 }, duration: 800 });
+        toggleDriverMarker(map, true, effectiveCoords);
+        map.fitBounds([effectiveCoords, nearby.driverCoords], { padding: { top: 120, bottom: 270, left: 50, right: 50 }, duration: 800 });
       } else {
         toggleRouteLine(map, false);
         toggleDriverMarker(map, false);
-        map.flyTo({ center: coords, zoom: 14.5, duration: 800 });
+        map.flyTo({ center: effectiveCoords, zoom: coords ? 15.2 : 13.5, duration: 800 });
       }
     } else {
       // Modo Domicilios
@@ -1117,15 +1145,15 @@ function CustomerView() {
 
       if (pendingOrder) {
         toggleFoodRouteLine(map, true);
-        toggleFoodMarkers(map, true, coords);
-        map.fitBounds([nearby.restaurantCoords, coords], {
+        toggleFoodMarkers(map, true, effectiveCoords);
+        map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
           padding: { top: 120, bottom: 310, left: 60, right: 60 },
           duration: 900
         });
       } else {
         toggleFoodRouteLine(map, false);
         toggleFoodMarkers(map, false);
-        map.easeTo({ center: coords, zoom: 14.3, duration: 800 });
+        map.easeTo({ center: effectiveCoords, zoom: coords ? 15.2 : 13.5, duration: 800 });
       }
     }
   };
@@ -1138,63 +1166,58 @@ function CustomerView() {
     setSheetSnap("mid", true, newMode);
 
     if (mapInstance.current) {
-      renderUserMarker(mapInstance.current, confirmState === "loading", userCoords);
+      if (userCoords) {
+        renderUserMarker(mapInstance.current, confirmState === "loading", userCoords);
+      }
       updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, userCoords);
     }
   };
 
-  // Botón GPS: Obtiene ubicación en tiempo real del navegador y centra el mapa
+  // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y la guarda permanentemente
   const handleRecenter = () => {
     if ("geolocation" in navigator) {
-      showToast("📡 Obteniendo tu ubicación por GPS…");
+      showToast("📡 Solicitando permiso de GPS en tu teléfono…");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
-          // Validar que no sea una IP errónea de EE.UU. u otro país lejano (mantener rango de Colombia / región)
           const isLocal =
             latitude >= -5 && latitude <= 14 && longitude >= -82 && longitude <= -66;
 
-          if (isLocal) {
-            const coords: [number, number] = [longitude, latitude];
-            setUserCoords(coords);
-            if (mapInstance.current) {
-              renderUserMarker(mapInstance.current, confirmState === "loading", coords);
-              updateMapRoutes(mapInstance.current, coords);
-              updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
-              mapInstance.current.flyTo({ center: coords, zoom: 15.5, duration: 900 });
-            }
-            showToast("📍 Ubicación GPS actualizada");
-          } else {
-            // Si la conexión/VPN reporta EE.UU., fijar en la ubicación local por defecto
-            if (mapInstance.current) {
-              renderUserMarker(mapInstance.current, confirmState === "loading", DEFAULT_ORIGIN);
-              updateMapRoutes(mapInstance.current, DEFAULT_ORIGIN);
-              updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, DEFAULT_ORIGIN);
-              mapInstance.current.flyTo({ center: DEFAULT_ORIGIN, zoom: 15.2, duration: 900 });
-            }
-            showToast("📍 Ubicación local fijada (Parque 93)");
+          const coords: [number, number] = isLocal
+            ? [longitude, latitude]
+            : DEFAULT_ORIGIN;
+
+          // Guardar permanentemente en localStorage para futuras sesiones
+          setUserCoords(coords);
+          localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
+
+          if (mapInstance.current) {
+            renderUserMarker(mapInstance.current, confirmState === "loading", coords);
+            updateMapRoutes(mapInstance.current, coords);
+            updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
+            mapInstance.current.flyTo({ center: coords, zoom: 15.5, duration: 900 });
           }
+          showToast(isLocal ? "📍 Ubicación aceptada y guardada permanentemente" : "📍 Ubicación fijada en Colombia");
         },
         () => {
-          if (mapInstance.current) {
-            renderUserMarker(mapInstance.current, confirmState === "loading", userCoords);
-            mapInstance.current.flyTo({ center: userCoords, zoom: 15.2, duration: 900 });
-          }
-          showToast("📍 Ubicación centrada en Parque 93");
+          showToast("⚠️ Activa los permisos de ubicación en tu teléfono para fijar tu posición");
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );
     } else {
-      if (mapInstance.current) {
-        mapInstance.current.flyTo({ center: userCoords, zoom: 15.2, duration: 900 });
-      }
-      showToast("📍 Ubicación actual centrada");
+      showToast("⚠️ Tu navegador o teléfono no soporta geolocalización");
     }
   };
 
   // PEDIR VIAJE: Flujo de búsqueda con círculo grande y conductor asignado
   const handleConfirmClick = () => {
     if (confirmState !== "idle") return;
+
+    if (!userCoords) {
+      showToast("📍 Por favor activa tu ubicación GPS antes de pedir viaje");
+      handleRecenter();
+      return;
+    }
 
     setConfirmState("loading");
     showToast("📡 Buscando conductor cercano…");
@@ -1203,7 +1226,7 @@ function CustomerView() {
       renderUserMarker(mapInstance.current, true, userCoords);
       toggleDriverMarker(mapInstance.current, false);
       toggleRouteLine(mapInstance.current, false);
-      mapInstance.current.flyTo({ center: userCoords, zoom: 15.5, duration: 800 });
+      mapInstance.current.flyTo({ center: userCoords || DEFAULT_ORIGIN, zoom: 15.5, duration: 800 });
     }
 
     setTimeout(() => {
@@ -1216,8 +1239,8 @@ function CustomerView() {
           order_type: "motocarro",
           client_id: user.id,
           description: `Viaje en Motocarro (${passengers === "more" ? "+2 personas" : `${passengers} persona`})`,
-          pickup_address: "Parque 93 (Cra. 11 #93-07)",
-          dropoff_address: "C.C. Andino (Cra. 12 #82-71)",
+          pickup_address: "Ubicación GPS del cliente",
+          dropoff_address: "Destino solicitado",
           contact_phone: profile?.phone || "300 123 4567",
           status: "solicitado",
           amount: 14500,
@@ -1247,7 +1270,7 @@ function CustomerView() {
       renderUserMarker(mapInstance.current, false, userCoords);
       toggleDriverMarker(mapInstance.current, false);
       toggleRouteLine(mapInstance.current, false);
-      mapInstance.current.flyTo({ center: userCoords, zoom: 14.5, duration: 800 });
+      mapInstance.current.flyTo({ center: userCoords || DEFAULT_ORIGIN, zoom: 14.5, duration: 800 });
     }
   };
 
@@ -2851,14 +2874,43 @@ function CustomerView() {
           ) : (
             /* VISTA PRINCIPAL DEL DRAWER */
             <>
-              {/* Encabezado con logo y botón cerrar */}
+              {/* Encabezado con selector de tema Claro/Oscuro y botón cerrar */}
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <img
-                    src="/traigo-logo-transparent.png"
-                    alt="Traigo"
-                    className="h-8 w-auto object-contain"
-                  />
+                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700">
+                  <button
+                    onClick={() => {
+                      if (isDarkMode) {
+                        localStorage.setItem("traigo_theme", "light");
+                        window.location.reload();
+                      }
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      !isDarkMode
+                        ? "bg-white text-brand-600 shadow-sm"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                    title="Modo Claro"
+                  >
+                    <Sun className="h-4 w-4" />
+                    <span>Claro</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (!isDarkMode) {
+                        localStorage.setItem("traigo_theme", "dark");
+                        window.location.reload();
+                      }
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      isDarkMode
+                        ? "bg-slate-700 text-brand-400 shadow-sm"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                    title="Modo Oscuro"
+                  >
+                    <Moon className="h-4 w-4" />
+                    <span>Oscuro</span>
+                  </button>
                 </div>
                 <button
                   onClick={() => {
@@ -2982,8 +3034,203 @@ function CustomerView() {
   );
 }
 
+function CompleteProfileModal() {
+  const { user, profile, updateProfile, refreshProfile, signOut } = useAuth();
+  const [fullName, setFullName] = useState(
+    profile?.full_name && profile.full_name !== "Usuario"
+      ? profile.full_name
+      : user?.user_metadata?.full_name || user?.user_metadata?.name || ""
+  );
+  const [phone, setPhone] = useState(profile?.phone || "");
+  const [selectedRole, setSelectedRole] = useState<UserRole>(
+    profile?.role || "cliente"
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const cleanName = fullName.trim();
+    const cleanPhone = phone.trim();
+
+    if (!cleanName || cleanName.length < 3) {
+      setError("Por favor ingresa tu nombre completo.");
+      return;
+    }
+
+    if (!cleanPhone || cleanPhone.replace(/\D/g, "").length < 7) {
+      setError("Por favor ingresa un número de teléfono o WhatsApp válido (mínimo 7 dígitos).");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error: updateErr } = await updateProfile({
+        full_name: cleanName,
+        phone: cleanPhone,
+        role: selectedRole,
+      });
+
+      if (updateErr) {
+        setError(updateErr);
+        return;
+      }
+
+      await refreshProfile();
+    } catch (err: any) {
+      setError(err?.message || "Ocurrió un error al guardar tus datos.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
+      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+        {/* Glow de fondo decorativo */}
+        <div className="absolute -top-16 -right-16 w-36 h-36 bg-brand-500/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
+
+        <div className="text-center mb-6 relative">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-500/10 dark:bg-brand-500/20 text-brand-600 dark:text-brand-400 mb-3 shadow-inner">
+            <Sparkles className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+            ¡Te damos la bienvenida a Traigo!
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+            Para coordinar tus viajes y domicilios locales, por favor completa tu nombre y número de contacto.
+          </p>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Nombre completo
+            </label>
+            <div className="relative">
+              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Ej: Carlos López"
+                className="w-full h-11 pl-10 pr-4 text-xs font-medium rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-brand-500 transition-colors"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Número de teléfono / WhatsApp
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+              <input
+                type="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Ej: 300 123 4567"
+                className="w-full h-11 pl-10 pr-4 text-xs font-medium rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-brand-500 transition-colors"
+              />
+            </div>
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 pl-1">
+              Los conductores o repartidores se comunicarán contigo a este número.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              ¿Cómo deseas usar Traigo?
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedRole("cliente")}
+                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                  selectedRole === "cliente"
+                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-sm"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
+                }`}
+              >
+                <User className="w-5 h-5" />
+                <span className="text-[11px] font-bold">Cliente</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedRole("conductor_motocarro")}
+                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                  selectedRole === "conductor_motocarro"
+                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-sm"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
+                }`}
+              >
+                <CarFront className="w-5 h-5" />
+                <span className="text-[11px] font-bold">Conductor</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedRole("repartidor")}
+                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                  selectedRole === "repartidor"
+                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-sm"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
+                }`}
+              >
+                <Bike className="w-5 h-5" />
+                <span className="text-[11px] font-bold">Repartidor</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-2 space-y-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="tap w-full h-12 rounded-2xl bg-brand-500 hover:bg-brand-600 active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft transition-all cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Guardando tus datos...</span>
+                </>
+              ) : (
+                <>
+                  <CircleCheck className="w-4 h-4" />
+                  <span>Continuar a Traigo</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => signOut()}
+              className="w-full py-2 text-center text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
+            >
+              Cerrar sesión / Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
-  const { user, role, isLoading } = useAuth();
+  const { user, profile, role, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -2997,6 +3244,18 @@ export default function App() {
   // Si no está autenticado, muestra la pantalla de Login / Registro
   if (!user) {
     return <AuthScreen />;
+  }
+
+  // Si el usuario inició sesión (ej. con Google OAuth) y no tiene teléfono registrado o nombre incompleto
+  const isProfileIncomplete =
+    !profile?.phone ||
+    profile.phone.trim() === "" ||
+    !profile?.full_name ||
+    profile.full_name.trim() === "" ||
+    profile.full_name === "Usuario";
+
+  if (isProfileIncomplete) {
+    return <CompleteProfileModal />;
   }
 
   // Redirección y blindaje por roles detectados en la base de datos
