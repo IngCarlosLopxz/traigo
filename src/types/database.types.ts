@@ -22,9 +22,50 @@ export interface Profile {
   full_name: string;
   phone: string;
   role: UserRole;
+  avatar_url?: string;
   is_available: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface Restaurant {
+  id: string;
+  name: string;
+  kind: string;
+  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  rating: number;
+  delivery_time: string;
+  delivery_fee: number;
+  min_price: number;
+  image_url: string;
+  promo_text?: string;
+  is_featured?: boolean;
+}
+
+export interface Product {
+  id: string;
+  restaurant_id: string;
+  restaurant_name?: string;
+  name: string;
+  description: string;
+  price: number;
+  image_url: string;
+  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  is_trending?: boolean;
+  is_bestseller?: boolean;
+  likes_count: number;
+}
+
+export interface Promotion {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  discount_percent?: number;
+  discount_amount?: number;
+  service_type: "all" | "comida" | "viajes";
+  valid_until?: string;
+  is_active: boolean;
 }
 
 export interface Order {

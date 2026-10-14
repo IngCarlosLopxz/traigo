@@ -8,13 +8,14 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 setWorkerUrl(workerUrl);
 
 import { useAuth } from "./context/AuthContext";
+import { supabase } from "./lib/supabase";
+import type { Order } from "./types/database.types";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 
 import {
   CarFront,
   UtensilsCrossed,
-  Utensils,
   Store,
   LocateFixed,
   Plus,
@@ -24,16 +25,13 @@ import {
   ChevronLeft,
   History,
   Receipt,
-  Wallet,
   TicketPercent,
   LifeBuoy,
   LogOut,
   Search,
-  SlidersHorizontal,
   Heart,
   Star,
   Clock,
-  Bike,
   ShoppingCart,
   CircleCheck,
   Sparkles,
@@ -44,9 +42,17 @@ import {
   Send,
   X,
   Trash2,
-  Navigation,
   Settings,
   Loader2,
+  Flame,
+  Trophy,
+  Sun,
+  Moon,
+  Copy,
+  Check,
+  MessageCircle,
+  ShoppingBag,
+  RefreshCw,
 } from "lucide-react";
 
 type Mode = "ride" | "food";
@@ -243,6 +249,215 @@ const MERCHANTS: Merchant[] = [
   },
 ];
 
+export interface Dish {
+  id: string;
+  restaurant_id: number;
+  restaurant_name: string;
+  name: string;
+  desc: string;
+  price: number;
+  img: string;
+  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  is_trending?: boolean;
+  is_bestseller?: boolean;
+  likes_count: number;
+}
+
+export const FOOD_FILTER_TYPES = [
+  { id: "todas", label: "Todas", icon: "🍽️" },
+  { id: "comida_rapida", label: "Comida Rápida", icon: "🍔" },
+  { id: "gourmet", label: "Gourmet", icon: "🥩" },
+  { id: "tradicional", label: "Típica", icon: "🫓" },
+  { id: "postres_bebidas", label: "Postres & Café", icon: "🍧" },
+  { id: "saludable", label: "Saludable", icon: "🥗" },
+  { id: "tiendas", label: "Tiendas", icon: "🏪" },
+];
+
+export const INITIAL_DISHES: Dish[] = [
+  {
+    id: "bl-1",
+    restaurant_id: 1,
+    restaurant_name: "Burger Lab",
+    name: "Classic Double Smash",
+    desc: "Doble carne madurada 100g, queso cheddar fundido, cebolla caramelizada y salsa especial",
+    price: 23900,
+    img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70",
+    category: "comida_rapida",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 342,
+  },
+  {
+    id: "bl-2",
+    restaurant_id: 1,
+    restaurant_name: "Burger Lab",
+    name: "Bacon Truffle Burger",
+    desc: "Carne angus, tocineta ahumada crujiente, mayonesa trufada en pan brioche artesanal",
+    price: 28500,
+    img: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=400&q=70",
+    category: "gourmet",
+    is_trending: true,
+    is_bestseller: false,
+    likes_count: 289,
+  },
+  {
+    id: "sz-1",
+    restaurant_id: 2,
+    restaurant_name: "Sushi Zen",
+    name: "Combo Zen 20 Piezas",
+    desc: "Salmón roll, Philadelphia roll, Nigiris de atún fresco y palmitos crocantes",
+    price: 38000,
+    img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=70",
+    category: "gourmet",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 310,
+  },
+  {
+    id: "sz-2",
+    restaurant_id: 2,
+    restaurant_name: "Sushi Zen",
+    name: "Poke Bowl Salmón Fresco",
+    desc: "Arroz shari, salmón fresco, aguacate hass, edamames, algas nori y salsa ponzu",
+    price: 32000,
+    img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=70",
+    category: "saludable",
+    is_trending: true,
+    is_bestseller: false,
+    likes_count: 245,
+  },
+  {
+    id: "pn-1",
+    restaurant_id: 3,
+    restaurant_name: "Pizzería Napoli",
+    name: "Pizza Margarita Napolitana",
+    desc: "Masa madre 48h, salsa pomodoro San Marzano, mozzarella fresca y albahaca",
+    price: 24500,
+    img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=70",
+    category: "tradicional",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 198,
+  },
+  {
+    id: "pn-2",
+    restaurant_id: 3,
+    restaurant_name: "Pizzería Napoli",
+    name: "Pizza Pepperoni Picante",
+    desc: "Pepperoni importado, queso mozzarella hilado y toque de orégano campesino",
+    price: 29000,
+    img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=400&q=70",
+    category: "comida_rapida",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 264,
+  },
+  {
+    id: "ac-1",
+    restaurant_id: 4,
+    restaurant_name: "Arepas & Café",
+    name: "Arepa de Chócolo con Queso",
+    desc: "Arepa dulce de maíz tierno con abundante queso campesino derretido",
+    price: 11500,
+    img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=400&q=70",
+    category: "tradicional",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 185,
+  },
+  {
+    id: "ac-2",
+    restaurant_id: 4,
+    restaurant_name: "Arepas & Café",
+    name: "Arepa Rellena Pollo y Aguacate",
+    desc: "Arepa blanca asada rellena de pechuga desmechada con guiso criollo y aguacate",
+    price: 14500,
+    img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70",
+    category: "tradicional",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 215,
+  },
+  {
+    id: "bl-3",
+    restaurant_id: 1,
+    restaurant_name: "Burger Lab",
+    name: "Papas Rústicas Lab",
+    desc: "Papas sazonadas con paprika, romero y dip de queso artesanal",
+    price: 9500,
+    img: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=400&q=70",
+    category: "comida_rapida",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 140,
+  },
+  {
+    id: "bl-4",
+    restaurant_id: 1,
+    restaurant_name: "Burger Lab",
+    name: "Malteada Caramelo Salado",
+    desc: "Helado artesanal de vainilla con sirope de caramelo y sal marina",
+    price: 12900,
+    img: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=400&q=70",
+    category: "postres_bebidas",
+    is_trending: true,
+    is_bestseller: false,
+    likes_count: 178,
+  },
+  {
+    id: "ac-3",
+    restaurant_id: 4,
+    restaurant_name: "Arepas & Café",
+    name: "Café Filtrado Especial 12oz",
+    desc: "Café origen Huila notas chocolate y frutos rojos recién preparado",
+    price: 5800,
+    img: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=70",
+    category: "postres_bebidas",
+    is_trending: false,
+    is_bestseller: false,
+    likes_count: 95,
+  },
+  {
+    id: "sz-3",
+    restaurant_id: 2,
+    restaurant_name: "Sushi Zen",
+    name: "Gyozas de Cerdo al Vapor",
+    desc: "5 empanaditas japonesas artesanales rellenas de cerdo con salsa teriyaki",
+    price: 14500,
+    img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=70",
+    category: "gourmet",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 160,
+  },
+  {
+    id: "se-1",
+    restaurant_id: 5,
+    restaurant_name: "Súper Express",
+    name: "Pack Desayuno Básico",
+    desc: "Leche entera 1L + Huevos x12 + Pan tajado integral",
+    price: 17800,
+    img: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=70",
+    category: "tiendas",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 85,
+  },
+  {
+    id: "fl-1",
+    restaurant_id: 7,
+    restaurant_name: "Flores del Valle",
+    name: "Ramo Rosas Rojas x12",
+    desc: "Rosas frescas de exportación con follaje verde y dedicatoria",
+    price: 45000,
+    img: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=400&q=70",
+    category: "tiendas",
+    is_trending: false,
+    is_bestseller: false,
+    likes_count: 120,
+  },
+];
+
 const DEFAULT_ORIGIN: [number, number] = [-74.0654, 4.6486]; // Parque 93
 
 // Función auxiliar para generar puntos cercanos y rutas realistas según la posición del usuario
@@ -280,11 +495,31 @@ const getNearbyLocations = (center: [number, number]) => {
 };
 
 function CustomerView() {
-  const { profile, signOut } = useAuth();
+  const { user, profile, signOut, updateProfile } = useAuth();
   const [mode, setMode] = useState<Mode>("ride");
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
-  const [selectedCat, setSelectedCat] = useState<FoodCategory>("comida");
+  const [selectedFoodType, setSelectedFoodType] = useState<string>("todas");
+  const [dishes, setDishes] = useState<Dish[]>(INITIAL_DISHES);
+  const [likedDishes, setLikedDishes] = useState<{ [id: string]: boolean }>({});
   
+  // Modo oscuro / modo claro
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("traigo_theme") === "dark";
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add("dark");
+      localStorage.setItem("traigo_theme", "dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+      localStorage.setItem("traigo_theme", "light");
+    }
+  }, [isDarkMode]);
+
   // Ubicación del usuario (dinámica desde el GPS del navegador o fallback Parque 93)
   const [userCoords, setUserCoords] = useState<[number, number]>(DEFAULT_ORIGIN);
 
@@ -299,20 +534,82 @@ function CustomerView() {
   const [userPoints, setUserPoints] = useState<number>(1450);
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
 
-  // Pedido pendiente de domicilio
-  const [pendingFoodOrder, setPendingFoodOrder] = useState<PendingOrder | null>({
-    id: "DOM-9481",
-    merchantName: "Burger Lab",
-    merchantImg: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70",
-    itemsCount: 2,
-    total: 33400,
-    courierName: "Carlos Méndez",
-    courierPlate: "MTO 89E",
-    courierPhone: "312 884 9201",
-    status: "on_the_way",
-    statusText: "En camino a entregarte tu pedido",
-    eta: "8 min"
-  });
+  // Estados de edición de perfil (Configuración)
+  const [profileName, setProfileName] = useState<string>(profile?.full_name || "");
+  const [profilePhone, setProfilePhone] = useState<string>(profile?.phone || "");
+  const [profileAvatar, setProfileAvatar] = useState<string>(profile?.avatar_url || "");
+  const [savingProfile, setSavingProfile] = useState<boolean>(false);
+
+  // Historial de viajes y pedidos desde Supabase
+  const [userOrders, setUserOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState<boolean>(false);
+  const [copiedCoupon, setCopiedCoupon] = useState<string | null>(null);
+
+  // Sincronizar campos de perfil cuando se carga o actualiza
+  useEffect(() => {
+    if (profile) {
+      setProfileName(profile.full_name || "");
+      setProfilePhone(profile.phone || "");
+      setProfileAvatar(profile.avatar_url || "");
+    }
+  }, [profile]);
+
+  // Cargar productos de la base de datos Supabase si están disponibles
+  useEffect(() => {
+    const fetchDbProducts = async () => {
+      try {
+        const { data, error } = await supabase.from("products").select("*");
+        if (!error && data && data.length > 0) {
+          const mapped: Dish[] = data.map((p: any) => ({
+            id: p.id,
+            restaurant_id: p.restaurant_id || 1,
+            restaurant_name: p.restaurant_name || "Restaurante Aliado",
+            name: p.name,
+            desc: p.description,
+            price: Number(p.price),
+            img: p.image_url,
+            category: p.category,
+            is_trending: p.is_trending,
+            is_bestseller: p.is_bestseller,
+            likes_count: p.likes_count || 0,
+          }));
+          setDishes(mapped);
+        }
+      } catch (err) {
+        console.warn("Aviso fetch products:", err);
+      }
+    };
+    fetchDbProducts();
+  }, []);
+
+  // Cargar viajes y pedidos de Supabase al abrir el drawer
+  const fetchOrders = async () => {
+    if (!user) return;
+    setOrdersLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("client_id", user.id)
+        .order("created_at", { ascending: false });
+      if (!error && data) {
+        setUserOrders(data as Order[]);
+      }
+    } catch (err) {
+      console.warn("Aviso fetch orders:", err);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (drawerOpen && (activeDrawerView === "Mis viajes" || activeDrawerView === "Mis pedidos")) {
+      fetchOrders();
+    }
+  }, [drawerOpen, activeDrawerView]);
+
+  // Pedido pendiente de domicilio: DESHABILITADO por petición del usuario ("domicilio en camino quítalo")
+  const [pendingFoodOrder] = useState<PendingOrder | null>(null);
 
   // Subvistas en Domicilios: catálogo de restaurante seleccionado o vista de carrito
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
@@ -341,19 +638,114 @@ function CustomerView() {
   const foodCourierMarkerRef = useRef<Marker | null>(null);
   const restaurantMarkerRef = useRef<Marker | null>(null);
 
-  // Cálculo del total y cantidad de ítems del carrito
-  const allMenuItems: (MenuItem & { merchantId: number; merchantName: string })[] = [];
-  MERCHANTS.forEach((m) => {
-    m.menu.forEach((item) => {
-      allMenuItems.push({ ...item, merchantId: m.id, merchantName: m.name });
-    });
-  });
+  // Obtener producto por ID (desde dishes o menús)
+  const getDishById = (id: string) => {
+    const found = dishes.find((d) => d.id === id);
+    if (found) return found;
+    for (const m of MERCHANTS) {
+      const item = m.menu.find((x) => x.id === id);
+      if (item) {
+        return {
+          id: item.id,
+          restaurant_id: m.id,
+          restaurant_name: m.name,
+          name: item.name,
+          desc: item.desc,
+          price: item.price,
+          img: item.img,
+          category: "comida_rapida" as const,
+          likes_count: 50,
+        };
+      }
+    }
+    return null;
+  };
 
   const cartCount = Object.values(cartItems).reduce((a, b) => a + b, 0);
   const cartTotal = Object.entries(cartItems).reduce((sum, [itemId, qty]) => {
-    const item = allMenuItems.find((i) => i.id === itemId);
+    const item = getDishById(itemId);
     return sum + (item ? item.price * qty : 0);
   }, 0);
+
+  const addToCart = (dishId: string, dishName: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setCartItems((prev) => ({
+      ...prev,
+      [dishId]: (prev[dishId] || 0) + 1,
+    }));
+    showToast(`+1 ${dishName} al pedido`);
+  };
+
+  const removeFromCart = (dishId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setCartItems((prev) => {
+      const next = { ...prev };
+      if (next[dishId] > 1) {
+        next[dishId] -= 1;
+      } else {
+        delete next[dishId];
+      }
+      return next;
+    });
+  };
+
+  const removeEntireItemFromCart = (dishId: string) => {
+    setCartItems((prev) => {
+      const next = { ...prev };
+      delete next[dishId];
+      return next;
+    });
+  };
+
+  const handleToggleLike = async (dishId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const isLiked = !!likedDishes[dishId];
+    setLikedDishes((prev) => ({ ...prev, [dishId]: !isLiked }));
+    setDishes((prev) =>
+      prev.map((d) => {
+        if (d.id === dishId) {
+          const newLikes = isLiked ? Math.max(0, d.likes_count - 1) : d.likes_count + 1;
+          return { ...d, likes_count: newLikes };
+        }
+        return d;
+      })
+    );
+    showToast(!isLiked ? "❤️ Agregado a tus Me Encanta" : "Removido de Me Encanta");
+  };
+
+  // Soporte directo por WhatsApp
+  const handleOpenWhatsApp = () => {
+    const phone = "573001234567";
+    const text = encodeURIComponent(
+      `¡Hola Soporte Traigo! Mi nombre es ${profile?.full_name || "Cliente"} y necesito asistencia con mi cuenta.`
+    );
+    window.open(`https://wa.me/${phone}?text=${text}`, "_blank");
+  };
+
+  // Guardar cambios en el perfil (Configuración)
+  const handleSaveProfile = async () => {
+    if (!profileName.trim()) {
+      showToast("El nombre no puede estar vacío");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const { error } = await updateProfile({
+        full_name: profileName.trim(),
+        phone: profilePhone.trim(),
+        avatar_url: profileAvatar.trim(),
+      });
+      if (error) {
+        showToast("Error al guardar: " + error);
+      } else {
+        showToast("✅ Perfil actualizado correctamente");
+      }
+    } catch (err: any) {
+      showToast("Error: " + err.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastText(msg);
@@ -825,6 +1217,20 @@ function CustomerView() {
       showToast("🚗 ¡Conductor aceptó tu viaje! Juan P. está en camino");
       setUserPoints((p) => p + 150);
 
+      if (user) {
+        supabase.from("orders").insert({
+          order_type: "motocarro",
+          client_id: user.id,
+          description: `Viaje en Motocarro (${passengers === "more" ? "+2 personas" : `${passengers} persona`})`,
+          pickup_address: "Parque 93 (Cra. 11 #93-07)",
+          dropoff_address: "C.C. Andino (Cra. 12 #82-71)",
+          contact_phone: profile?.phone || "300 123 4567",
+          status: "solicitado",
+          amount: 14500,
+          payment_method: "efectivo",
+        }).then(() => fetchOrders());
+      }
+
       if (mapInstance.current) {
         const map = mapInstance.current;
         const nearby = getNearbyLocations(userCoords);
@@ -851,25 +1257,43 @@ function CustomerView() {
     }
   };
 
-  // Manejo del carrito de domicilios
-  const addToCart = (itemId: string, itemName: string) => {
-    setCartItems((prev) => ({
-      ...prev,
-      [itemId]: (prev[itemId] || 0) + 1,
-    }));
-    showToast(`+1 ${itemName} al pedido`);
-  };
+  // Confirmar y pagar pedido de comida en el carrito
+  const handleConfirmOrder = async () => {
+    if (cartCount === 0) return;
 
-  const removeFromCart = (itemId: string) => {
-    setCartItems((prev) => {
-      const next = { ...prev };
-      if (next[itemId] > 1) {
-        next[itemId] -= 1;
-      } else {
-        delete next[itemId];
+    const itemsSummary = Object.entries(cartItems)
+      .map(([id, qty]) => {
+        const dish = getDishById(id);
+        return `${qty}x ${dish?.name || id}`;
+      })
+      .join(", ");
+
+    showToast("🛵 Registrando tu pedido en el sistema…");
+
+    if (user) {
+      try {
+        await supabase.from("orders").insert({
+          order_type: "domicilio",
+          client_id: user.id,
+          description: `Pedido de Comida: ${itemsSummary}`,
+          pickup_address: selectedMerchant?.name || "Restaurantes Aliados Traigo",
+          dropoff_address: "Cra. 11 #93-07",
+          contact_phone: profile?.phone || "300 123 4567",
+          status: "solicitado",
+          amount: cartTotal,
+          payment_method: "efectivo",
+        });
+        fetchOrders();
+      } catch (err: any) {
+        console.warn("Aviso al guardar orden:", err?.message);
       }
-      return next;
-    });
+    }
+
+    showToast("🎉 ¡Pedido confirmado con éxito!");
+    setCartItems({});
+    setViewingCart(false);
+    setSelectedMerchant(null);
+    setSheetSnap("mid", true);
   };
 
   // Enviar mensaje en el chat
@@ -900,46 +1324,45 @@ function CustomerView() {
     }, 1800);
   };
 
-  // Filtrado de comercios
-  const filteredMerchants = MERCHANTS.filter((m) => {
-    const matchCat = m.cat === selectedCat;
-    const matchSearch =
-      foodSearch === "" ||
-      m.name.toLowerCase().includes(foodSearch.toLowerCase()) ||
-      m.kind.toLowerCase().includes(foodSearch.toLowerCase()) ||
-      m.menu.some((item) => item.name.toLowerCase().includes(foodSearch.toLowerCase()));
-    return matchCat && matchSearch;
-  });
-
   return (
     <div className="relative w-full h-[100dvh] bg-[#0f172a] flex justify-center overflow-hidden font-sans select-none text-slate-900">
       
       {/* Marco de teléfono #app */}
-      <div id="app" className="relative w-full max-w-[430px] h-full mx-auto overflow-hidden bg-[#e5e7eb] md:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.5)]">
+      <div id="app" className={`relative w-full max-w-[430px] h-full mx-auto overflow-hidden transition-colors ${
+        isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#e5e7eb] text-slate-900"
+      } md:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.5)]`}>
         
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
         {/* ENCABEZADO FLOTANTE */}
         <header className="absolute top-0 inset-x-0 z-30 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          <div className="flex items-center gap-3 pointer-events-auto">
+          <div className="flex items-center gap-2.5 pointer-events-auto">
             {/* Botón Menú Usuario (Tres rayas a la izquierda) */}
             <button
               id="btn-menu"
               onClick={() => setDrawerOpen(true)}
-              className="tap shrink-0 h-12 w-12 rounded-full bg-white shadow-float grid place-items-center text-slate-800"
+              className={`tap shrink-0 h-12 w-12 rounded-full shadow-float grid place-items-center cursor-pointer transition-colors ${
+                isDarkMode ? "bg-slate-800 text-white border border-slate-700" : "bg-white text-slate-800"
+              }`}
               aria-label="Menú de navegación"
             >
               <Menu className="h-5 w-5" />
             </button>
 
             {/* Segmented control con puntos verdes parpadeantes si hay servicio activo */}
-            <div id="seg" className="relative flex-1 h-12 rounded-full bg-white/95 backdrop-blur shadow-float p-1 grid grid-cols-2" role="tablist">
+            <div
+              id="seg"
+              className={`relative flex-1 h-12 rounded-full backdrop-blur shadow-float p-1 grid grid-cols-2 transition-colors ${
+                isDarkMode ? "bg-slate-800/95 border border-slate-700" : "bg-white/95"
+              }`}
+              role="tablist"
+            >
               <div
                 id="seg-thumb"
-                className={`seg-thumb absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-slate-900 transition-transform duration-300 ease-out ${
+                className={`seg-thumb absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${
                   mode === "ride" ? "translate-x-0 left-1" : "translate-x-full left-1"
-                }`}
+                } ${isDarkMode ? "bg-emerald-600" : "bg-slate-900"}`}
               />
               
               {/* Tab Viajes */}
@@ -948,7 +1371,7 @@ function CustomerView() {
                 data-mode="ride"
                 onClick={() => handleModeChange("ride")}
                 className={`seg-btn relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-bold rounded-full transition-colors ${
-                  mode === "ride" ? "text-white" : "text-slate-500"
+                  mode === "ride" ? "text-white" : isDarkMode ? "text-slate-400" : "text-slate-500"
                 }`}
               >
                 <CarFront className="h-4 w-4" /> 
@@ -968,20 +1391,25 @@ function CustomerView() {
                 data-mode="food"
                 onClick={() => handleModeChange("food")}
                 className={`seg-btn relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-bold rounded-full transition-colors ${
-                  mode === "food" ? "text-white" : "text-slate-500"
+                  mode === "food" ? "text-white" : isDarkMode ? "text-slate-400" : "text-slate-500"
                 }`}
               >
                 <UtensilsCrossed className="h-4 w-4" /> 
                 <span>Domicilios</span>
-                {/* Puntico verde parpadeando arriba a la derecha si hay domicilio activo */}
-                {pendingFoodOrder !== null && (
-                  <span className="absolute top-2 right-2 flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-500 ring-2 ring-white"></span>
-                  </span>
-                )}
               </button>
             </div>
+
+            {/* Botón Rápido Modo Claro / Oscuro */}
+            <button
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              className={`tap shrink-0 h-12 w-12 rounded-full shadow-float grid place-items-center cursor-pointer transition-colors ${
+                isDarkMode ? "bg-slate-800 text-amber-300 border border-slate-700" : "bg-white text-slate-700"
+              }`}
+              aria-label="Cambiar modo"
+              title={isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            >
+              {isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
           </div>
         </header>
 
@@ -989,14 +1417,16 @@ function CustomerView() {
         <button
           id="btn-gps"
           onClick={handleRecenter}
-          className="tap absolute right-4 z-20 h-12 w-12 rounded-full bg-white shadow-float grid place-items-center text-slate-800 transition-all duration-300 active:scale-90"
+          className={`tap absolute right-4 z-20 h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
+            isDarkMode ? "bg-slate-800 text-brand-400 border border-slate-700" : "bg-white text-slate-800"
+          }`}
           style={{
-            bottom: confirmState === "done" && mode === "ride" ? "265px" : mode === "food" && pendingFoodOrder ? "300px" : mode === "ride" ? "170px" : "54%"
+            bottom: confirmState === "done" && mode === "ride" ? "265px" : mode === "ride" ? "170px" : "54%"
           }}
           aria-label="Mi ubicación real"
           title="Detectar mi ubicación GPS"
         >
-          <LocateFixed className="h-5 w-5 text-brand-600" />
+          <LocateFixed className="h-5 w-5 text-brand-500" />
         </button>
 
         {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
@@ -1006,7 +1436,9 @@ function CustomerView() {
           style={{
             y: sheetY,
           }}
-          className="absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden"
+          className={`absolute inset-x-0 bottom-0 z-20 rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden transition-colors ${
+            isDarkMode ? "bg-slate-900 text-slate-100 border-t border-slate-800" : "bg-white text-slate-900"
+          }`}
         >
           {/* DRAG HANDLE: DENTRO del contenedor principal con flexbox centrado y padding superior */}
           <motion.div
@@ -1034,7 +1466,9 @@ function CustomerView() {
             className="w-full pt-3 pb-2.5 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
             aria-label="Subir o bajar panel"
           >
-            <div className="h-1.5 w-12 rounded-full bg-slate-300 group-hover:bg-slate-400 active:scale-95 transition-all pointer-events-none" />
+            <div className={`h-1.5 w-12 rounded-full active:scale-95 transition-all pointer-events-none ${
+              isDarkMode ? "bg-slate-700" : "bg-slate-300"
+            }`} />
           </motion.div>
 
           <div
@@ -1185,104 +1619,34 @@ function CustomerView() {
             )}
 
             {/* ============================================================== */}
-            {/* VISTA 2: DOMICILIOS                                            */}
+            {/* ============================================================== */}
+            {/* VISTA 2: DOMICILIOS & RESTAURANTES                              */}
             {/* ============================================================== */}
             {mode === "food" && (
               <div className="fade-in">
 
-                {/* TARJETA DE PEDIDO PENDIENTE EN CURSO */}
-                {pendingFoodOrder && !selectedMerchant && !viewingCart && (
-                  <div className="mb-4 p-4 rounded-3xl bg-slate-900 text-white shadow-float space-y-3">
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="relative flex h-3 w-3">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-3 w-3 bg-brand-500"></span>
-                        </span>
-                        <span className="text-[11px] font-black uppercase tracking-wider text-brand-400">
-                          Domicilio en camino
-                        </span>
-                      </div>
-                      <span className="text-xs font-extrabold bg-slate-800 text-white px-2.5 py-1 rounded-full border border-slate-700">
-                        Llega en {pendingFoodOrder.eta}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={pendingFoodOrder.merchantImg}
-                        alt={pendingFoodOrder.merchantName}
-                        className="h-12 w-12 rounded-2xl object-cover border border-slate-700 shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-extrabold text-sm truncate">{pendingFoodOrder.merchantName}</p>
-                        <p className="text-xs text-slate-300 font-medium truncate mt-0.5">
-                          {pendingFoodOrder.itemsCount} productos · {money(pendingFoodOrder.total)}
-                        </p>
-                        <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400 font-semibold">
-                          <span className="text-brand-400 flex items-center gap-1 font-bold">
-                            <Bike className="h-3.5 w-3.5" /> {pendingFoodOrder.courierName}
-                          </span>
-                          <span>· Placa {pendingFoodOrder.courierPlate}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Botones de acción del pedido */}
-                    <div className="flex items-center gap-2 pt-1 border-t border-slate-800">
-                      <button
-                        onClick={() => {
-                          if (mapInstance.current) {
-                            const nearby = getNearbyLocations(userCoords);
-                            mapInstance.current.flyTo({ center: nearby.courierCoords, zoom: 16, duration: 800 });
-                          }
-                          showToast("📍 Enfocando domiciliario en el mapa");
-                        }}
-                        className="tap flex-1 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors"
-                      >
-                        <Navigation className="h-3.5 w-3.5 text-brand-400" />
-                        <span>Ver en mapa</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setChatTitle(pendingFoodOrder.courierName);
-                          setChatSubtitle(`Domiciliario · Moto (${pendingFoodOrder.courierPlate})`);
-                          setChatOpen(true);
-                        }}
-                        className="tap flex-1 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5 text-brand-400" />
-                        <span>Mensaje</span>
-                      </button>
-                      <button
-                        onClick={() => showToast(`Llamando a ${pendingFoodOrder.courierName}…`)}
-                        className="tap h-10 w-10 rounded-xl bg-brand-500 hover:bg-brand-600 text-white grid place-items-center active:scale-95 transition-colors"
-                        title="Llamar al domiciliario"
-                      >
-                        <Phone className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
                 {/* SUBVISTA 2.A: VISTA DE CARRITO DENTRO DEL PANEL */}
                 {viewingCart ? (
                   <div className="fade-in space-y-4">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                       <button
                         onClick={() => setViewingCart(false)}
-                        className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
+                        className={`tap flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
+                          isDarkMode ? "text-slate-300 hover:text-white" : "text-slate-600 hover:text-slate-900"
+                        }`}
                       >
-                        <ChevronLeft className="h-4 w-4" /> Volver al menú
+                        <ChevronLeft className="h-4 w-4" /> Volver a comidas
                       </button>
-                      <h3 className="font-extrabold text-base text-slate-900">Tu Pedido</h3>
+                      <h3 className={`font-extrabold text-base ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                        Tu Carrito ({cartCount} {cartCount === 1 ? "ítem" : "ítems"})
+                      </h3>
                       <button
                         onClick={() => {
                           setCartItems({});
                           showToast("Carrito vaciado");
                           setViewingCart(false);
                         }}
-                        className="text-slate-400 hover:text-red-500 p-1"
+                        className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer transition-colors"
                         title="Vaciar carrito"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -1291,96 +1655,96 @@ function CustomerView() {
 
                     {cartCount === 0 ? (
                       <div className="py-12 text-center text-slate-400 font-medium">
-                        Tu carrito está vacío
+                        <ShoppingBag className="h-12 w-12 mx-auto mb-2 opacity-30" />
+                        <p>Tu carrito está vacío</p>
+                        <button
+                          onClick={() => setViewingCart(false)}
+                          className="mt-3 px-4 py-2 bg-brand-500 text-white rounded-xl text-xs font-bold"
+                        >
+                          Explorar comidas
+                        </button>
                       </div>
                     ) : (
                       <>
                         <div className="space-y-3">
-                          {Object.entries(cartItems).map(([itemId, qty]) => {
-                            const item = allMenuItems.find((i) => i.id === itemId);
-                            if (!item) return null;
+                          {Object.entries(cartItems).map(([dishId, qty]) => {
+                            const dish = getDishById(dishId);
+                            if (!dish) return null;
                             return (
                               <div
-                                key={itemId}
-                                className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100"
+                                key={dishId}
+                                className={`flex items-center gap-3 p-3 rounded-2xl border transition-all ${
+                                  isDarkMode
+                                    ? "bg-slate-800/90 border-slate-700 text-white"
+                                    : "bg-slate-50 border-slate-100 text-slate-900"
+                                }`}
                               >
                                 <img
-                                  src={item.img}
-                                  alt={item.name}
+                                  src={dish.img}
+                                  alt={dish.name}
                                   className="h-14 w-14 rounded-xl object-cover shrink-0"
                                 />
                                 <div className="flex-1 min-w-0">
-                                  <p className="font-extrabold text-sm text-slate-900 truncate">{item.name}</p>
-                                  <p className="text-xs text-slate-500">{item.merchantName}</p>
-                                  <p className="text-xs font-bold text-slate-900 mt-1">{money(item.price * qty)}</p>
+                                  <p className="font-extrabold text-sm truncate">{dish.name}</p>
+                                  <p className="text-xs text-slate-400 truncate">{dish.restaurant_name}</p>
+                                  <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price * qty)}</p>
                                 </div>
-                                <div className="flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-2 py-1 shadow-2xs">
+                                <div className={`flex items-center gap-2 rounded-xl px-2 py-1 border shadow-2xs ${
+                                  isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"
+                                }`}>
                                   <button
-                                    onClick={() => removeFromCart(itemId)}
-                                    className="tap text-slate-600 hover:text-slate-900 p-0.5"
+                                    onClick={(e) => removeFromCart(dishId, e)}
+                                    className="tap text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
                                   >
                                     <Minus className="h-3.5 w-3.5" />
                                   </button>
                                   <span className="font-black text-xs min-w-4 text-center">{qty}</span>
                                   <button
-                                    onClick={() => addToCart(itemId, item.name)}
-                                    className="tap text-slate-600 hover:text-slate-900 p-0.5"
+                                    onClick={(e) => addToCart(dishId, dish.name, e)}
+                                    className="tap text-slate-400 hover:text-brand-500 p-0.5 cursor-pointer"
                                   >
                                     <Plus className="h-3.5 w-3.5" />
                                   </button>
                                 </div>
+                                <button
+                                  onClick={() => removeEntireItemFromCart(dishId)}
+                                  className="tap p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                  title="Eliminar producto"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
                               </div>
                             );
                           })}
                         </div>
 
                         {/* Resumen de costos */}
-                        <div className="p-4 rounded-2xl bg-slate-50 space-y-2 text-xs font-semibold text-slate-600">
+                        <div className={`p-4 rounded-2xl space-y-2 text-xs font-semibold border ${
+                          isDarkMode
+                            ? "bg-slate-800/80 border-slate-700 text-slate-300"
+                            : "bg-slate-50 border-slate-100 text-slate-600"
+                        }`}>
                           <div className="flex justify-between">
-                            <span>Subtotal</span>
-                            <span className="font-bold text-slate-900">{money(cartTotal)}</span>
+                            <span>Subtotal productos</span>
+                            <span className={`font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{money(cartTotal)}</span>
                           </div>
                           <div className="flex justify-between">
                             <span>Tarifa de entrega</span>
-                            <span className="font-bold text-brand-600">Gratis</span>
+                            <span className="font-bold text-brand-500">Gratis</span>
                           </div>
-                          <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-extrabold text-slate-900">
-                            <span>Total a pagar</span>
-                            <span>{money(cartTotal)}</span>
+                          <div className="flex justify-between pt-2 border-t border-slate-200/40 text-sm font-extrabold">
+                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Total a pagar</span>
+                            <span className="text-brand-500 text-base">{money(cartTotal)}</span>
                           </div>
                         </div>
 
-                        {/* Botón Confirmar Pedido */}
+                        {/* Botón Confirmar y Pagar Pedido (Guarda en Supabase) */}
                         <button
-                          onClick={() => {
-                            const newOrder: PendingOrder = {
-                              id: `DOM-${Math.floor(1000 + Math.random() * 9000)}`,
-                              merchantName: selectedMerchant ? selectedMerchant.name : "Burger Lab",
-                              merchantImg: selectedMerchant ? selectedMerchant.img : "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70",
-                              itemsCount: cartCount,
-                              total: cartTotal,
-                              courierName: "Carlos Méndez",
-                              courierPlate: "MTO 89E",
-                              courierPhone: "312 884 9201",
-                              status: "on_the_way",
-                              statusText: "En camino a entregarte tu pedido",
-                              eta: "10 min"
-                            };
-                            setPendingFoodOrder(newOrder);
-                            showToast("🛵 ¡Pedido confirmado! Tu domiciliario va en camino a entregarlo");
-                            setCartItems({});
-                            setViewingCart(false);
-                            setSelectedMerchant(null);
-                            setSheetSnap("mid", true);
-
-                            if (mapInstance.current) {
-                              updateMapForMode(mapInstance.current, "food", confirmState, newOrder, userCoords);
-                            }
-                          }}
-                          className="tap w-full h-14 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors"
+                          onClick={handleConfirmOrder}
+                          className="tap w-full h-14 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
                         >
                           <CircleCheck className="h-5 w-5" />
-                          <span>Hacer pedido ({money(cartTotal)})</span>
+                          <span>Confirmar y Pagar ({money(cartTotal)})</span>
                         </button>
                       </>
                     )}
@@ -1390,9 +1754,11 @@ function CustomerView() {
                   <div className="fade-in space-y-4">
                     <button
                       onClick={() => setSelectedMerchant(null)}
-                      className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 pb-1"
+                      className={`tap flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer ${
+                        isDarkMode ? "text-slate-300 hover:text-white" : "text-slate-600 hover:text-slate-900"
+                      }`}
                     >
-                      <ChevronLeft className="h-4 w-4" /> Volver a restaurantes
+                      <ChevronLeft className="h-4 w-4" /> Volver a todas las comidas
                     </button>
 
                     {/* Banner restaurante */}
@@ -1402,7 +1768,7 @@ function CustomerView() {
                         alt={selectedMerchant.name}
                         className="w-full h-36 object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent to-transparent flex items-end p-4">
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent flex items-end p-4">
                         <div className="text-white">
                           <h2 className="text-xl font-extrabold leading-tight">{selectedMerchant.name}</h2>
                           <div className="flex items-center gap-3 text-xs font-semibold mt-1 text-slate-200">
@@ -1420,174 +1786,491 @@ function CustomerView() {
                       </div>
                     </div>
 
-                    <h3 className="font-extrabold text-slate-900 text-base pt-1">Menú y Pedidos</h3>
+                    <h3 className={`font-extrabold text-base pt-1 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                      Platos y Especialidades
+                    </h3>
 
-                    {/* Catálogo de platos */}
+                    {/* Catálogo de platos del restaurante */}
                     <div className="space-y-3">
-                      {selectedMerchant.menu.map((dish) => {
-                        const qty = cartItems[dish.id] || 0;
-                        return (
-                          <div
-                            key={dish.id}
-                            className="flex items-center gap-3 p-3.5 rounded-2xl bg-white shadow-soft border border-slate-100"
-                          >
-                            <img
-                              src={dish.img}
-                              alt={dish.name}
-                              className="h-16 w-16 rounded-xl object-cover shrink-0"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <p className="font-extrabold text-sm text-slate-900 truncate">{dish.name}</p>
-                              <p className="text-xs text-slate-500 line-clamp-2 mt-0.5 leading-snug">{dish.desc}</p>
-                              <p className="text-xs font-black text-slate-900 mt-1">{money(dish.price)}</p>
-                            </div>
-
-                            {qty === 0 ? (
-                              <button
-                                onClick={() => addToCart(dish.id, dish.name)}
-                                className="tap h-10 w-10 rounded-full bg-slate-900 hover:bg-slate-800 text-white grid place-items-center shrink-0 shadow-soft"
-                                title="Agregar al pedido"
-                              >
-                                <Plus className="h-5 w-5" />
-                              </button>
-                            ) : (
-                              <div className="flex items-center gap-2 bg-slate-100 rounded-full px-2 py-1">
-                                <button
-                                  onClick={() => removeFromCart(dish.id)}
-                                  className="tap text-slate-700 p-0.5"
-                                >
-                                  <Minus className="h-3.5 w-3.5" />
-                                </button>
-                                <span className="font-black text-xs min-w-3 text-center">{qty}</span>
-                                <button
-                                  onClick={() => addToCart(dish.id, dish.name)}
-                                  className="tap text-slate-700 p-0.5"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                </button>
+                      {dishes
+                        .filter((d) => d.restaurant_id === selectedMerchant.id)
+                        .concat(
+                          selectedMerchant.menu
+                            .filter((mItem) => !dishes.some((d) => d.id === mItem.id))
+                            .map((mItem) => ({
+                              id: mItem.id,
+                              restaurant_id: selectedMerchant.id,
+                              restaurant_name: selectedMerchant.name,
+                              name: mItem.name,
+                              desc: mItem.desc,
+                              price: mItem.price,
+                              img: mItem.img,
+                              category: "comida_rapida" as const,
+                              likes_count: 80,
+                            }))
+                        )
+                        .map((dish) => {
+                          const qty = cartItems[dish.id] || 0;
+                          const isLiked = !!likedDishes[dish.id];
+                          return (
+                            <div
+                              key={dish.id}
+                              className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all ${
+                                isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                              }`}
+                            >
+                              <img
+                                src={dish.img}
+                                alt={dish.name}
+                                className="h-16 w-16 rounded-xl object-cover shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between">
+                                  <p className="font-extrabold text-sm truncate">{dish.name}</p>
+                                  <button
+                                    onClick={(e) => handleToggleLike(dish.id, e)}
+                                    className="tap p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                  >
+                                    <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                                  </button>
+                                </div>
+                                <p className="text-xs text-slate-400 line-clamp-2 mt-0.5 leading-snug">{dish.desc}</p>
+                                <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price)}</p>
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
+
+                              {qty === 0 ? (
+                                <button
+                                  onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                  className="tap h-10 w-10 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105"
+                                  title="Agregar al pedido"
+                                >
+                                  <Plus className="h-5 w-5" />
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 rounded-full px-2 py-1">
+                                  <button
+                                    onClick={(e) => removeFromCart(dish.id, e)}
+                                    className="tap text-slate-700 dark:text-slate-300 p-0.5 cursor-pointer"
+                                  >
+                                    <Minus className="h-3.5 w-3.5" />
+                                  </button>
+                                  <span className="font-black text-xs min-w-3 text-center">{qty}</span>
+                                  <button
+                                    onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                    className="tap text-slate-700 dark:text-slate-300 p-0.5 cursor-pointer"
+                                  >
+                                    <Plus className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                     </div>
                   </div>
                 ) : (
-                  /* SUBVISTA 2.C: LISTA PRINCIPAL DE RESTAURANTES / COMERCIOS */
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-bold text-slate-500">
-                      <MapPin className="h-4 w-4 text-brand-600" />
+                  /* SUBVISTA 2.C: HUB COMPLETO DE COMIDAS (FILTROS, TENDENCIAS, MÁS PEDIDAS, FAVORITAS, TIENDAS) */
+                  <div className="space-y-4">
+                    {/* Dirección de entrega */}
+                    <div className="flex items-center gap-2 text-sm font-bold text-slate-500 dark:text-slate-400">
+                      <MapPin className="h-4 w-4 text-brand-500" />
                       <span>Entregar en</span>
-                      <span className="text-slate-900">Cra. 11 #93-07</span>
+                      <span className={isDarkMode ? "text-white" : "text-slate-900"}>Cra. 11 #93-07</span>
                       <ChevronDown className="h-4 w-4" />
                     </div>
 
-                    <h2 className="mt-1 text-[22px] font-extrabold text-slate-900 tracking-tight">¿Qué se te antoja hoy?</h2>
+                    <h2 className={`mt-1 text-[22px] font-extrabold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                      ¿Qué se te antoja hoy?
+                    </h2>
 
-                    {/* Buscador */}
-                    <label className="mt-4 flex items-center gap-3 h-14 rounded-3xl bg-slate-100 px-4">
+                    {/* Buscador inteligente */}
+                    <label className={`flex items-center gap-3 h-13 rounded-3xl px-4 border transition-colors ${
+                      isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
+                    }`}>
                       <Search className="h-5 w-5 text-slate-400" />
                       <input
                         value={foodSearch}
                         onChange={(e) => setFoodSearch(e.target.value)}
-                        placeholder="Busca restaurantes, platos, tiendas…"
-                        className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text"
+                        placeholder="Busca hamburguesas, sushi, pizza, gourmet..."
+                        className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-sm"
                       />
-                      <SlidersHorizontal className="h-5 w-5 text-slate-500" />
+                      {foodSearch && (
+                        <button onClick={() => setFoodSearch("")} className="tap text-slate-400 hover:text-slate-600">
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
                     </label>
 
-                    {/* Categorías */}
-                    <div className="mt-4 grid grid-cols-3 gap-2" role="tablist">
-                      {[
-                        { id: "comida", label: "Comida", icon: Utensils },
-                        { id: "tiendas", label: "Tiendas", icon: Store },
-                        { id: "envios", label: "Envíos", icon: Bike },
-                      ].map((c) => {
-                        const on = selectedCat === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            role="tab"
-                            aria-selected={on}
-                            onClick={() => setSelectedCat(c.id as FoodCategory)}
-                            className={`tap h-[76px] rounded-3xl flex flex-col items-center justify-center gap-1.5 font-bold text-[13px] transition-all duration-300 ${
-                              on ? "bg-brand-500 text-white shadow-soft" : "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            <c.icon className="h-6 w-6" />
-                            <span>{c.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Comercios Cerca de Ti */}
-                    <div className="mt-5 flex items-center justify-between">
-                      <h3 className="font-extrabold text-slate-900">Cerca de ti</h3>
-                      <span className="text-xs font-bold text-slate-400">{filteredMerchants.length} resultados</span>
-                    </div>
-
-                    <div className="mt-3 space-y-4">
-                      {filteredMerchants.map((m) => (
-                        <article
-                          key={m.id}
-                          onClick={() => {
-                            setSelectedMerchant(m);
-                            setSheetSnap("full", true);
-                          }}
-                          className="tap cursor-pointer rounded-3xl bg-white shadow-soft overflow-hidden hover:shadow-float transition-all duration-200"
-                        >
-                          <div className="relative h-36 bg-slate-100">
-                            <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
-                            {m.promo && (
-                              <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-xs font-extrabold text-brand-700 shadow-sm">
-                                {m.promo}
-                              </span>
-                            )}
-                            <span className="absolute right-3 top-3 h-11 w-11 rounded-full bg-white/95 grid place-items-center text-slate-700 shadow-sm">
-                              <Heart className="h-5 w-5" />
-                            </span>
-                          </div>
-
-                          <div className="p-4 flex items-center gap-3">
-                            <div className="flex-1 min-w-0">
-                              <p className="font-extrabold text-slate-900 truncate">{m.name}</p>
-                              <p className="text-[13px] text-slate-500 truncate">{m.kind}</p>
-                              <div className="mt-1.5 flex items-center gap-3 text-xs font-bold text-slate-600">
-                                <span className="flex items-center gap-1">
-                                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                                  {m.rating}
-                                </span>
-                                <span className="flex items-center gap-1">
-                                  <Clock className="h-3.5 w-3.5" />
-                                  {m.time} min
-                                </span>
-                                <span className="flex items-center gap-1">
-                                  <Bike className="h-3.5 w-3.5" />
-                                  {m.fee ? money(m.fee) : "Gratis"}
-                                </span>
-                              </div>
-                              <p className="mt-1.5 text-sm font-extrabold text-slate-900">
-                                {m.cat === "envios" ? "Desde " : "Plato desde "}
-                                {money(m.price)}
-                              </p>
-                            </div>
-
+                    {/* Filtros por Categoría de Comida (Comida Rápida, Gourmet, Típica, etc.) */}
+                    <div>
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                        {FOOD_FILTER_TYPES.map((cat) => {
+                          const on = selectedFoodType === cat.id;
+                          return (
                             <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedMerchant(m);
-                                setSheetSnap("full", true);
-                              }}
-                              className="tap h-12 w-12 rounded-full bg-slate-900 text-white grid place-items-center shrink-0 shadow-soft"
-                              aria-label={`Ver menú de ${m.name}`}
+                              key={cat.id}
+                              onClick={() => setSelectedFoodType(cat.id)}
+                              className={`tap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                                on
+                                  ? "bg-brand-500 text-white shadow-soft"
+                                  : isDarkMode
+                                  ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                              }`}
                             >
-                              <Plus className="h-6 w-6" />
+                              <span>{cat.icon}</span>
+                              <span>{cat.label}</span>
                             </button>
-                          </div>
-                        </article>
-                      ))}
+                          );
+                        })}
+                      </div>
                     </div>
+
+                    {/* VISTA SEGÚN FILTRO: SI ES 'TODAS' Y SIN BÚSQUEDA -> MOSTRAR SECCIONES COMPLETAS */}
+                    {selectedFoodType === "todas" && !foodSearch.trim() ? (
+                      <div className="space-y-6">
+                        {/* SECCIÓN 1: COMIDAS EN TENDENCIAS (CARRUSEL HORIZONTAL) */}
+                        <div>
+                          <div className="flex items-center justify-between mb-2.5">
+                            <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                              <Flame className="h-5 w-5 text-amber-500" />
+                              <span>Comidas en Tendencia</span>
+                            </h3>
+                            <span className="text-xs font-bold text-brand-500">🔥 Lo más hot</span>
+                          </div>
+
+                          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                            {dishes
+                              .filter((d) => d.is_trending)
+                              .map((dish) => {
+                                const qty = cartItems[dish.id] || 0;
+                                const isLiked = !!likedDishes[dish.id];
+                                return (
+                                  <div
+                                    key={dish.id}
+                                    className={`tap shrink-0 w-44 rounded-3xl border overflow-hidden shadow-soft transition-all ${
+                                      isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                    }`}
+                                  >
+                                    <div className="relative h-28 bg-slate-100">
+                                      <img src={dish.img} alt={dish.name} className="h-full w-full object-cover" />
+                                      <span className="absolute left-2 top-2 rounded-full bg-slate-900/90 text-amber-400 text-[10px] font-extrabold px-2 py-0.5 shadow-xs">
+                                        🔥 Tendencia
+                                      </span>
+                                      <button
+                                        onClick={(e) => handleToggleLike(dish.id, e)}
+                                        className="tap absolute right-2 top-2 h-8 w-8 rounded-full bg-white/90 grid place-items-center text-slate-700 shadow-sm cursor-pointer"
+                                      >
+                                        <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                                      </button>
+                                    </div>
+                                    <div className="p-3">
+                                      <p className="font-extrabold text-xs truncate">{dish.name}</p>
+                                      <p className="text-[11px] text-slate-400 truncate">{dish.restaurant_name}</p>
+                                      <div className="mt-2 flex items-center justify-between">
+                                        <span className="font-black text-xs text-brand-500">{money(dish.price)}</span>
+                                        {qty === 0 ? (
+                                          <button
+                                            onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                            className="tap h-8 w-8 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                            title="Agregar al pedido"
+                                          >
+                                            <Plus className="h-4 w-4" />
+                                          </button>
+                                        ) : (
+                                          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 rounded-full px-1.5 py-0.5">
+                                            <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                              <Minus className="h-3 w-3" />
+                                            </button>
+                                            <span className="font-black text-[11px] min-w-2 text-center">{qty}</span>
+                                            <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                              <Plus className="h-3 w-3" />
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </div>
+
+                        {/* SECCIÓN 2: LAS MÁS PEDIDAS / MÁS VENDIDAS */}
+                        <div>
+                          <div className="flex items-center justify-between mb-2.5">
+                            <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                              <Trophy className="h-5 w-5 text-amber-500" />
+                              <span>Las Más Pedidas</span>
+                            </h3>
+                            <span className="text-xs font-bold text-slate-400">Top ventas</span>
+                          </div>
+
+                          <div className="space-y-3">
+                            {dishes
+                              .filter((d) => d.is_bestseller)
+                              .slice(0, 4)
+                              .map((dish) => {
+                                const qty = cartItems[dish.id] || 0;
+                                const isLiked = !!likedDishes[dish.id];
+                                return (
+                                  <div
+                                    key={dish.id}
+                                    className={`flex items-center gap-3 p-3 rounded-2xl border shadow-soft transition-all ${
+                                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                    }`}
+                                  >
+                                    <img src={dish.img} alt={dish.name} className="h-16 w-16 rounded-xl object-cover shrink-0" />
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-extrabold text-[10px]">
+                                          🏆 Top 1
+                                        </span>
+                                        <p className="font-extrabold text-sm truncate">{dish.name}</p>
+                                      </div>
+                                      <p className="text-xs text-slate-400 truncate mt-0.5">{dish.restaurant_name} · {dish.desc}</p>
+                                      <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price)}</p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <button
+                                        onClick={(e) => handleToggleLike(dish.id, e)}
+                                        className="tap p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                      >
+                                        <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                                      </button>
+                                      {qty === 0 ? (
+                                        <button
+                                          onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                          className="tap h-9 w-9 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                        >
+                                          <Plus className="h-4 w-4" />
+                                        </button>
+                                      ) : (
+                                        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 rounded-full px-2 py-1">
+                                          <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-slate-700 dark:text-slate-300">
+                                            <Minus className="h-3 w-3" />
+                                          </button>
+                                          <span className="font-black text-xs min-w-3 text-center">{qty}</span>
+                                          <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-slate-700 dark:text-slate-300">
+                                            <Plus className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </div>
+
+                        {/* SECCIÓN 3: LAS MÁS GUARDADAS EN "ME ENCANTA" */}
+                        <div>
+                          <div className="flex items-center justify-between mb-2.5">
+                            <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                              <Heart className="h-5 w-5 text-rose-500 fill-rose-500" />
+                              <span>Favoritas con más "Me Encanta"</span>
+                            </h3>
+                            <span className="text-xs font-bold text-rose-500">Comunidad</span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            {[...dishes]
+                              .sort((a, b) => b.likes_count - a.likes_count)
+                              .slice(0, 4)
+                              .map((dish) => {
+                                const qty = cartItems[dish.id] || 0;
+                                const isLiked = !!likedDishes[dish.id];
+                                return (
+                                  <div
+                                    key={dish.id}
+                                    className={`tap p-3 rounded-2xl border shadow-soft transition-all flex flex-col justify-between ${
+                                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                    }`}
+                                  >
+                                    <div className="relative h-24 rounded-xl overflow-hidden bg-slate-100 mb-2">
+                                      <img src={dish.img} alt={dish.name} className="h-full w-full object-cover" />
+                                      <button
+                                        onClick={(e) => handleToggleLike(dish.id, e)}
+                                        className="tap absolute bottom-1.5 left-1.5 flex items-center gap-1 bg-black/70 backdrop-blur text-white text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:bg-black/90"
+                                      >
+                                        <Heart className={`h-3 w-3 ${isLiked ? "fill-rose-500 text-rose-500" : "text-white"}`} /> {dish.likes_count}
+                                      </button>
+                                    </div>
+                                    <p className="font-extrabold text-xs truncate">{dish.name}</p>
+                                    <p className="text-[11px] text-slate-400 truncate">{dish.restaurant_name}</p>
+                                    <div className="mt-2 flex items-center justify-between">
+                                      <span className="font-black text-xs text-brand-500">{money(dish.price)}</span>
+                                      {qty === 0 ? (
+                                        <button
+                                          onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                          className="tap h-7 w-7 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                        >
+                                          <Plus className="h-3.5 w-3.5" />
+                                        </button>
+                                      ) : (
+                                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 rounded-full px-1.5 py-0.5">
+                                          <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                            <Minus className="h-2.5 w-2.5" />
+                                          </button>
+                                          <span className="font-black text-[10px]">{qty}</span>
+                                          <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                            <Plus className="h-2.5 w-2.5" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </div>
+
+                        {/* SECCIÓN 4: TODAS LAS TIENDAS Y RESTAURANTES */}
+                        <div>
+                          <div className="flex items-center justify-between mb-3">
+                            <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                              <Store className="h-5 w-5 text-brand-500" />
+                              <span>Restaurantes y Tiendas Aliadas</span>
+                            </h3>
+                            <span className="text-xs font-bold text-slate-400">{MERCHANTS.length} tiendas</span>
+                          </div>
+
+                          <div className="space-y-3">
+                            {MERCHANTS.map((m) => (
+                              <article
+                                key={m.id}
+                                onClick={() => {
+                                  setSelectedMerchant(m);
+                                  setSheetSnap("full", true);
+                                }}
+                                className={`tap cursor-pointer rounded-3xl border shadow-soft overflow-hidden hover:shadow-float transition-all ${
+                                  isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                }`}
+                              >
+                                <div className="relative h-32 bg-slate-100">
+                                  <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
+                                  {m.promo && (
+                                    <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-1 text-xs font-extrabold shadow-sm">
+                                      {m.promo}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="p-3.5 flex items-center justify-between">
+                                  <div>
+                                    <p className="font-extrabold text-sm truncate">{m.name}</p>
+                                    <p className="text-xs text-slate-400 truncate">{m.kind}</p>
+                                    <div className="mt-1 flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                      <span className="flex items-center gap-1">
+                                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {m.rating}
+                                      </span>
+                                      <span>•</span>
+                                      <span className="flex items-center gap-1">
+                                        <Clock className="h-3 w-3" /> {m.time} min
+                                      </span>
+                                      <span>•</span>
+                                      <span>{m.fee ? money(m.fee) : "Envío gratis"}</span>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedMerchant(m);
+                                      setSheetSnap("full", true);
+                                    }}
+                                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-brand-500 text-white text-xs font-bold shadow-soft"
+                                  >
+                                    Ver menú
+                                  </button>
+                                </div>
+                              </article>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* VISTA CON FILTRO DE CATEGORÍA O BÚSQUEDA ACTIVA */
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className={`font-extrabold text-sm ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                            {selectedFoodType !== "todas"
+                              ? FOOD_FILTER_TYPES.find((f) => f.id === selectedFoodType)?.label
+                              : `Resultados para "${foodSearch}"`}
+                          </h3>
+                          <button
+                            onClick={() => {
+                              setSelectedFoodType("todas");
+                              setFoodSearch("");
+                            }}
+                            className="text-xs font-bold text-brand-500 hover:underline"
+                          >
+                            Limpiar filtros
+                          </button>
+                        </div>
+
+                        {/* Lista de platos filtrados */}
+                        <div className="space-y-3">
+                          {dishes
+                            .filter((dish) => {
+                              const matchCategory = selectedFoodType === "todas" || dish.category === selectedFoodType;
+                              const matchSearch =
+                                !foodSearch.trim() ||
+                                dish.name.toLowerCase().includes(foodSearch.toLowerCase()) ||
+                                dish.desc.toLowerCase().includes(foodSearch.toLowerCase()) ||
+                                dish.restaurant_name.toLowerCase().includes(foodSearch.toLowerCase());
+                              return matchCategory && matchSearch;
+                            })
+                            .map((dish) => {
+                              const qty = cartItems[dish.id] || 0;
+                              const isLiked = !!likedDishes[dish.id];
+                              return (
+                                <div
+                                  key={dish.id}
+                                  className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all ${
+                                    isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                  }`}
+                                >
+                                  <img src={dish.img} alt={dish.name} className="h-16 w-16 rounded-xl object-cover shrink-0" />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between">
+                                      <p className="font-extrabold text-sm truncate">{dish.name}</p>
+                                      <button
+                                        onClick={(e) => handleToggleLike(dish.id, e)}
+                                        className="tap p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                      >
+                                        <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                                      </button>
+                                    </div>
+                                    <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">{dish.restaurant_name} · {dish.desc}</p>
+                                    <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price)}</p>
+                                  </div>
+
+                                  {qty === 0 ? (
+                                    <button
+                                      onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                      className="tap h-9 w-9 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                      title="Agregar al pedido"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                    </button>
+                                  ) : (
+                                    <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 rounded-full px-2 py-1">
+                                      <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-slate-700 dark:text-slate-300">
+                                        <Minus className="h-3 w-3" />
+                                      </button>
+                                      <span className="font-black text-xs min-w-3 text-center">{qty}</span>
+                                      <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-slate-700 dark:text-slate-300">
+                                        <Plus className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1740,143 +2423,462 @@ function CustomerView() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <button
                   onClick={() => setActiveDrawerView(null)}
-                  className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className={`tap flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
+                    isDarkMode ? "text-slate-300 hover:text-white" : "text-slate-600 hover:text-slate-900"
+                  }`}
                 >
                   <ChevronLeft className="h-4 w-4" /> Volver
                 </button>
-                <h4 className="font-extrabold text-sm text-slate-900">{activeDrawerView}</h4>
+                <h4 className={`font-extrabold text-sm ${isDarkMode ? "text-white" : "text-slate-900"}`}>{activeDrawerView}</h4>
                 <button
                   onClick={() => {
                     setDrawerOpen(false);
                     setActiveDrawerView(null);
                   }}
-                  className="tap p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+                  className={`tap p-1.5 rounded-full transition-colors ${
+                    isDarkMode ? "hover:bg-slate-800 text-slate-400 hover:text-white" : "hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                  }`}
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto py-4 space-y-3 no-scrollbar text-xs">
+                {/* 1. MIS VIAJES */}
                 {activeDrawerView === "Mis viajes" && (
                   <div className="space-y-3">
-                    <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                      <div className="flex justify-between font-bold text-slate-900">
-                        <span>Parque 93 → C.C. Andino</span>
-                        <span className="text-brand-600">$14.500</span>
-                      </div>
-                      <p className="text-slate-400">Ayer, 4:20 PM · Concluido con éxito</p>
+                    <div className="flex items-center justify-between pb-1">
+                      <span className={`text-[11px] font-bold uppercase tracking-wider ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                        Historial de Motocarros
+                      </span>
+                      <button
+                        onClick={fetchOrders}
+                        className="tap flex items-center gap-1 text-[11px] font-bold text-brand-500 hover:underline"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${ordersLoading ? "animate-spin" : ""}`} /> Actualizar
+                      </button>
                     </div>
-                    <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                      <div className="flex justify-between font-bold text-slate-900">
-                        <span>Aeropuerto El Dorado → Chapinero</span>
-                        <span className="text-brand-600">$32.000</span>
+
+                    {ordersLoading ? (
+                      <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
+                        <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
+                        <span>Cargando viajes desde la base de datos...</span>
                       </div>
-                      <p className="text-slate-400">08 Octubre · Concluido con éxito</p>
-                    </div>
+                    ) : userOrders.filter((o) => o.order_type === "motocarro").length > 0 ? (
+                      userOrders
+                        .filter((o) => o.order_type === "motocarro")
+                        .map((order) => (
+                          <div
+                            key={order.id}
+                            className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                              isDarkMode ? "bg-slate-800/90 border-slate-700/80 text-white" : "bg-slate-50 border-slate-100 text-slate-900"
+                            }`}
+                          >
+                            <div className="flex justify-between font-bold">
+                              <span className="truncate max-w-[70%]">{order.description || `${order.pickup_address} → ${order.dropoff_address}`}</span>
+                              <span className="text-brand-500 font-extrabold">{money(Number(order.amount))}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>
+                                {new Date(order.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
+                                order.status === "finalizado"
+                                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                                  : order.status === "cancelado"
+                                  ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                                  : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                              }`}>
+                                {order.status}
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                    ) : (
+                      <>
+                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
+                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
+                        }`}>
+                          <div className="flex justify-between font-bold">
+                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Parque 93 → C.C. Andino</span>
+                            <span className="text-brand-500 font-extrabold">$14.500</span>
+                          </div>
+                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>Ayer, 4:20 PM · Concluido con éxito</p>
+                        </div>
+                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
+                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
+                        }`}>
+                          <div className="flex justify-between font-bold">
+                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Aeropuerto El Dorado → Chapinero</span>
+                            <span className="text-brand-500 font-extrabold">$32.000</span>
+                          </div>
+                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>08 Octubre · Concluido con éxito</p>
+                        </div>
+                        <p className="text-[11px] text-center text-slate-400 pt-2">
+                          💡 Cada vez que pidas un viaje en la app se guardará en tu base de datos Supabase.
+                        </p>
+                      </>
+                    )}
                   </div>
                 )}
 
+                {/* 2. MIS PEDIDOS */}
                 {activeDrawerView === "Mis pedidos" && (
                   <div className="space-y-3">
-                    <div className="p-3.5 bg-brand-50 rounded-2xl border border-brand-100 space-y-1">
-                      <div className="flex justify-between font-bold text-slate-900">
-                        <span>Burger Lab (En camino)</span>
-                        <span className="text-brand-600">$33.400</span>
-                      </div>
-                      <p className="text-slate-500">2 productos · Entrega en Cra. 11 #93-07</p>
-                    </div>
-                    <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                      <div className="flex justify-between font-bold text-slate-900">
-                        <span>Pizzería Napoli</span>
-                        <span className="text-brand-600">$24.500</span>
-                      </div>
-                      <p className="text-slate-400">05 Octubre · Entregado</p>
-                    </div>
-                  </div>
-                )}
-
-                {activeDrawerView === "Pagos y billetera" && (
-                  <div className="space-y-3">
-                    <div className="p-4 bg-slate-900 text-white rounded-2xl space-y-2">
-                      <p className="text-[11px] text-slate-400 font-semibold uppercase">Saldo Disponible</p>
-                      <p className="text-2xl font-black text-white">$45.000</p>
-                      <button onClick={() => showToast("Recarga disponible próximamente")} className="tap w-full h-9 bg-brand-500 rounded-xl font-bold text-xs cursor-pointer">
-                        Recargar Billetera
+                    <div className="flex items-center justify-between pb-1">
+                      <span className={`text-[11px] font-bold uppercase tracking-wider ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                        Historial de Domicilios y Comidas
+                      </span>
+                      <button
+                        onClick={fetchOrders}
+                        className="tap flex items-center gap-1 text-[11px] font-bold text-brand-500 hover:underline"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${ordersLoading ? "animate-spin" : ""}`} /> Actualizar
                       </button>
                     </div>
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between font-bold">
-                      <span>Efectivo</span>
-                      <span className="text-brand-600 text-xs">Predeterminado</span>
-                    </div>
+
+                    {ordersLoading ? (
+                      <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
+                        <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
+                        <span>Cargando pedidos desde la base de datos...</span>
+                      </div>
+                    ) : userOrders.filter((o) => o.order_type === "domicilio").length > 0 ? (
+                      userOrders
+                        .filter((o) => o.order_type === "domicilio")
+                        .map((order) => (
+                          <div
+                            key={order.id}
+                            className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                              isDarkMode ? "bg-slate-800/90 border-slate-700/80 text-white" : "bg-slate-50 border-slate-100 text-slate-900"
+                            }`}
+                          >
+                            <div className="flex justify-between font-bold">
+                              <span className="truncate max-w-[70%]">{order.description}</span>
+                              <span className="text-brand-500 font-extrabold">{money(Number(order.amount))}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>
+                                {new Date(order.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
+                                order.status === "finalizado"
+                                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                                  : "bg-brand-500/20 text-brand-400 border border-brand-500/30"
+                              }`}>
+                                {order.status}
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                    ) : (
+                      <>
+                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
+                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
+                        }`}>
+                          <div className="flex justify-between font-bold">
+                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Burger Lab (Classic Double Smash)</span>
+                            <span className="text-brand-500 font-extrabold">$23.900</span>
+                          </div>
+                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>1 plato · Entregado</p>
+                        </div>
+                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
+                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
+                        }`}>
+                          <div className="flex justify-between font-bold">
+                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Pizzería Napoli (Pepperoni)</span>
+                            <span className="text-brand-500 font-extrabold">$29.000</span>
+                          </div>
+                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>05 Octubre · Entregado</p>
+                        </div>
+                        <p className="text-[11px] text-center text-slate-400 pt-2">
+                          💡 Al confirmar un pedido en el carrito se registrará automáticamente en tu tabla orders.
+                        </p>
+                      </>
+                    )}
                   </div>
                 )}
 
-                {activeDrawerView === "Promociones" && (
+                {/* 3. PROMOCIONES Y TIQUETES */}
+                {activeDrawerView === "Promociones y Tiquetes" && (
                   <div className="space-y-3">
-                    <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-100 space-y-1">
-                      <p className="font-extrabold text-amber-900">50% DCTO en tu próximo viaje</p>
-                      <p className="text-slate-600">Aplica con código: VIAJAFACIL</p>
-                    </div>
-                    <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-100 space-y-1">
-                      <p className="font-extrabold text-emerald-900">Envío gratis en Burger Lab</p>
-                      <p className="text-slate-600">Válido durante todo el día de hoy</p>
-                    </div>
+                    <p className={`text-xs ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                      Tiquetes y cupones promocionales listos para canjear en tus viajes y pedidos:
+                    </p>
+
+                    {[
+                      {
+                        code: "VIAJE50",
+                        title: "Tiquete 50% DCTO en Viajes",
+                        desc: "Válido para servicio de transporte en motocarro en tu próximo viaje.",
+                        badge: "Viajes",
+                        color: "amber",
+                      },
+                      {
+                        code: "ENVIOGRATIS",
+                        title: "Tiquete Domicilio 100% Gratis",
+                        desc: "Aplica en pedidos de comida superiores a $20.000 en restaurantes aliados.",
+                        badge: "Comidas",
+                        color: "emerald",
+                      },
+                      {
+                        code: "TRAIGO10K",
+                        title: "Vale $10.000 COP de Regalo",
+                        desc: "Bono de descuento para tu primera orden de restaurante o supermercado.",
+                        badge: "Bienvenida",
+                        color: "blue",
+                      },
+                    ].map((ticket) => (
+                      <div
+                        key={ticket.code}
+                        className={`relative p-4 rounded-3xl border-2 border-dashed transition-all overflow-hidden ${
+                          isDarkMode
+                            ? "bg-slate-800/90 border-slate-700 text-white"
+                            : "bg-slate-50 border-slate-300 text-slate-900"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                            ticket.color === "amber" ? "bg-amber-500/20 text-amber-400" : ticket.color === "emerald" ? "bg-emerald-500/20 text-emerald-400" : "bg-blue-500/20 text-blue-400"
+                          }`}>
+                            {ticket.badge}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-400">Válido 2026</span>
+                        </div>
+                        <h5 className="font-black text-sm">{ticket.title}</h5>
+                        <p className={`text-[11px] mt-0.5 leading-snug ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                          {ticket.desc}
+                        </p>
+
+                        <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-slate-200/40">
+                          <span className="font-mono font-black text-xs tracking-wider bg-black/10 dark:bg-white/10 px-2.5 py-1 rounded-lg">
+                            {ticket.code}
+                          </span>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(ticket.code);
+                              setCopiedCoupon(ticket.code);
+                              showToast(`🎟️ Tiquete ${ticket.code} copiado al portapapeles`);
+                              setTimeout(() => setCopiedCoupon(null), 2500);
+                            }}
+                            className="tap flex items-center gap-1.5 text-xs font-bold text-brand-500 hover:text-brand-600 cursor-pointer bg-brand-500/10 px-3 py-1.5 rounded-xl transition-all"
+                          >
+                            {copiedCoupon === ticket.code ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" /> Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" /> Copiar código
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
 
-                {activeDrawerView === "Ayuda" && (
-                  <div className="space-y-3">
-                    <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                      <p className="font-extrabold text-slate-900">Línea de soporte 24/7</p>
-                      <p className="text-slate-500">¿Problemas con un viaje o pedido? Te respondemos al instante.</p>
-                      <button onClick={() => showToast("Conectando con un agente…")} className="tap mt-2 w-full h-9 bg-slate-900 text-white rounded-xl font-bold text-xs cursor-pointer">
-                        Chatear con soporte
+                {/* 4. AYUDA Y SOPORTE (WHATSAPP DIRECTO) */}
+                {activeDrawerView === "Ayuda y Soporte" && (
+                  <div className="space-y-4">
+                    <div className={`p-4 rounded-3xl border space-y-3 ${
+                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
+                    }`}>
+                      <div className="flex items-center gap-2">
+                        <div className="h-10 w-10 rounded-2xl bg-emerald-500/20 text-emerald-400 grid place-items-center">
+                          <MessageCircle className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h5 className="font-extrabold text-sm">Soporte Traigo en WhatsApp</h5>
+                          <p className="text-[11px] text-emerald-500 font-bold">Respuesta inmediata 24/7</p>
+                        </div>
+                      </div>
+
+                      <p className={`text-xs leading-relaxed ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                        ¿Tienes dudas con un viaje, un pedido de restaurante o un pago? Nuestro equipo de atención al cliente está en línea en WhatsApp para ayudarte al instante.
+                      </p>
+
+                      <button
+                        onClick={handleOpenWhatsApp}
+                        className="tap w-full h-12 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        <span>Abrir chat de WhatsApp (+57 300 123 4567)</span>
                       </button>
                     </div>
+
+                    <div className={`p-4 rounded-3xl border space-y-2 text-xs ${
+                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-600"
+                    }`}>
+                      <h6 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Preguntas frecuentes</h6>
+                      <details className="cursor-pointer py-1 border-b border-slate-200/40">
+                        <summary className="font-bold">¿Cómo funcionan los pedidos de comida?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Explora restaurantes o comidas en tendencia, agrega productos al carrito y haz tu pedido con pago contra entrega.</p>
+                      </details>
+                      <details className="cursor-pointer py-1">
+                        <summary className="font-bold">¿Cómo pedir un viaje en motocarro?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Pasa al modo 'Viajes', selecciona número de pasajeros y pulsa 'Pedir viaje'. Un conductor cercano aceptará tu servicio.</p>
+                      </details>
+                    </div>
                   </div>
                 )}
 
+                {/* 5. CONFIGURACIÓN (PERFIL + MODO OSCURO / CLARO) */}
                 {activeDrawerView === "Configuración" && (
                   <div className="space-y-4">
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                      <h5 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">Cuenta y Perfil</h5>
-                      <div className="space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="text-slate-500">Nombre</span>
-                          <span className="font-bold text-slate-800">{profile?.full_name || "Cliente Traigo"}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs pt-1.5 border-t border-slate-200/60">
-                          <span className="text-slate-500">Teléfono</span>
-                          <span className="font-bold text-slate-800">{profile?.phone || "300 000 0000"}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs pt-1.5 border-t border-slate-200/60">
-                          <span className="text-slate-500">Tipo de cuenta</span>
-                          <span className="font-bold text-emerald-600 capitalize">{profile?.role || "Cliente"}</span>
-                        </div>
+                    {/* Selector de Modo Claro / Modo Oscuro */}
+                    <div className={`p-4 rounded-3xl border space-y-3 ${
+                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
+                    }`}>
+                      <h5 className="font-extrabold text-xs uppercase tracking-wider">Tema de la Aplicación</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={() => setIsDarkMode(false)}
+                          className={`tap flex items-center justify-center gap-2 py-3 rounded-2xl font-extrabold text-xs border transition-all cursor-pointer ${
+                            !isDarkMode
+                              ? "bg-white text-slate-900 border-brand-500 shadow-soft ring-2 ring-brand-500/20"
+                              : "bg-slate-700/60 text-slate-300 border-slate-600 hover:bg-slate-700"
+                          }`}
+                        >
+                          <Sun className="h-4 w-4 text-amber-500" />
+                          <span>Modo Claro</span>
+                        </button>
+                        <button
+                          onClick={() => setIsDarkMode(true)}
+                          className={`tap flex items-center justify-center gap-2 py-3 rounded-2xl font-extrabold text-xs border transition-all cursor-pointer ${
+                            isDarkMode
+                              ? "bg-slate-900 text-white border-brand-500 shadow-soft ring-2 ring-brand-500/20"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Moon className="h-4 w-4 text-brand-400" />
+                          <span>Modo Oscuro</span>
+                        </button>
                       </div>
                     </div>
 
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                      <h5 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">Preferencias de la App</h5>
-                      <div className="space-y-3 text-xs">
-                        <label className="flex items-center justify-between cursor-pointer">
-                          <span className="text-slate-700 font-semibold">Notificaciones sonoras</span>
-                          <input type="checkbox" defaultChecked className="accent-brand-500 w-4 h-4 rounded cursor-pointer" />
-                        </label>
-                        <label className="flex items-center justify-between cursor-pointer pt-1.5 border-t border-slate-200/60">
-                          <span className="text-slate-700 font-semibold">Vibración al llegar conductor</span>
-                          <input type="checkbox" defaultChecked className="accent-brand-500 w-4 h-4 rounded cursor-pointer" />
-                        </label>
-                        <label className="flex items-center justify-between cursor-pointer pt-1.5 border-t border-slate-200/60">
-                          <span className="text-slate-700 font-semibold">Tráfico en vivo en el mapa</span>
-                          <input type="checkbox" defaultChecked className="accent-brand-500 w-4 h-4 rounded cursor-pointer" />
-                        </label>
+                    {/* Formulario Editar Perfil */}
+                    <div className={`p-4 rounded-3xl border space-y-3 ${
+                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
+                    }`}>
+                      <h5 className="font-extrabold text-xs uppercase tracking-wider">Editar Perfil</h5>
+
+                      {/* Vista previa y selección de avatar */}
+                      <div className="flex items-center gap-3 pb-2 border-b border-slate-200/40">
+                        <div className="relative shrink-0">
+                          {profileAvatar ? (
+                            <img
+                              src={profileAvatar}
+                              alt="Avatar"
+                              className="h-14 w-14 rounded-full object-cover border-2 border-brand-500 shadow-soft"
+                            />
+                          ) : (
+                            <div className="h-14 w-14 rounded-full bg-gradient-to-br from-brand-500 to-emerald-400 grid place-items-center text-white text-xl font-extrabold shadow-soft">
+                              {(profileName || "C").charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] font-bold text-slate-400">Elige un avatar rápido:</p>
+                          <div className="flex items-center gap-2 mt-1.5 overflow-x-auto no-scrollbar py-0.5">
+                            {[
+                              "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+                              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
+                              "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
+                              "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
+                              "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
+                            ].map((preset, idx) => (
+                              <button
+                                key={idx}
+                                onClick={() => setProfileAvatar(preset)}
+                                className={`tap h-7 w-7 rounded-full overflow-hidden border-2 transition-transform cursor-pointer shrink-0 ${
+                                  profileAvatar === preset ? "border-brand-500 scale-110" : "border-transparent opacity-70 hover:opacity-100"
+                                }`}
+                              >
+                                <img src={preset} alt={`Preset ${idx}`} className="h-full w-full object-cover" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
+
+                      {/* Input Nombre */}
+                      <div>
+                        <label className={`block text-[11px] font-bold mb-1 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                          Nombre Completo
+                        </label>
+                        <input
+                          type="text"
+                          value={profileName}
+                          onChange={(e) => setProfileName(e.target.value)}
+                          placeholder="Tu nombre completo"
+                          className={`w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors ${
+                            isDarkMode
+                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-brand-500"
+                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-500"
+                          }`}
+                        />
+                      </div>
+
+                      {/* Input Teléfono */}
+                      <div>
+                        <label className={`block text-[11px] font-bold mb-1 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                          Número de Teléfono
+                        </label>
+                        <input
+                          type="tel"
+                          value={profilePhone}
+                          onChange={(e) => setProfilePhone(e.target.value)}
+                          placeholder="Ej: 300 123 4567"
+                          className={`w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors ${
+                            isDarkMode
+                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-brand-500"
+                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-500"
+                          }`}
+                        />
+                      </div>
+
+                      {/* Input URL Foto */}
+                      <div>
+                        <label className={`block text-[11px] font-bold mb-1 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                          URL Foto de Perfil (Opcional)
+                        </label>
+                        <input
+                          type="url"
+                          value={profileAvatar}
+                          onChange={(e) => setProfileAvatar(e.target.value)}
+                          placeholder="https://ejemplo.com/tu-foto.jpg"
+                          className={`w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors ${
+                            isDarkMode
+                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-brand-500"
+                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-500"
+                          }`}
+                        />
+                      </div>
+
+                      {/* Botón Guardar Cambios */}
+                      <button
+                        disabled={savingProfile}
+                        onClick={handleSaveProfile}
+                        className="tap w-full h-12 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
+                      >
+                        {savingProfile ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Guardando en la base de datos...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CircleCheck className="h-4 w-4" />
+                            <span>Guardar Cambios</span>
+                          </>
+                        )}
+                      </button>
                     </div>
 
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs text-slate-500 space-y-1 text-center">
-                      <p className="font-bold text-slate-700">Traigo App v1.0.0</p>
-                      <p className="text-[11px] text-slate-400">Desarrollado por Leapcol · © 2026</p>
+                    <div className="p-3 text-center text-[11px] text-slate-400">
+                      <p className="font-bold">Traigo App v1.2.0</p>
+                      <p>© 2026 Traigo Tech. Todos los derechos reservados.</p>
                     </div>
                   </div>
                 )}
@@ -1886,24 +2888,22 @@ function CustomerView() {
             /* VISTA PRINCIPAL DEL DRAWER */
             <>
               {/* Encabezado con logo y botón cerrar */}
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-3">
                   <img
                     src="/traigo-logo-transparent.png"
                     alt="Traigo"
                     className="h-8 w-auto object-contain"
                   />
-                  <div>
-                    <h3 className="font-extrabold text-base text-slate-900 leading-tight">Traigo</h3>
-                    <p className="text-[11px] text-slate-400 font-semibold">Menú principal</p>
-                  </div>
                 </div>
                 <button
                   onClick={() => {
                     setDrawerOpen(false);
                     setActiveDrawerView(null);
                   }}
-                  className="tap p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                  className={`tap p-2 rounded-full transition-colors cursor-pointer ${
+                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-300" : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                  }`}
                   aria-label="Cerrar menú"
                 >
                   <X className="h-5 w-5" />
@@ -1912,48 +2912,68 @@ function CustomerView() {
 
               {/* Cabecera usuario */}
               <div className="flex items-center gap-4">
-                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand-500 to-emerald-300 grid place-items-center text-white text-2xl font-extrabold">
-                  {(profile?.full_name || "C").charAt(0).toUpperCase()}
-                </div>
+                {profileAvatar ? (
+                  <img
+                    src={profileAvatar}
+                    alt={profileName || "Usuario"}
+                    className="h-16 w-16 rounded-full object-cover border-2 border-brand-500 shadow-soft shrink-0"
+                  />
+                ) : (
+                  <div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand-500 to-emerald-300 grid place-items-center text-white text-2xl font-extrabold shrink-0 shadow-soft">
+                    {(profileName || profile?.full_name || "C").charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <div>
-                  <p className="font-extrabold text-lg text-slate-900 leading-tight">
-                    {profile?.full_name || "Cliente Traigo"}
+                  <p className={`font-extrabold text-lg leading-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                    {profileName || profile?.full_name || "Cliente Traigo"}
                   </p>
-                  <p className="text-sm text-slate-500 flex items-center gap-1">
+                  <p className="text-sm text-slate-400 flex items-center gap-1 mt-0.5">
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    {profile?.phone || "Cliente verificado"}
+                    {profilePhone || profile?.phone || "300 000 0000"}
                   </p>
                 </div>
               </div>
 
               {/* Puntos Abo Pass */}
-              <div className="mt-5 p-4 rounded-2xl bg-brand-50 border border-brand-100">
+              <div className={`mt-5 p-4 rounded-2xl border ${
+                isDarkMode ? "bg-slate-800/80 border-slate-700" : "bg-brand-50 border-brand-100"
+              }`}>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-brand-700 flex items-center gap-1.5 uppercase tracking-wider">
-                    <Sparkles className="h-4 w-4 text-brand-600" /> Puntos Abo Pass
+                  <span className="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1.5 uppercase tracking-wider">
+                    <Sparkles className="h-4 w-4" /> Puntos Abo Pass
                   </span>
-                  <span className="text-xs font-extrabold text-slate-900">{userPoints} pts</span>
+                  <span className={`text-xs font-extrabold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{userPoints} pts</span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">Acumula puntos en cada viaje o pedido</p>
+                <p className="text-[11px] text-slate-400 mt-1">Acumula puntos en cada viaje o pedido</p>
               </div>
 
-              {/* Menú de navegación que abre vistas independientes */}
+              {/* Menú de navegación que abre vistas independientes (PAGOS Y BILLETERA ELIMINADO) */}
               <nav className="mt-5 space-y-1 flex-1 overflow-y-auto no-scrollbar">
                 {[
                   { icon: History, label: "Mis viajes" },
                   { icon: Receipt, label: "Mis pedidos" },
-                  { icon: Wallet, label: "Pagos y billetera" },
-                  { icon: TicketPercent, label: "Promociones" },
-                  { icon: LifeBuoy, label: "Ayuda" },
+                  { icon: TicketPercent, label: "Promociones y Tiquetes" },
+                  { icon: LifeBuoy, label: "Ayuda y Soporte" },
                   { icon: Settings, label: "Configuración" },
                 ].map((item, i) => (
                   <button
                     key={i}
-                    onClick={() => setActiveDrawerView(item.label)}
-                    className="tap w-full flex items-center gap-4 rounded-2xl px-3 py-3.5 font-semibold text-slate-700 active:bg-slate-100 text-left cursor-pointer"
+                    onClick={() => {
+                      if (item.label === "Ayuda y Soporte") {
+                        // También permite abrir directamente WhatsApp
+                        setActiveDrawerView("Ayuda y Soporte");
+                      } else {
+                        setActiveDrawerView(item.label);
+                      }
+                    }}
+                    className={`tap w-full flex items-center gap-4 rounded-2xl px-3.5 py-3.5 font-semibold text-left cursor-pointer transition-colors ${
+                      isDarkMode
+                        ? "text-slate-200 hover:bg-slate-800 active:bg-slate-700"
+                        : "text-slate-700 hover:bg-slate-100 active:bg-slate-200"
+                    }`}
                   >
-                    <item.icon className="h-5 w-5 text-slate-400" />
-                    <span className="flex-1">{item.label}</span>
+                    <item.icon className="h-5 w-5 text-brand-500" />
+                    <span className="flex-1 text-sm">{item.label}</span>
                     <span className="text-xs text-slate-400">›</span>
                   </button>
                 ))}
@@ -1971,16 +2991,20 @@ function CustomerView() {
                     setDrawerOpen(false);
                   }
                 }}
-                className="tap mt-4 h-14 rounded-2xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-60 text-slate-700 font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
+                className={`tap mt-4 h-14 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0 disabled:opacity-60 ${
+                  isDarkMode
+                    ? "bg-slate-800 hover:bg-rose-950/50 text-rose-400 border border-slate-700"
+                    : "bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700"
+                }`}
               >
                 {isLoggingOut ? (
                   <>
-                    <Loader2 className="h-5 w-5 animate-spin text-rose-600" />
+                    <Loader2 className="h-5 w-5 animate-spin text-rose-500" />
                     <span>Cerrando sesión...</span>
                   </>
                 ) : (
                   <>
-                    <LogOut className="h-5 w-5" />
+                    <LogOut className="h-5 w-5 text-rose-500" />
                     <span>Cerrar sesión</span>
                   </>
                 )}

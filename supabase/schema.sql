@@ -253,3 +253,129 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles;
   END IF;
 END $$;
+
+-- ==============================================================================
+-- 11. TABLA DE RESTAURANTES Y TIENDAS (restaurants)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.restaurants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (
+    category IN ('comida_rapida', 'gourmet', 'tradicional', 'postres_bebidas', 'saludable', 'tiendas')
+  ),
+  rating NUMERIC(2, 1) NOT NULL DEFAULT 4.8,
+  delivery_time TEXT NOT NULL DEFAULT '25-35',
+  delivery_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+  min_price NUMERIC(10, 2) NOT NULL DEFAULT 15000.00,
+  image_url TEXT NOT NULL,
+  promo_text TEXT,
+  is_featured BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- ==============================================================================
+-- 12. TABLA DE PRODUCTOS / PLATOS (products)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.products (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES public.restaurants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  price NUMERIC(10, 2) NOT NULL,
+  image_url TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (
+    category IN ('comida_rapida', 'gourmet', 'tradicional', 'postres_bebidas', 'saludable', 'tiendas')
+  ),
+  is_trending BOOLEAN NOT NULL DEFAULT false,
+  is_bestseller BOOLEAN NOT NULL DEFAULT false,
+  likes_count INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_restaurant ON public.products(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_products_trending ON public.products(is_trending);
+CREATE INDEX IF NOT EXISTS idx_products_bestseller ON public.products(is_bestseller);
+CREATE INDEX IF NOT EXISTS idx_products_likes ON public.products(likes_count DESC);
+
+-- ==============================================================================
+-- 13. TABLA DE PROMOCIONES Y TIQUETES (promotions)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.promotions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  discount_percent INT,
+  discount_amount NUMERIC(10, 2),
+  service_type TEXT NOT NULL DEFAULT 'all' CHECK (service_type IN ('all', 'comida', 'viajes')),
+  valid_until TIMESTAMPTZ,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- ==============================================================================
+-- 14. POLÍTICAS RLS PARA LAS NUEVAS TABLAS
+-- ==============================================================================
+ALTER TABLE public.restaurants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.promotions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "restaurants_select_policy" ON public.restaurants;
+CREATE POLICY "restaurants_select_policy" ON public.restaurants
+  FOR SELECT TO authenticated, anon USING (true);
+
+DROP POLICY IF EXISTS "products_select_policy" ON public.products;
+CREATE POLICY "products_select_policy" ON public.products
+  FOR SELECT TO authenticated, anon USING (true);
+
+DROP POLICY IF EXISTS "promotions_select_policy" ON public.promotions;
+CREATE POLICY "promotions_select_policy" ON public.promotions
+  FOR SELECT TO authenticated, anon USING (is_active = true);
+
+-- Permitir a usuarios autenticados dar like / me encanta a los productos
+DROP POLICY IF EXISTS "products_update_likes" ON public.products;
+CREATE POLICY "products_update_likes" ON public.products
+  FOR UPDATE TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+-- ==============================================================================
+-- 15. SEED DATA (Datos de Restaurantes, Platos y Tiquetes)
+-- ==============================================================================
+INSERT INTO public.promotions (code, title, description, discount_percent, service_type)
+VALUES
+  ('VIAJE50', 'Tiquete 50% DCTO en tu próximo viaje', 'Válido para servicio de transporte en motocarro', 50, 'viajes'),
+  ('ENVIOGRATIS', 'Tiquete Domicilio Gratis', 'Aplica en pedidos de comida superiores a $20.000', 100, 'comida'),
+  ('TRAIGO10K', 'Vale $10.000 COP de Bienvenida', 'Descuento directo en tu primera compra o viaje', NULL, 'all')
+ON CONFLICT (code) DO NOTHING;
+
+-- Insertar Restaurantes de prueba si la tabla está vacía
+INSERT INTO public.restaurants (id, name, kind, category, rating, delivery_time, delivery_fee, min_price, image_url, promo_text)
+VALUES
+  ('11111111-1111-1111-1111-111111111111', 'Burger Lab', 'Hamburguesas gourmet & papas', 'comida_rapida', 4.8, '20-30', 0.00, 18900.00, 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=70', 'Envío gratis'),
+  ('22222222-2222-2222-2222-222222222222', 'Sushi Zen', 'Japonesa & Poke Bowls', 'gourmet', 4.7, '30-40', 3500.00, 32000.00, 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=600&q=70', NULL),
+  ('33333333-3333-3333-3333-333333333333', 'Pizzería Napoli', 'Pizza artesanal a la leña', 'tradicional', 4.6, '25-35', 2500.00, 24500.00, 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=600&q=70', '2x1 hoy'),
+  ('44444444-4444-4444-4444-444444444444', 'Arepas & Café', 'Típica Colombiana', 'tradicional', 4.9, '15-25', 1500.00, 12000.00, 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=70', NULL),
+  ('55555555-5555-5555-5555-555555555555', 'Súper Express', 'Supermercado & Despensa', 'tiendas', 4.5, '35-45', 4000.00, 15000.00, 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=70', NULL),
+  ('66666666-6666-6666-6666-666666666666', 'Flores del Valle', 'Regalos & Floristería', 'tiendas', 4.9, '40-50', 5000.00, 45000.00, 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=600&q=70', NULL)
+ON CONFLICT (id) DO NOTHING;
+
+-- Insertar Platos / Comidas de prueba
+INSERT INTO public.products (id, restaurant_id, name, description, price, image_url, category, is_trending, is_bestseller, likes_count)
+VALUES
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'Classic Double Smash', 'Doble carne madurada 100g, queso cheddar fundido, cebolla caramelizada y salsa especial', 23900.00, 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70', 'comida_rapida', true, true, 342),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '11111111-1111-1111-1111-111111111111', 'Bacon Truffle Burger', 'Carne angus, tocineta ahumada crujiente, mayonesa trufada en pan brioche artesanal', 28500.00, 'https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=400&q=70', 'gourmet', true, false, 289),
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', '22222222-2222-2222-2222-222222222222', 'Combo Zen 20 Piezas', 'Salmón roll, Philadelphia roll, Nigiris de atún fresco y palmitos crocantes', 38000.00, 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=70', 'gourmet', true, true, 310),
+  ('dddddddd-dddd-dddd-dddd-dddddddddddd', '22222222-2222-2222-2222-222222222222', 'Poke Bowl Salmón Fresco', 'Arroz shari, salmón fresco, aguacate hass, edamames, algas nori y salsa ponzu', 32000.00, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=70', 'saludable', true, false, 245),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '33333333-3333-3333-3333-333333333333', 'Pizza Margarita Napolitana', 'Masa madre 48h, salsa pomodoro San Marzano, mozzarella fresca y albahaca', 24500.00, 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=70', 'tradicional', false, true, 198),
+  ('ffffffff-ffff-ffff-ffff-ffffffffffff', '33333333-3333-3333-3333-333333333333', 'Pizza Pepperoni Picante', 'Pepperoni importado, queso mozzarella hilado y toque de orégano campesino', 29000.00, 'https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=400&q=70', 'comida_rapida', true, true, 264),
+  ('11112222-3333-4444-5555-666677778888', '44444444-4444-4444-4444-444444444444', 'Arepa de Chócolo con Queso', 'Arepa dulce de maíz tierno con abundante queso campesino derretido', 11500.00, 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=400&q=70', 'tradicional', false, true, 185),
+  ('22223333-4444-5555-6666-777788889999', '44444444-4444-4444-4444-444444444444', 'Arepa Rellena Pollo y Aguacate', 'Arepa blanca asada rellena de pechuga desmechada con guiso criollo y aguacate', 14500.00, 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70', 'tradicional', true, true, 215),
+  ('33334444-5555-6666-7777-888899990000', '11111111-1111-1111-1111-111111111111', 'Papas Rústicas Lab', 'Papas sazonadas con paprika, romero y dip de queso artesanal', 9500.00, 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=400&q=70', 'comida_rapida', false, true, 140),
+  ('44445555-6666-7777-8888-999900001111', '11111111-1111-1111-1111-111111111111', 'Malteada Caramelo Salado', 'Helado artesanal de vainilla con sirope de caramelo y sal marina', 12900.00, 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=400&q=70', 'postres_bebidas', true, false, 178),
+  ('55556666-7777-8888-9999-000011112222', '44444444-4444-4444-4444-444444444444', 'Café Filtrado Especial 12oz', 'Café origen Huila notas chocolate y frutos rojos recién preparado', 5800.00, 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=70', 'postres_bebidas', false, false, 95),
+  ('66667777-8888-9999-0000-111122223333', '22222222-2222-2222-2222-222222222222', 'Gyozas de Cerdo al Vapor', '5 empanaditas japonesas artesanales rellenas de cerdo con salsa teriyaki', 14500.00, 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=70', 'gourmet', false, true, 160)
+ON CONFLICT (id) DO NOTHING;
+
+

@@ -23,6 +23,11 @@ interface AuthContextType {
   signInWithApple: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateProfile: (updates: {
+    full_name?: string;
+    phone?: string;
+    avatar_url?: string;
+  }) => Promise<{ error: string | null }>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -37,6 +42,7 @@ const AuthContext = createContext<AuthContextType>({
   signInWithApple: async () => ({ error: null }),
   signOut: async () => {},
   refreshProfile: async () => {},
+  updateProfile: async () => ({ error: null }),
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -214,6 +220,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(null);
   };
 
+  const updateProfile = async (updates: {
+    full_name?: string;
+    phone?: string;
+    avatar_url?: string;
+  }): Promise<{ error: string | null }> => {
+    try {
+      if (!user) return { error: "No hay sesión activa" };
+
+      // Actualizar en auth metadata de Supabase
+      const { error: authError } = await supabase.auth.updateUser({
+        data: {
+          ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
+          ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+          ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
+        },
+      });
+      if (authError) console.warn("Aviso auth updateUser:", authError.message);
+
+      // Actualizar en tabla profiles
+      const { error: dbError } = await supabase
+        .from("profiles")
+        .update({
+          ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
+          ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+          ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+
+      if (dbError) {
+        console.warn("Aviso profiles update:", dbError.message);
+      }
+
+      // Actualizar estado local inmediatamente
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
+              ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+              ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
+            }
+          : null
+      );
+
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message || "Error al actualizar perfil" };
+    }
+  };
+
   const currentRole = profile?.role || (user?.user_metadata?.role as UserRole) || null;
 
   return (
@@ -230,6 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithApple,
         signOut,
         refreshProfile,
+        updateProfile,
       }}
     >
       {children}
