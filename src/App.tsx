@@ -651,6 +651,44 @@ function CustomerView() {
   const driverMarkerRef = useRef<Marker | null>(null);
   const foodCourierMarkerRef = useRef<Marker | null>(null);
   const restaurantMarkerRef = useRef<Marker | null>(null);
+  const userCoordsRef = useRef<[number, number] | null>(userCoords);
+
+  useEffect(() => {
+    userCoordsRef.current = userCoords;
+  }, [userCoords]);
+
+  // Si no hay ubicación guardada pero el dispositivo tiene GPS disponible, detectarla automáticamente
+  useEffect(() => {
+    if (!userCoords && "geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (!isNaN(latitude) && !isNaN(longitude)) {
+            const coords: [number, number] = [longitude, latitude];
+            userCoordsRef.current = coords;
+            setUserCoords(coords);
+            localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
+          }
+        },
+        () => {},
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+  }, []);
+
+  // Enfocar directamente la cámara del mapa en el punto del usuario cuando las coordenadas estén listas
+  useEffect(() => {
+    if (userCoords && mapInstance.current) {
+      renderUserMarker(mapInstance.current, confirmState === "loading", userCoords);
+      updateMapRoutes(mapInstance.current, userCoords);
+      mapInstance.current.flyTo({
+        center: userCoords,
+        zoom: 15.5,
+        duration: 900,
+        essential: true,
+      });
+    }
+  }, [userCoords]);
 
   // Obtener producto por ID (desde dishes o menús)
   const getDishById = (id: string) => {
@@ -983,13 +1021,15 @@ function CustomerView() {
         paint: { "line-color": "#10b981", "line-width": 4.5 },
       });
 
-      // Marcador de ubicación: solo se muestra si el usuario ya aceptó previamente su ubicación
-      if (userCoords) {
-        renderUserMarker(map, false, userCoords);
+      // Si el usuario ya tiene ubicación, dibujarlo y enfocar el mapa inmediatamente en sus coordenadas
+      const currentCoords = userCoordsRef.current || userCoords;
+      if (currentCoords) {
+        renderUserMarker(map, false, currentCoords);
+        map.jumpTo({ center: currentCoords, zoom: 15.5 });
       }
 
       // Sincronizar capas según estado inicial
-      updateMapForMode(map, mode, confirmState, pendingFoodOrder, userCoords);
+      updateMapForMode(map, mode, confirmState, pendingFoodOrder, currentCoords);
     });
 
     mapInstance.current = map;
@@ -1112,7 +1152,7 @@ function CustomerView() {
     currentMode: Mode,
     rideStatus: typeof confirmState,
     pendingOrder: PendingOrder | null,
-    coords: [number, number] | null = userCoords
+    coords: [number, number] | null = userCoordsRef.current || userCoords
   ) => {
     const effectiveCoords = coords || DEFAULT_ORIGIN;
     const nearby = getNearbyLocations(effectiveCoords);
@@ -1136,7 +1176,10 @@ function CustomerView() {
       } else {
         toggleRouteLine(map, false);
         toggleDriverMarker(map, false);
-        map.flyTo({ center: effectiveCoords, zoom: coords ? 15.2 : 13.5, duration: 800 });
+        // Enfocar ÚNICAMENTE si existen coordenadas reales del usuario
+        if (coords) {
+          map.flyTo({ center: coords, zoom: 15.5, duration: 800, essential: true });
+        }
       }
     } else {
       // Modo Domicilios
@@ -1153,7 +1196,10 @@ function CustomerView() {
       } else {
         toggleFoodRouteLine(map, false);
         toggleFoodMarkers(map, false);
-        map.easeTo({ center: effectiveCoords, zoom: coords ? 15.2 : 13.5, duration: 800 });
+        // Enfocar ÚNICAMENTE si existen coordenadas reales del usuario
+        if (coords) {
+          map.easeTo({ center: coords, zoom: 15.5, duration: 800 });
+        }
       }
     }
   };
@@ -1165,29 +1211,31 @@ function CustomerView() {
     setViewingCart(false);
     setSheetSnap("mid", true, newMode);
 
+    const activeCoords = userCoordsRef.current || userCoords;
     if (mapInstance.current) {
-      if (userCoords) {
-        renderUserMarker(mapInstance.current, confirmState === "loading", userCoords);
+      if (activeCoords) {
+        renderUserMarker(mapInstance.current, confirmState === "loading", activeCoords);
       }
-      updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, userCoords);
+      updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, activeCoords);
     }
   };
 
-  // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y la guarda permanentemente
+  // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y enfoca el mapa de inmediato
   const handleRecenter = () => {
     if ("geolocation" in navigator) {
       showToast("📡 Solicitando permiso de GPS en tu teléfono…");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
-          const isLocal =
-            latitude >= -5 && latitude <= 14 && longitude >= -82 && longitude <= -66;
+          if (isNaN(latitude) || isNaN(longitude)) {
+            showToast("⚠️ Coordenadas GPS inválidas");
+            return;
+          }
 
-          const coords: [number, number] = isLocal
-            ? [longitude, latitude]
-            : DEFAULT_ORIGIN;
+          const coords: [number, number] = [longitude, latitude];
 
-          // Guardar permanentemente en localStorage para futuras sesiones
+          // Guardar permanentemente en estado y localStorage para futuras sesiones y WebView
+          userCoordsRef.current = coords;
           setUserCoords(coords);
           localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
 
@@ -1195,14 +1243,20 @@ function CustomerView() {
             renderUserMarker(mapInstance.current, confirmState === "loading", coords);
             updateMapRoutes(mapInstance.current, coords);
             updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
-            mapInstance.current.flyTo({ center: coords, zoom: 15.5, duration: 900 });
+            mapInstance.current.flyTo({
+              center: coords,
+              zoom: 16,
+              duration: 900,
+              essential: true,
+            });
           }
-          showToast(isLocal ? "📍 Ubicación aceptada y guardada permanentemente" : "📍 Ubicación fijada en Colombia");
+          showToast("📍 Ubicación enfocada y guardada permanentemente");
         },
-        () => {
+        (err) => {
+          console.warn("Aviso GPS:", err);
           showToast("⚠️ Activa los permisos de ubicación en tu teléfono para fijar tu posición");
         },
-        { enableHighAccuracy: true, timeout: 8000 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     } else {
       showToast("⚠️ Tu navegador o teléfono no soporta geolocalización");
@@ -1213,7 +1267,8 @@ function CustomerView() {
   const handleConfirmClick = () => {
     if (confirmState !== "idle") return;
 
-    if (!userCoords) {
+    const activeCoords = userCoordsRef.current || userCoords;
+    if (!activeCoords) {
       showToast("📍 Por favor activa tu ubicación GPS antes de pedir viaje");
       handleRecenter();
       return;
@@ -1223,10 +1278,10 @@ function CustomerView() {
     showToast("📡 Buscando conductor cercano…");
 
     if (mapInstance.current) {
-      renderUserMarker(mapInstance.current, true, userCoords);
+      renderUserMarker(mapInstance.current, true, activeCoords);
       toggleDriverMarker(mapInstance.current, false);
       toggleRouteLine(mapInstance.current, false);
-      mapInstance.current.flyTo({ center: userCoords || DEFAULT_ORIGIN, zoom: 15.5, duration: 800 });
+      mapInstance.current.flyTo({ center: activeCoords, zoom: 15.5, duration: 800, essential: true });
     }
 
     setTimeout(() => {
@@ -1250,14 +1305,17 @@ function CustomerView() {
 
       if (mapInstance.current) {
         const map = mapInstance.current;
-        const nearby = getNearbyLocations(userCoords);
-        renderUserMarker(map, false, userCoords);
-        toggleDriverMarker(map, true, userCoords);
-        toggleRouteLine(map, true);
-        map.fitBounds([userCoords, nearby.driverCoords], {
-          padding: { top: 130, bottom: 270, left: 60, right: 60 },
-          duration: 1000,
-        });
+        const currentActiveCoords = userCoordsRef.current || userCoords;
+        if (currentActiveCoords) {
+          const nearby = getNearbyLocations(currentActiveCoords);
+          renderUserMarker(map, false, currentActiveCoords);
+          toggleDriverMarker(map, true, currentActiveCoords);
+          toggleRouteLine(map, true);
+          map.fitBounds([currentActiveCoords, nearby.driverCoords], {
+            padding: { top: 130, bottom: 270, left: 60, right: 60 },
+            duration: 1000,
+          });
+        }
       }
     }, 2600);
   };
@@ -1266,11 +1324,12 @@ function CustomerView() {
   const handleCancelRide = () => {
     setConfirmState("idle");
     showToast("Viaje cancelado");
-    if (mapInstance.current) {
-      renderUserMarker(mapInstance.current, false, userCoords);
+    const activeCoords = userCoordsRef.current || userCoords;
+    if (mapInstance.current && activeCoords) {
+      renderUserMarker(mapInstance.current, false, activeCoords);
       toggleDriverMarker(mapInstance.current, false);
       toggleRouteLine(mapInstance.current, false);
-      mapInstance.current.flyTo({ center: userCoords || DEFAULT_ORIGIN, zoom: 14.5, duration: 800 });
+      mapInstance.current.flyTo({ center: activeCoords, zoom: 15, duration: 800, essential: true });
     }
   };
 
