@@ -4289,7 +4289,7 @@ function CompleteProfileModal() {
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: "cliente", label: "Cliente", desc: "Viajes & Pedidos", icon: User },
-                    { id: "conductor_motocarro", label: "Conductor", desc: "Motocarro / Carro", icon: CarFront },
+                    { id: "conductor_motocarro", label: "Conductor", desc: "Motocarro / Moto", icon: CarFront },
                     { id: "repartidor", label: "Repartidor", desc: "Domicilios", icon: Bike }
                   ].map((item) => {
                     const active = selectedRole === item.id;
@@ -4373,9 +4373,10 @@ function CompleteProfileModal() {
                     <div className="grid grid-cols-2 gap-2.5">
                       {[
                         { id: "motocarro", label: "Motocarro / Torito", icon: CarFront },
-                        { id: "carro", label: "Automóvil", icon: CarFront }
+                        { id: "moto", label: "Moto", icon: Bike }
                       ].map((v) => {
                         const active = vehicleType === v.id;
+                        const Icon = v.icon;
                         return (
                           <button
                             key={v.id}
@@ -4387,7 +4388,7 @@ function CompleteProfileModal() {
                                 : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                             }`}
                           >
-                            <CarFront className={`w-5 h-5 ${active ? "text-brand-400" : "text-slate-400"}`} />
+                            <Icon className={`w-5 h-5 ${active ? "text-brand-400" : "text-slate-400"}`} />
                             <span className="text-xs font-black">{v.label}</span>
                           </button>
                         );
