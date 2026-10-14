@@ -23,6 +23,7 @@ import {
   Minus,
   User,
   Bike,
+  AlertCircle,
   ChevronLeft,
   History,
   Receipt,
@@ -4014,24 +4015,98 @@ function CompleteProfileModal() {
   const [selectedRole, setSelectedRole] = useState<UserRole>(
     profile?.role || "cliente"
   );
+  
+  // Conductor: tipo y placa
+  const [vehicleType, setVehicleType] = useState<"motocarro" | "moto" | "bicicleta" | "carro">("motocarro");
+  const [vehiclePlate, setVehiclePlate] = useState<string>(profile?.vehicle_plate || "");
+  
+  // Repartidor: gremio
+  const [hasGuild, setHasGuild] = useState<boolean>(!!profile?.guild_code);
+  const [guildCode, setGuildCode] = useState<string>(profile?.guild_code || "");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [phoneWarning, setPhoneWarning] = useState<string | null>(null);
+
+  // Validación en tiempo real si el teléfono ya existe en la base de datos
+  const handlePhoneChange = async (val: string) => {
+    const clean = val.replace(/\D/g, "").slice(0, 10);
+    setPhone(clean);
+    setError(null);
+
+    if (clean.length === 10) {
+      try {
+        const { data, error: qErr } = await supabase
+          .from("profiles")
+          .select("id, phone")
+          .eq("phone", clean)
+          .neq("id", user?.id || "")
+          .maybeSingle();
+
+        if (!qErr && data) {
+          setPhoneWarning("⚠️ Este número ya existe registrado en la base de datos.");
+        } else {
+          setPhoneWarning(null);
+        }
+      } catch {
+        setPhoneWarning(null);
+      }
+    } else if (clean.length > 0 && clean.length < 10) {
+      setPhoneWarning("El número debe tener 10 dígitos (ej: 3123456789).");
+    } else {
+      setPhoneWarning(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     const cleanName = fullName.trim();
-    const cleanPhone = phone.trim();
+    const cleanPhone = phone.replace(/\D/g, "");
 
     if (!cleanName || cleanName.length < 3) {
       setError("Por favor ingresa tu nombre completo.");
       return;
     }
 
-    if (!cleanPhone || cleanPhone.replace(/\D/g, "").length < 7) {
-      setError("Por favor ingresa un número de teléfono o WhatsApp válido (mínimo 7 dígitos).");
+    if (cleanPhone.length < 10) {
+      setError("Por favor ingresa un número de teléfono de 10 dígitos.");
       return;
+    }
+
+    // Verificar en Supabase si el número ya existe en otro usuario
+    try {
+      const { data: existingUser } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("phone", cleanPhone)
+        .neq("id", user?.id || "")
+        .maybeSingle();
+
+      if (existingUser) {
+        setError("El número ya existe en el sistema. Por favor ingresa uno diferente.");
+        return;
+      }
+    } catch (err) {
+      console.warn("Aviso al verificar teléfono:", err);
+    }
+
+    // Validar placa si es conductor
+    if (selectedRole === "conductor_motocarro") {
+      const cleanPlate = vehiclePlate.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (cleanPlate.length < 4 || cleanPlate.length > 7) {
+        setError("Por favor ingresa la placa de tu vehículo o motocarro.");
+        return;
+      }
+    }
+
+    // Validar repartidor y gremio
+    if (selectedRole === "repartidor" && hasGuild) {
+      if (!guildCode.trim()) {
+        setError("Ingresa el código del gremio o desmarca la opción si no perteneces a uno.");
+        return;
+      }
     }
 
     setLoading(true);
@@ -4040,6 +4115,9 @@ function CompleteProfileModal() {
         full_name: cleanName,
         phone: cleanPhone,
         role: selectedRole,
+        vehicle_plate: selectedRole === "conductor_motocarro" ? vehiclePlate.trim().toUpperCase() : undefined,
+        vehicle_type: selectedRole === "conductor_motocarro" ? vehicleType : (selectedRole === "repartidor" ? (vehicleType === "carro" ? "moto" : vehicleType) : undefined),
+        guild_code: (selectedRole === "repartidor" && hasGuild) ? guildCode.trim().toUpperCase() : undefined,
       });
 
       if (updateErr) {
@@ -4056,130 +4134,265 @@ function CompleteProfileModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-        {/* Glow de fondo decorativo */}
-        <div className="absolute -top-16 -right-16 w-36 h-36 bg-brand-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-36 h-36 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="text-center mb-6 relative">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-500/10 dark:bg-brand-500/20 text-brand-600 dark:text-brand-400 mb-3 shadow-inner">
-            <Sparkles className="w-7 h-7" />
+    <div className="fixed inset-0 z-[9999] flex justify-center items-center bg-slate-900/60 backdrop-blur-sm overflow-y-auto font-sans">
+      {/* Contenedor en modo claro que ocupa todo el espacio en teléfono */}
+      <div className="w-full max-w-[430px] min-h-[100dvh] md:min-h-[820px] md:my-6 md:rounded-[40px] bg-white text-slate-800 flex flex-col justify-between p-6 sm:p-7 shadow-2xl relative overflow-x-hidden">
+        
+        {/* Cabecera de Bienvenida con Logo */}
+        <div className="text-center pt-2 pb-3">
+          <div className="inline-flex items-center justify-center p-1.5 mb-3 rounded-3xl bg-slate-50 border border-slate-100 shadow-soft">
+            <img 
+              src="/faviconclaro.png" 
+              alt="Traigo" 
+              className="w-14 h-14 rounded-2xl object-cover"
+            />
           </div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
             ¡Te damos la bienvenida a Traigo!
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
-            Para coordinar tus viajes y domicilios locales, por favor completa tu nombre y número de contacto.
+          <p className="text-xs text-slate-500 font-medium mt-1 max-w-[300px] mx-auto">
+            Configura tus datos para coordinar viajes, domicilios y entregas en tu zona.
           </p>
         </div>
 
+        {/* Mensaje de error */}
         {error && (
-          <div className="mb-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+          <div className="my-2 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2.5 animate-in fade-in">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              Nombre completo
-            </label>
-            <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ej: Carlos López"
-                className="w-full h-11 pl-10 pr-4 text-xs font-medium rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-brand-500 transition-colors"
-              />
+        {/* Formulario adaptado a pantalla de teléfono en modo claro */}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col justify-between space-y-4 my-2">
+          <div className="space-y-3.5">
+            
+            {/* Nombre Completo */}
+            <div>
+              <label className="block text-[11px] font-black uppercase text-slate-400 tracking-wider mb-1">
+                Nombre Completo
+              </label>
+              <div className="relative flex items-center bg-slate-50 border border-slate-200 focus-within:border-slate-900 focus-within:bg-white rounded-2xl px-3.5 py-3 transition-colors">
+                <User className="w-4 h-4 text-slate-400 shrink-0 mr-2.5" />
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Ej: Carlos Mendoza"
+                  className="w-full bg-transparent font-bold text-sm text-slate-900 outline-none placeholder:text-slate-300"
+                />
+              </div>
             </div>
+
+            {/* Número de Celular con validación en tiempo real de duplicado */}
+            <div>
+              <label className="block text-[11px] font-black uppercase text-slate-400 tracking-wider mb-1">
+                Número de Celular / WhatsApp
+              </label>
+              <div className={`relative flex items-center bg-slate-50 border rounded-2xl px-3.5 py-3 transition-colors ${
+                phoneWarning ? "border-amber-400 bg-amber-50/40" : "border-slate-200 focus-within:border-slate-900 focus-within:bg-white"
+              }`}>
+                <div className="flex items-center gap-1 text-xs font-black text-slate-600 pr-2.5 border-r border-slate-200">
+                  <span>🇨🇴</span>
+                  <span>+57</span>
+                </div>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  required
+                  value={phone}
+                  onChange={(e) => handlePhoneChange(e.target.value)}
+                  placeholder="300 123 4567"
+                  className="w-full pl-3 bg-transparent font-bold text-sm text-slate-900 outline-none placeholder:text-slate-300"
+                />
+                <Phone className="w-4 h-4 text-slate-400 shrink-0" />
+              </div>
+              {phoneWarning && (
+                <p className="text-[11px] font-bold text-amber-600 flex items-center gap-1 mt-1 pl-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{phoneWarning}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Selector de Rol */}
+            <div>
+              <label className="block text-[11px] font-black uppercase text-slate-400 tracking-wider mb-1.5">
+                ¿Cuál será tu rol en Traigo?
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: "cliente", label: "Cliente", desc: "Viajes & Pedidos", icon: User },
+                  { id: "conductor_motocarro", label: "Conductor", desc: "Motocarro / Carro", icon: CarFront },
+                  { id: "repartidor", label: "Repartidor", desc: "Domicilios", icon: Bike }
+                ].map((item) => {
+                  const active = selectedRole === item.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedRole(item.id as UserRole)}
+                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                        active
+                          ? "bg-slate-900 border-slate-900 text-white shadow-soft"
+                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Icon className={`w-5 h-5 ${active ? "text-brand-400" : "text-slate-400"}`} />
+                      <span className="text-[11px] font-extrabold leading-tight">{item.label}</span>
+                      <span className={`text-[9px] font-semibold ${active ? "text-slate-300" : "text-slate-400"}`}>
+                        {item.desc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* SI ES CONDUCTOR: Tipo de Vehículo y Placa */}
+            {selectedRole === "conductor_motocarro" && (
+              <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-3xl space-y-3 animate-in fade-in duration-200">
+                <div className="flex items-center gap-2 text-emerald-900 font-black text-xs">
+                  <CarFront className="w-4 h-4 text-emerald-600" />
+                  <span>Datos del Conductor y Vehículo</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-slate-500">Tipo de Vehículo</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: "motocarro", label: "🛺 Motocarro / Torito" },
+                      { id: "carro", label: "🚗 Automóvil" }
+                    ].map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setVehicleType(v.id as any)}
+                        className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all ${
+                          vehicleType === v.id
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "bg-white text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-slate-500">Placa del Vehículo</label>
+                  <input
+                    type="text"
+                    required
+                    value={vehiclePlate}
+                    onChange={(e) => setVehiclePlate(e.target.value.toUpperCase())}
+                    placeholder="Ej: UER 482"
+                    maxLength={7}
+                    className="w-full bg-white border border-emerald-300 font-mono font-black text-sm text-slate-900 uppercase tracking-widest px-3.5 py-2.5 rounded-xl outline-none focus:border-slate-900 placeholder:text-slate-300"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* SI ES REPARTIDOR: Tipo de Transporte y Código de Gremio */}
+            {selectedRole === "repartidor" && (
+              <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-3xl space-y-3 animate-in fade-in duration-200">
+                <div className="flex items-center gap-2 text-amber-900 font-black text-xs">
+                  <Bike className="w-4 h-4 text-amber-600" />
+                  <span>Datos del Repartidor de Domicilios</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-slate-500">Transporte</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: "moto", label: "🏍️ Motocicleta" },
+                      { id: "bicicleta", label: "🚲 Bicicleta" }
+                    ].map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setVehicleType(v.id as any)}
+                        className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all ${
+                          vehicleType === v.id
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "bg-white text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Pregunta si hace parte de un Gremio con Código */}
+                <div className="pt-2 border-t border-amber-200/60 space-y-2">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hasGuild}
+                      onChange={(e) => setHasGuild(e.target.checked)}
+                      className="h-5 w-5 rounded-lg text-brand-600 focus:ring-brand-500 accent-brand-500 cursor-pointer"
+                    />
+                    <div className="flex-1">
+                      <p className="text-xs font-black text-slate-900">¿Haces parte de un gremio?</p>
+                      <p className="text-[10px] text-slate-500 font-medium">Ingresa el código para validar tu vinculación</p>
+                    </div>
+                  </label>
+
+                  {hasGuild && (
+                    <div className="space-y-1.5 pt-1">
+                      <label className="text-[10px] font-black uppercase text-slate-400">
+                        Código de Gremio
+                      </label>
+                      <input
+                        type="text"
+                        required={hasGuild}
+                        value={guildCode}
+                        onChange={(e) => setGuildCode(e.target.value.toUpperCase())}
+                        placeholder="Ej: GREMIO-BOGOTA"
+                        className="w-full bg-white border border-amber-300 font-mono font-black text-xs text-slate-900 uppercase tracking-wider px-3.5 py-2.5 rounded-xl outline-none focus:border-slate-900 placeholder:text-slate-300"
+                      />
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        <span className="text-[9px] text-slate-400 font-semibold">Gremios disponibles:</span>
+                        {["GREMIO-BOGOTA", "MOTO-PRO", "TRAIGO-OFFICIAL"].map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => setGuildCode(g)}
+                            className="text-[9px] font-mono font-bold bg-white border border-slate-200 text-slate-700 px-1.5 py-0.5 rounded-md hover:border-brand-500"
+                          >
+                            {g}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              Número de teléfono / WhatsApp
-            </label>
-            <div className="relative">
-              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-              <input
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Ej: 300 123 4567"
-                className="w-full h-11 pl-10 pr-4 text-xs font-medium rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-brand-500 transition-colors"
-              />
-            </div>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 pl-1">
-              Los conductores o repartidores se comunicarán contigo a este número.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              ¿Cómo deseas usar Traigo?
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedRole("cliente")}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  selectedRole === "cliente"
-                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-sm"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
-                }`}
-              >
-                <User className="w-5 h-5" />
-                <span className="text-[11px] font-bold">Cliente</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedRole("conductor_motocarro")}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  selectedRole === "conductor_motocarro"
-                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-sm"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
-                }`}
-              >
-                <CarFront className="w-5 h-5" />
-                <span className="text-[11px] font-bold">Conductor</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedRole("repartidor")}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  selectedRole === "repartidor"
-                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 shadow-sm"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
-                }`}
-              >
-                <Bike className="w-5 h-5" />
-                <span className="text-[11px] font-bold">Repartidor</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="pt-2 space-y-2">
+          {/* Botones de Acción */}
+          <div className="pt-3 space-y-2">
             <button
               type="submit"
-              disabled={loading}
-              className="tap w-full h-12 rounded-2xl bg-brand-500 hover:bg-brand-600 active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft transition-all cursor-pointer"
+              disabled={loading || !!phoneWarning}
+              className="tap w-full h-14 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-40 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-float transition-all cursor-pointer"
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
                   <span>Guardando tus datos...</span>
                 </>
               ) : (
                 <>
-                  <CircleCheck className="w-4 h-4" />
-                  <span>Continuar a Traigo</span>
+                  <CircleCheck className="w-4 h-4 text-brand-400" />
+                  <span>Continuar y activar cuenta</span>
                 </>
               )}
             </button>
@@ -4187,12 +4400,13 @@ function CompleteProfileModal() {
             <button
               type="button"
               onClick={() => signOut()}
-              className="w-full py-2 text-center text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
+              className="w-full py-2 text-center text-xs font-bold text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
             >
               Cerrar sesión / Cancelar
             </button>
           </div>
         </form>
+
       </div>
     </div>
   );

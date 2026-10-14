@@ -23,6 +23,9 @@ export interface Profile {
   phone: string;
   role: UserRole;
   avatar_url?: string;
+  vehicle_plate?: string;
+  vehicle_type?: "motocarro" | "moto" | "bicicleta" | "carro";
+  guild_code?: string;
   is_available: boolean;
   created_at?: string;
   updated_at?: string;

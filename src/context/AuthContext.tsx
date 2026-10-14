@@ -28,6 +28,9 @@ interface AuthContextType {
     phone?: string;
     avatar_url?: string;
     role?: UserRole;
+    vehicle_plate?: string;
+    vehicle_type?: "motocarro" | "moto" | "bicicleta" | "carro";
+    guild_code?: string;
   }) => Promise<{ error: string | null }>;
 }
 
@@ -238,6 +241,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     phone?: string;
     avatar_url?: string;
     role?: UserRole;
+    vehicle_plate?: string;
+    vehicle_type?: "motocarro" | "moto" | "bicicleta" | "carro";
+    guild_code?: string;
   }): Promise<{ error: string | null }> => {
     try {
       if (!user) return { error: "No hay sesión activa" };
@@ -249,6 +255,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
           ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
           ...(updates.role !== undefined ? { role: updates.role } : {}),
+          ...(updates.vehicle_plate !== undefined ? { vehicle_plate: updates.vehicle_plate } : {}),
+          ...(updates.vehicle_type !== undefined ? { vehicle_type: updates.vehicle_type } : {}),
+          ...(updates.guild_code !== undefined ? { guild_code: updates.guild_code } : {}),
         },
       });
       if (authError) console.warn("Aviso auth updateUser:", authError.message);
@@ -260,30 +269,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           phone: updates.phone ?? profile?.phone ?? "",
           role: updates.role ?? profile?.role ?? "cliente",
           avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
+          vehicle_plate: updates.vehicle_plate ?? profile?.vehicle_plate ?? "",
+          vehicle_type: updates.vehicle_type ?? profile?.vehicle_type,
+          guild_code: updates.guild_code ?? profile?.guild_code ?? "",
         }));
       } catch {}
 
-      // Intentar upsert con avatar_url; si la columna aún no existe en Supabase, reintentar sin ella
+      // Intentar upsert con todos los campos; si alguna columna aún no existe en Supabase, reintentar con campos base
       let dbError: any = null;
       try {
-        const payloadWithAvatar: any = {
+        const fullPayload: any = {
           id: user.id,
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
           phone: updates.phone ?? profile?.phone ?? "",
           role: updates.role ?? profile?.role ?? "cliente",
           avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
+          vehicle_plate: updates.vehicle_plate ?? profile?.vehicle_plate ?? "",
+          vehicle_type: updates.vehicle_type ?? profile?.vehicle_type,
+          guild_code: updates.guild_code ?? profile?.guild_code ?? "",
           is_available: profile?.is_available ?? true,
           updated_at: new Date().toISOString(),
         };
-        const res = await supabase.from("profiles").upsert(payloadWithAvatar);
+        const res = await supabase.from("profiles").upsert(fullPayload);
         dbError = res.error;
       } catch (e: any) {
         dbError = e;
       }
 
-      if (dbError && dbError.message && dbError.message.includes("avatar_url")) {
-        console.warn("Columna avatar_url no detectada en la tabla profiles de Supabase. Guardando campos estándar en BD y avatar en auth metadata/localStorage...");
-        const payloadWithoutAvatar = {
+      // Si falla por columnas adicionales no migradas aún en Supabase, reintentar con campos estándar
+      if (dbError) {
+        console.warn("Aviso profiles upsert completo:", dbError.message, "- Reintentando con campos esenciales...");
+        const basePayload: any = {
           id: user.id,
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
           phone: updates.phone ?? profile?.phone ?? "",
@@ -291,12 +307,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           is_available: profile?.is_available ?? true,
           updated_at: new Date().toISOString(),
         };
-        const resRetry = await supabase.from("profiles").upsert(payloadWithoutAvatar);
-        dbError = resRetry.error;
-      }
-
-      if (dbError) {
-        console.warn("Aviso profiles upsert:", dbError.message);
+        const resRetry = await supabase.from("profiles").upsert(basePayload);
+        if (resRetry.error) {
+          console.warn("Aviso profiles upsert base:", resRetry.error.message);
+        }
       }
 
       // Actualizar estado local inmediatamente
@@ -306,6 +320,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         phone: updates.phone ?? prev?.phone ?? "",
         role: updates.role ?? prev?.role ?? "cliente",
         avatar_url: updates.avatar_url ?? prev?.avatar_url ?? "",
+        vehicle_plate: updates.vehicle_plate ?? prev?.vehicle_plate ?? "",
+        vehicle_type: updates.vehicle_type ?? prev?.vehicle_type,
+        guild_code: updates.guild_code ?? prev?.guild_code ?? "",
         is_available: prev?.is_available ?? true,
         updated_at: new Date().toISOString(),
       }));

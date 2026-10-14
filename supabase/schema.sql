@@ -16,10 +16,19 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   role TEXT NOT NULL DEFAULT 'cliente' CHECK (
     role IN ('cliente', 'repartidor', 'conductor_motocarro', 'comercio', 'administrador')
   ),
+  vehicle_plate TEXT,
+  vehicle_type TEXT,
+  guild_code TEXT,
   is_available BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+-- Migración segura si la tabla ya existe
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_plate TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS vehicle_type TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS guild_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_phone ON public.profiles(phone);
 
 -- 3. TABLA DE ÓRDENES Y SERVICIOS (orders)
 CREATE TABLE IF NOT EXISTS public.orders (
