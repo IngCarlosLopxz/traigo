@@ -52,6 +52,9 @@ import {
   MessageCircle,
   ShoppingBag,
   RefreshCw,
+  Award,
+  Camera,
+  Upload,
 } from "lucide-react";
 
 type Mode = "ride" | "food";
@@ -923,6 +926,50 @@ function CustomerView() {
     }
   };
 
+
+  // Subir foto de perfil desde el dispositivo (galeria / camara) y convertir a imagen optimizada
+  const avatarFileInputRef = useRef<HTMLInputElement>(null);
+  const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Selecciona un archivo de imagen valido");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (readerEvent) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxSize = 300;
+        let width = img.width;
+        let height = img.height;
+        if (width > height) {
+          if (width > maxSize) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          }
+        } else {
+          if (height > maxSize) {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          setProfileAvatar(dataUrl);
+          showToast("Foto cargada. Recuerda pulsar 'Guardar Cambios'");
+        }
+      };
+      img.src = readerEvent.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const showToast = (msg: string) => {
     setToastText(msg);
     setTimeout(() => {
@@ -1489,7 +1536,9 @@ function CustomerView() {
       }
     }
 
-    showToast("🎉 ¡Pedido confirmado con éxito!");
+    const earnedPoints = Math.max(100, Math.round(cartTotal / 100));
+    setUserPoints((p) => p + earnedPoints);
+    showToast(`🎉 ¡Pedido confirmado! Ganaste +${earnedPoints} Puntos Abo Pass`);
     setCartItems({});
     setViewingCart(false);
     setSelectedMerchant(null);
@@ -1869,7 +1918,7 @@ function CustomerView() {
                         <p>Tu carrito está vacío</p>
                         <button
                           onClick={() => setViewingCart(false)}
-                          className="mt-3 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                          className="mt-3 px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
                         >
                           Explorar comidas
                         </button>
@@ -1911,7 +1960,7 @@ function CustomerView() {
                                   <span className="font-black text-xs min-w-4 text-center">{qty}</span>
                                   <button
                                     onClick={(e) => addToCart(dishId, dish.name, e)}
-                                    className="tap text-slate-400 hover:text-slate-800 dark:hover:text-emerald-400 p-0.5 cursor-pointer"
+                                    className="tap text-slate-400 hover:text-slate-900 dark:hover:text-white p-0.5 cursor-pointer"
                                   >
                                     <Plus className="h-3.5 w-3.5" />
                                   </button>
@@ -1951,7 +2000,7 @@ function CustomerView() {
                         {/* Botón Confirmar y Pagar Pedido (Guarda en Supabase) */}
                         <button
                           onClick={handleConfirmOrder}
-                          className="tap w-full h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
+                          className="tap w-full h-14 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
                         >
                           <CircleCheck className="h-5 w-5" />
                           <span>Confirmar y Pagar ({money(cartTotal)})</span>
@@ -2053,7 +2102,7 @@ function CustomerView() {
                               {qty === 0 ? (
                                 <button
                                   onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                  className="tap h-10 w-10 rounded-full bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105"
+                                  className="tap h-10 w-10 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105"
                                   title="Agregar al pedido"
                                 >
                                   <Plus className="h-5 w-5" />
@@ -2171,7 +2220,7 @@ function CustomerView() {
                                         {qty === 0 ? (
                                           <button
                                             onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                            className="tap h-8 w-8 rounded-full bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                            className="tap h-8 w-8 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
                                             title="Agregar al pedido"
                                           >
                                             <Plus className="h-4 w-4" />
@@ -2250,7 +2299,7 @@ function CustomerView() {
                                       setSelectedMerchant(m);
                                       setSheetSnap("full", true);
                                     }}
-                                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold shadow-soft cursor-pointer hover:bg-slate-800"
+                                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer"
                                   >
                                     Ver carta
                                   </button>
@@ -2323,7 +2372,7 @@ function CustomerView() {
                                     setSelectedMerchant(m);
                                     setSheetSnap("full", true);
                                   }}
-                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold shadow-soft cursor-pointer hover:bg-slate-800"
+                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer"
                                 >
                                   Ver tienda
                                 </button>
@@ -2403,7 +2452,7 @@ function CustomerView() {
                                     setSelectedMerchant(m);
                                     setSheetSnap("full", true);
                                   }}
-                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold shadow-soft cursor-pointer hover:bg-slate-800"
+                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer"
                                 >
                                   Ver carta
                                 </button>
@@ -2464,7 +2513,7 @@ function CustomerView() {
                                       setSelectedMerchant(m);
                                       setSheetSnap("full", true);
                                     }}
-                                    className="tap px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+                                    className="tap px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
                                   >
                                     Ver
                                   </button>
@@ -2514,7 +2563,7 @@ function CustomerView() {
                                     {qty === 0 ? (
                                       <button
                                         onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                        className="tap h-9 w-9 rounded-full bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                        className="tap h-9 w-9 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
                                         title="Agregar al pedido"
                                       >
                                         <Plus className="h-4 w-4" />
@@ -2569,18 +2618,18 @@ function CustomerView() {
               setViewingCart(true);
               setSheetSnap("full", true);
             }}
-            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),16px)] z-40 h-16 rounded-3xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 shadow-float flex items-center justify-between px-5 transition-all duration-300"
+            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),16px)] z-40 h-16 rounded-3xl bg-slate-900 hover:bg-black text-white shadow-float flex items-center justify-between px-5 transition-all duration-300"
           >
             <span className="flex items-center gap-3">
               <span className="relative">
                 <ShoppingCart className="h-6 w-6" />
-                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-white text-slate-950 dark:bg-slate-950 dark:text-emerald-400 text-[11px] font-extrabold grid place-items-center shadow-xs">
+                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-white text-slate-950 text-[11px] font-extrabold grid place-items-center shadow-xs">
                   {cartCount}
                 </span>
               </span>
               <span className="font-bold text-[15px]">Ver carrito</span>
             </span>
-            <span id="cart-total" className="font-extrabold text-[15px] text-brand-400 dark:text-slate-950">{money(cartTotal)}</span>
+            <span id="cart-total" className="font-extrabold text-[15px] text-brand-400">{money(cartTotal)}</span>
           </button>
         )}
 
@@ -3029,133 +3078,300 @@ function CustomerView() {
                   </div>
                 )}
 
-                {/* 5. CONFIGURACIÓN (PERFIL + MODO OSCURO / CLARO) */}
-                {activeDrawerView === "Configuración" && (
+                {/* 5. VISTA DE PUNTOS ABO PASS (DETALLE DE PUNTOS GANADOS EN VIAJES Y PEDIDOS) */}
+                {activeDrawerView === "Puntos Abo Pass" && (
                   <div className="space-y-4">
-                    {/* Selector de Modo Claro / Modo Oscuro */}
-                    <div className={`p-4 rounded-3xl border space-y-3 ${
-                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-200 shadow-soft text-slate-900"
+                    {/* Tarjeta Resumen de Puntos */}
+                    <div className={`p-4 rounded-3xl border relative overflow-hidden ${
+                      isDarkMode
+                        ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 text-white shadow-soft"
+                        : "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border-slate-800 text-white shadow-soft"
                     }`}>
                       <div className="flex items-center justify-between">
-                        <div>
-                          <h5 className="font-extrabold text-xs uppercase tracking-wider">Tema de la Aplicación</h5>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
-                            {isDarkMode ? "Modo oscuro activado" : "Modo claro activado"}
-                          </p>
-                        </div>
-                        {/* Switch visual con redondito deslizante */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = !isDarkMode;
-                            setIsDarkMode(next);
-                            localStorage.setItem("traigo_theme", next ? "dark" : "light");
-                            window.location.reload();
-                          }}
-                          className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none ${
-                            isDarkMode ? "bg-slate-800 border-emerald-500/50" : "bg-emerald-100 border-emerald-300"
-                          }`}
-                          role="switch"
-                          aria-checked={isDarkMode}
-                          title="Alternar modo claro / oscuro"
-                        >
-                          <span
-                            className={`pointer-events-none flex h-7 w-7 transform items-center justify-center rounded-full shadow-md ring-0 transition duration-200 ease-in-out ${
-                              isDarkMode
-                                ? "translate-x-6 bg-slate-900 text-emerald-400 border border-slate-700"
-                                : "translate-x-0 bg-white text-amber-500 border border-amber-200"
-                            }`}
-                          >
-                            {isDarkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-                          </span>
-                        </button>
+                        <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Award className="h-4 w-4" /> Abo Pass Rewards
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
+                          Nivel Oro
+                        </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <button
-                          onClick={() => {
-                            if (isDarkMode) {
-                              setIsDarkMode(false);
-                              localStorage.setItem("traigo_theme", "light");
-                              window.location.reload();
-                            }
-                          }}
-                          className={`tap flex items-center justify-center gap-2 py-3 rounded-2xl font-extrabold text-xs border transition-all cursor-pointer ${
-                            !isDarkMode
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-500 shadow-soft ring-2 ring-emerald-500/20"
-                              : "bg-slate-700/60 text-slate-300 border-slate-600 hover:bg-slate-700"
-                          }`}
-                        >
-                          <div className="h-6 w-6 rounded-full bg-white text-amber-500 grid place-items-center shadow-xs border border-amber-200">
-                            <Sun className="h-3.5 w-3.5" />
-                          </div>
-                          <span>Modo Claro</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (!isDarkMode) {
-                              setIsDarkMode(true);
-                              localStorage.setItem("traigo_theme", "dark");
-                              window.location.reload();
-                            }
-                          }}
-                          className={`tap flex items-center justify-center gap-2 py-3 rounded-2xl font-extrabold text-xs border transition-all cursor-pointer ${
-                            isDarkMode
-                              ? "bg-slate-900 text-white border-emerald-500 shadow-soft ring-2 ring-emerald-500/20"
-                              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                          }`}
-                        >
-                          <div className={`h-6 w-6 rounded-full grid place-items-center shadow-xs ${
-                            isDarkMode ? "bg-slate-800 text-emerald-400 border border-slate-700" : "bg-slate-100 text-slate-600"
-                          }`}>
-                            <Moon className="h-3.5 w-3.5" />
-                          </div>
-                          <span>Modo Oscuro</span>
-                        </button>
+                      <div className="mt-3">
+                        <p className="text-3xl font-black tracking-tight text-white flex items-baseline gap-1.5">
+                          {userPoints.toLocaleString()} <span className="text-sm font-bold text-amber-400">pts</span>
+                        </p>
+                        <p className="text-[11px] text-slate-300 mt-0.5">
+                          Acumulas puntos con cada mototaxi y cada comida solicitada en Traigo.
+                        </p>
+                      </div>
+
+                      {/* Reglas de acumulación */}
+                      <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="bg-white/5 rounded-xl p-2">
+                          <p className="text-slate-400 font-medium">Por cada viaje</p>
+                          <p className="font-extrabold text-emerald-400">+150 pts fijos</p>
+                        </div>
+                        <div className="bg-white/5 rounded-xl p-2">
+                          <p className="text-slate-400 font-medium">Por comida</p>
+                          <p className="font-extrabold text-amber-400">1 pt / $100 COP</p>
+                        </div>
                       </div>
                     </div>
 
+                    {/* Historial de Puntos por Pedidos y Viajes */}
+                    <div>
+                      <div className="flex items-center justify-between pb-2">
+                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                          Actividad que ha sumado puntos
+                        </span>
+                        <button
+                          onClick={fetchOrders}
+                          className="tap flex items-center gap-1 text-[11px] font-bold text-brand-500 hover:underline"
+                        >
+                          <RefreshCw className={`h-3 w-3 ${ordersLoading ? "animate-spin" : ""}`} /> Actualizar
+                        </button>
+                      </div>
+
+                      {ordersLoading ? (
+                        <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
+                          <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
+                          <span>Cargando puntos de viajes y pedidos...</span>
+                        </div>
+                      ) : userOrders.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {userOrders.map((order) => {
+                            const isMototaxi = order.order_type === "motocarro";
+                            const earned = isMototaxi ? 150 : Math.max(100, Math.round(Number(order.amount || 0) / 100));
+                            return (
+                              <div
+                                key={order.id}
+                                className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-soft transition-all ${
+                                  isDarkMode
+                                    ? "bg-slate-800/90 border-slate-700/80 text-white"
+                                    : "bg-slate-50 border-slate-200/80 text-slate-900"
+                                }`}
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 ${
+                                    isMototaxi
+                                      ? "bg-slate-900 text-white dark:bg-slate-700"
+                                      : "bg-amber-500/20 text-amber-500"
+                                  }`}>
+                                    {isMototaxi ? <CarFront className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="font-extrabold text-xs truncate">
+                                      {order.description || (isMototaxi ? "Viaje en Mototaxi" : "Pedido de Comida")}
+                                    </p>
+                                    <p className={`text-[11px] flex items-center gap-1.5 mt-0.5 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                                      <span>
+                                        {new Date(order.created_at).toLocaleDateString("es-CO", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        })}
+                                      </span>
+                                      <span>·</span>
+                                      <span>{money(Number(order.amount))}</span>
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  <span className="inline-flex items-center gap-0.5 text-xs font-black text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg">
+                                    +{earned} pts
+                                  </span>
+                                  <p className="text-[10px] text-slate-400 uppercase font-bold mt-0.5">
+                                    {order.status}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        /* Datos de demostración si la base de datos está vacía */
+                        <div className="space-y-2.5">
+                          {[
+                            {
+                              id: "pts-demo-1",
+                              type: "motocarro",
+                              title: "Viaje en Mototaxi (Parque 93 → C.C. Andino)",
+                              date: "Ayer, 4:20 PM",
+                              amount: 14500,
+                              pts: 150,
+                            },
+                            {
+                              id: "pts-demo-2",
+                              type: "domicilio",
+                              title: "Burger Lab (Classic Double Smash)",
+                              date: "08 Octubre",
+                              amount: 23900,
+                              pts: 239,
+                            },
+                            {
+                              id: "pts-demo-3",
+                              type: "motocarro",
+                              title: "Viaje en Mototaxi (Aeropuerto El Dorado → Chapinero)",
+                              date: "05 Octubre",
+                              amount: 32000,
+                              pts: 150,
+                            },
+                            {
+                              id: "pts-demo-4",
+                              type: "domicilio",
+                              title: "Pizzería Napoli (Pepperoni & Bebida)",
+                              date: "01 Octubre",
+                              amount: 29000,
+                              pts: 290,
+                            },
+                          ].map((item) => (
+                            <div
+                              key={item.id}
+                              className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-soft ${
+                                isDarkMode
+                                  ? "bg-slate-800/90 border-slate-700/80 text-white"
+                                  : "bg-slate-50 border-slate-200/80 text-slate-900"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 ${
+                                  item.type === "motocarro"
+                                    ? "bg-slate-900 text-white dark:bg-slate-700"
+                                    : "bg-amber-500/20 text-amber-500"
+                                }`}>
+                                  {item.type === "motocarro" ? <CarFront className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="font-extrabold text-xs truncate">{item.title}</p>
+                                  <p className={`text-[11px] flex items-center gap-1.5 mt-0.5 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                                    <span>{item.date}</span>
+                                    <span>·</span>
+                                    <span>{money(item.amount)}</span>
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="inline-flex items-center gap-0.5 text-xs font-black text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg">
+                                  +{item.pts} pts
+                                </span>
+                                <p className="text-[10px] text-slate-400 uppercase font-bold mt-0.5">
+                                  Completado
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. CONFIGURACIÓN (PERFIL + MODO OSCURO / CLARO) */}
+                {activeDrawerView === "Configuración" && (
+                  <div className="space-y-4">
+                    {/* Selector de Modo Claro / Modo Oscuro (Switch único y limpio) */}
+                    <div className={`p-4 rounded-3xl border flex items-center justify-between ${
+                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-200 shadow-soft text-slate-900"
+                    }`}>
+                      <div className="flex items-center gap-3">
+                        <div className={`h-10 w-10 rounded-2xl grid place-items-center ${isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"}`}>
+                          {isDarkMode ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+                        </div>
+                        <div>
+                          <h5 className="font-extrabold text-sm">Modo Oscuro</h5>
+                          <p className="text-[11px] text-slate-400">
+                            {isDarkMode ? "Activado (tema oscuro)" : "Desactivado (tema claro)"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !isDarkMode;
+                          setIsDarkMode(next);
+                          localStorage.setItem("traigo_theme", next ? "dark" : "light");
+                          window.location.reload();
+                        }}
+                        className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none ${
+                          isDarkMode ? "bg-slate-900 border-slate-600" : "bg-slate-200 border-transparent"
+                        }`}
+                        role="switch"
+                        aria-checked={isDarkMode}
+                        title="Alternar modo claro / oscuro"
+                      >
+                        <span
+                          className={`pointer-events-none flex h-7 w-7 transform items-center justify-center rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            isDarkMode ? "translate-x-6 text-slate-900" : "translate-x-0 text-slate-500"
+                          }`}
+                        >
+                          {isDarkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                        </span>
+                      </button>
+                    </div>
+
                     {/* Formulario Editar Perfil */}
-                    <div className={`p-4 rounded-3xl border space-y-3 ${
+                    <div className={`p-4 rounded-3xl border space-y-3.5 ${
                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
                     }`}>
                       <h5 className="font-extrabold text-xs uppercase tracking-wider">Editar Perfil</h5>
 
-                      {/* Vista previa y selección de avatar */}
-                      <div className="flex items-center gap-3 pb-2 border-b border-slate-200/40">
+                      {/* Vista previa y carga de foto desde archivo/cámara */}
+                      <div className="flex items-center gap-4 pb-3 border-b border-slate-200/40">
+                        <input
+                          type="file"
+                          ref={avatarFileInputRef}
+                          accept="image/*"
+                          onChange={handleAvatarFileUpload}
+                          className="hidden"
+                        />
                         <div className="relative shrink-0">
                           {profileAvatar ? (
                             <img
                               src={profileAvatar}
                               alt="Avatar"
-                              className="h-14 w-14 rounded-full object-cover border-2 border-slate-900 shadow-soft"
+                              className="h-16 w-16 rounded-full object-cover border-2 border-slate-900 shadow-soft"
                             />
                           ) : (
-                            <div className="h-14 w-14 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
-                              <User className="h-7 w-7 text-white" />
+                            <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
+                              <User className="h-8 w-8 text-white" />
                             </div>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => avatarFileInputRef.current?.click()}
+                            className="tap absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-slate-900 hover:bg-black text-white border-2 border-white dark:border-slate-800 grid place-items-center shadow-soft cursor-pointer"
+                            title="Cambiar foto"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                          </button>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[11px] font-bold text-slate-400">Elige un avatar rápido:</p>
-                          <div className="flex items-center gap-2 mt-1.5 overflow-x-auto no-scrollbar py-0.5">
-                            {[
-                              "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
-                              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
-                              "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
-                              "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
-                              "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
-                            ].map((preset, idx) => (
+
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div>
+                            <p className="text-xs font-extrabold">Foto de perfil</p>
+                            <p className="text-[11px] text-slate-400">Carga una foto desde tu galería o cámara</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => avatarFileInputRef.current?.click()}
+                              className="tap px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer flex items-center gap-1.5"
+                            >
+                              <Upload className="h-3.5 w-3.5" />
+                              <span>Cargar foto</span>
+                            </button>
+                            {profileAvatar && (
                               <button
-                                key={idx}
-                                onClick={() => setProfileAvatar(preset)}
-                                className={`tap h-7 w-7 rounded-full overflow-hidden border-2 transition-transform cursor-pointer shrink-0 ${
-                                  profileAvatar === preset ? "border-brand-500 scale-110" : "border-transparent opacity-70 hover:opacity-100"
-                                }`}
+                                type="button"
+                                onClick={() => setProfileAvatar("")}
+                                className="tap px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
                               >
-                                <img src={preset} alt={`Preset ${idx}`} className="h-full w-full object-cover" />
+                                Quitar
                               </button>
-                            ))}
+                            )}
                           </div>
                         </div>
                       </div>
@@ -3172,8 +3388,8 @@ function CustomerView() {
                           placeholder="Tu nombre completo"
                           className={`w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors ${
                             isDarkMode
-                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-brand-500"
-                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-500"
+                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-slate-400"
+                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
                           }`}
                         />
                       </div>
@@ -3190,35 +3406,17 @@ function CustomerView() {
                           placeholder="Ej: 300 123 4567"
                           className={`w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors ${
                             isDarkMode
-                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-brand-500"
-                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-500"
+                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-slate-400"
+                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
                           }`}
                         />
                       </div>
 
-                      {/* Input URL Foto */}
-                      <div>
-                        <label className={`block text-[11px] font-bold mb-1 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
-                          URL Foto de Perfil (Opcional)
-                        </label>
-                        <input
-                          type="url"
-                          value={profileAvatar}
-                          onChange={(e) => setProfileAvatar(e.target.value)}
-                          placeholder="https://ejemplo.com/tu-foto.jpg"
-                          className={`w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors ${
-                            isDarkMode
-                              ? "bg-slate-700/80 border-slate-600 text-white placeholder:text-slate-400 focus:border-brand-500"
-                              : "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-brand-500"
-                          }`}
-                        />
-                      </div>
-
-                      {/* Botón Guardar Cambios */}
+                      {/* Botón Guardar Cambios en Negro */}
                       <button
                         disabled={savingProfile}
                         onClick={handleSaveProfile}
-                        className="tap w-full h-12 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
+                        className="tap w-full h-12 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
                       >
                         {savingProfile ? (
                           <>
@@ -3245,14 +3443,37 @@ function CustomerView() {
           ) : (
             /* VISTA PRINCIPAL DEL DRAWER */
             <>
-              {/* Encabezado con botón cerrar (selector de tema solo está en Configuración) */}
-              <div className="flex items-center justify-end pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
+              {/* Cabecera usuario subida a la parte superior (sin línea divisoria HR superior) */}
+              <div className="flex items-start justify-between gap-3 pt-1 mb-4">
+                <div className="flex items-center gap-3.5">
+                  {profileAvatar ? (
+                    <img
+                      src={profileAvatar}
+                      alt={profileName || "Usuario"}
+                      className="h-14 w-14 rounded-full object-cover border-2 border-slate-900 shadow-soft shrink-0"
+                    />
+                  ) : (
+                    <div className="h-14 w-14 rounded-full bg-slate-900 grid place-items-center text-white shrink-0 shadow-soft">
+                      <User className="h-7 w-7 text-white" />
+                    </div>
+                  )}
+                  <div>
+                    <p className={`font-extrabold text-base leading-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                      {profileName || profile?.full_name || "Cliente Traigo"}
+                    </p>
+                    <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {profilePhone || profile?.phone || "300 000 0000"}
+                    </p>
+                  </div>
+                </div>
+
                 <button
                   onClick={() => {
                     setDrawerOpen(false);
                     setActiveDrawerView(null);
                   }}
-                  className={`tap p-2 rounded-full transition-colors cursor-pointer ${
+                  className={`tap p-2 rounded-full transition-colors cursor-pointer shrink-0 ${
                     isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-300" : "bg-slate-100 hover:bg-slate-200 text-slate-600"
                   }`}
                   aria-label="Cerrar menú"
@@ -3261,46 +3482,34 @@ function CustomerView() {
                 </button>
               </div>
 
-              {/* Cabecera usuario */}
-              <div className="flex items-center gap-4">
-                {profileAvatar ? (
-                  <img
-                    src={profileAvatar}
-                    alt={profileName || "Usuario"}
-                    className="h-16 w-16 rounded-full object-cover border-2 border-slate-900 shadow-soft shrink-0"
-                  />
-                ) : (
-                  <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shrink-0 shadow-soft">
-                    <User className="h-8 w-8 text-white" />
-                  </div>
-                )}
-                <div>
-                  <p className={`font-extrabold text-lg leading-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                    {profileName || profile?.full_name || "Cliente Traigo"}
-                  </p>
-                  <p className="text-sm text-slate-400 flex items-center gap-1 mt-0.5">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    {profilePhone || profile?.phone || "300 000 0000"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Puntos Abo Pass */}
-              <div className={`mt-5 p-4 rounded-2xl border ${
-                isDarkMode ? "bg-slate-800/80 border-slate-700" : "bg-brand-50 border-brand-100"
-              }`}>
+              {/* Puntos Abo Pass - Clickable para ir a la vista de puntos */}
+              <button
+                onClick={() => {
+                  fetchOrders();
+                  setActiveDrawerView("Puntos Abo Pass");
+                }}
+                className={`tap w-full text-left mt-5 p-4 rounded-2xl border transition-all cursor-pointer ${
+                  isDarkMode
+                    ? "bg-slate-800/80 border-slate-700 hover:bg-slate-800 active:scale-[0.99]"
+                    : "bg-brand-50/80 border-brand-100 hover:bg-brand-100/70 active:scale-[0.99]"
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1.5 uppercase tracking-wider">
                     <Sparkles className="h-4 w-4" /> Puntos Abo Pass
                   </span>
-                  <span className={`text-xs font-extrabold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{userPoints} pts</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>{userPoints} pts</span>
+                    <span className="text-xs text-slate-400">›</span>
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">Acumula puntos en cada viaje o pedido</p>
-              </div>
+                <p className="text-[11px] text-slate-400 mt-1">Toca aquí para ver los viajes y pedidos que sumaron puntos</p>
+              </button>
 
               {/* Menú de navegación que abre vistas independientes (PAGOS Y BILLETERA ELIMINADO) */}
               <nav className="mt-5 space-y-1 flex-1 overflow-y-auto no-scrollbar">
                 {[
+                  { icon: Award, label: "Puntos Abo Pass" },
                   { icon: History, label: "Mis viajes" },
                   { icon: Receipt, label: "Mis pedidos" },
                   { icon: TicketPercent, label: "Promociones y Tiquetes" },
@@ -3310,6 +3519,9 @@ function CustomerView() {
                   <button
                     key={i}
                     onClick={() => {
+                      if (item.label === "Puntos Abo Pass" || item.label === "Mis viajes" || item.label === "Mis pedidos") {
+                        fetchOrders();
+                      }
                       if (item.label === "Ayuda y Soporte") {
                         // También permite abrir directamente WhatsApp
                         setActiveDrawerView("Ayuda y Soporte");
