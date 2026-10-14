@@ -329,12 +329,13 @@ export const AuthScreen: React.FC = () => {
               )}
             </button>
 
-            {/* Divisor */}
-            <div className="relative my-4 flex items-center justify-center">
-              <div className="border-t border-slate-200 w-full" />
-              <span className="bg-white px-3 text-[11px] font-semibold text-slate-400 absolute">
+            {/* Divisor Limpio */}
+            <div className="relative my-4 flex items-center">
+              <div className="grow border-t border-slate-200" aria-hidden="true" />
+              <span className="shrink-0 px-3 text-[11px] font-semibold text-slate-400">
                 o continúa con
               </span>
+              <div className="grow border-t border-slate-200" aria-hidden="true" />
             </div>
 
             {/* Botones Continuar con Google y Apple */}
@@ -345,7 +346,7 @@ export const AuthScreen: React.FC = () => {
                 disabled={isSubmitting || isOAuthSubmitting}
                 className="tap py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 shrink-0 object-contain" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
                     d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
@@ -372,8 +373,8 @@ export const AuthScreen: React.FC = () => {
                 disabled={isSubmitting || isOAuthSubmitting}
                 className="tap py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 170 170">
-                  <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.07-7.7-7.92-12-14.54-6.32-9.67-11.05-20.73-14.2-33.19-3.15-12.46-4.72-24.36-4.72-35.71 0-14.52 3.59-26.68 10.77-36.48 7.18-9.8 16.31-14.84 27.39-15.11 4.9 0 10.11 1.24 15.63 3.72 5.52 2.48 9.07 3.78 10.66 3.9 1.95-.26 5.61-1.63 10.97-4.11 5.37-2.48 10.28-3.61 14.75-3.39 12.3.65 22.04 4.88 29.21 12.69-10.77 6.53-16.03 15.54-15.8 27.02.23 8.92 3.63 16.3 10.2 22.14 6.57 5.84 14.18 9.3 22.84 10.37-2.07 6.32-4.59 13.06-7.54 20.21zm-24.81-105.77c0 6.64-2.4 12.79-7.2 18.45-4.8 5.66-10.74 9.17-17.82 10.53-.26-.91-.39-1.95-.39-3.12 0-6.76 2.62-13.14 7.86-19.14 5.24-6 11.23-9.44 17.97-10.33.26 1.17.39 2.17.39 3.01z" />
+                <svg className="w-4 h-4 fill-current shrink-0 object-contain" viewBox="0 0 24 24">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.38c.62-.75 1.04-1.8 0.93-2.85-.9.04-1.98.6-2.61 1.34-.56.65-.96 1.7-0.83 2.73.99.08 2.01-.5 2.51-1.22z" />
                 </svg>
                 <span>Apple</span>
               </button>
