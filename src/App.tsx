@@ -4204,14 +4204,9 @@ function CompleteProfileModal() {
             </div>
 
             {step === 1 ? (
-              <>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight leading-tight">
-                  ¡Te damos la bienvenida a Traigo!
-                </h2>
-                <p className="text-xs text-slate-500 font-medium mt-1 max-w-[300px] mx-auto">
-                  Configura tus datos para coordinar viajes, domicilios y entregas en tu zona.
-                </p>
-              </>
+              <p className="text-xs text-slate-500 font-medium mt-1 max-w-[300px] mx-auto">
+                ¡Te damos la bienvenida a Traigo!
+              </p>
             ) : (
               <>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-black text-slate-700 uppercase tracking-wider mb-1.5">
