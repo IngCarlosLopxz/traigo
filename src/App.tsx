@@ -181,7 +181,7 @@ const MERCHANTS: Merchant[] = [
     time: "20-30",
     fee: 0,
     price: 18900,
-    img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=70",
+    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=75",
     promo: "Envío gratis",
     menu: [
       { id: "bl-1", name: "Classic Double Smash", desc: "Doble carne madurada 100g, queso cheddar fundido, cebolla caramelizada y salsa de la casa", price: 23900, img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70" },
@@ -200,7 +200,7 @@ const MERCHANTS: Merchant[] = [
     time: "30-40",
     fee: 3500,
     price: 32000,
-    img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=600&q=70",
+    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=75",
     menu: [
       { id: "sz-1", name: "Combo Zen 20 Piezas", desc: "Salmón roll, Philadelphia roll, Nigiris de atún fresco y palmitos crocantes", price: 38000, img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=70" },
       { id: "sz-2", name: "Poke Bowl Salmón Fresco", desc: "Arroz shari, salmón, aguacate hass, edamames, algas nori y salsa ponzu", price: 32000, img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=70" },
@@ -217,7 +217,7 @@ const MERCHANTS: Merchant[] = [
     time: "25-35",
     fee: 2500,
     price: 24500,
-    img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=600&q=70",
+    img: "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=800&q=75",
     promo: "2x1 hoy",
     menu: [
       { id: "pn-1", name: "Pizza Margarita Napolitana", desc: "Masa madre 48h, salsa pomodoro San Marzano, mozzarella fresca y albahaca", price: 24500, img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=70" },
@@ -235,7 +235,7 @@ const MERCHANTS: Merchant[] = [
     time: "15-25",
     fee: 1500,
     price: 12000,
-    img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=70",
+    img: "https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=75",
     menu: [
       { id: "ac-1", name: "Arepa de Chócolo con Queso", desc: "Arepa dulce de maíz tierno con abundante queso campesino derretido", price: 11500, img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=400&q=70" },
       { id: "ac-2", name: "Arepa Rellena con Pollo y Aguacate", desc: "Arepa blanca asada rellena de pechuga desmechada con guiso criollo", price: 14500, img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70" },
@@ -252,7 +252,7 @@ const MERCHANTS: Merchant[] = [
     time: "20-30",
     fee: 2000,
     price: 16500,
-    img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=600&q=70",
+    img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=75",
     promo: "Envío rápido",
     menu: [
       { id: "tp-1", name: "Tacos al Pastor x3", desc: "Carne marinada con piña asada, cilantro fresco y cebolla en tortilla de maíz", price: 16500, img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70" },
@@ -269,7 +269,7 @@ const MERCHANTS: Merchant[] = [
     time: "35-45",
     fee: 3000,
     price: 38000,
-    img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=70",
+    img: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=800&q=75",
     promo: "Recomendado",
     menu: [
       { id: "bf-1", name: "Bife de Chorizo Angus", desc: "Corte premium 350g con papas rústicas y mantequilla de hierbas", price: 42000, img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=70" },
@@ -362,6 +362,8 @@ export interface Dish {
   price: number;
   img: string;
   category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  ingredients?: string[];
+  prep_time?: string;
   is_trending?: boolean;
   is_bestseller?: boolean;
   likes_count: number;
@@ -383,8 +385,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Classic Double Smash",
     desc: "Doble carne madurada 100g, queso cheddar fundido, cebolla caramelizada y salsa especial",
     price: 23900,
-    img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=75",
     category: "comida_rapida",
+    ingredients: ["Carne de res madurada 200g (2x100g)", "Queso cheddar fundido", "Cebolla caramelizada al vino tinto", "Pan brioche artesanal tostado", "Salsa secreta Lab"],
+    prep_time: "15-20 min",
     is_trending: true,
     is_bestseller: true,
     likes_count: 342,
@@ -396,8 +400,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Bacon Truffle Burger",
     desc: "Carne angus, tocineta ahumada crujiente, mayonesa trufada en pan brioche artesanal",
     price: 28500,
-    img: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=800&q=75",
     category: "gourmet",
+    ingredients: ["Carne Angus certificada 180g", "Tocineta ahumada crujiente", "Mayonesa trufada artesanal", "Queso gouda madurado", "Rúcula fresca", "Pan brioche con ajonjolí"],
+    prep_time: "18-22 min",
     is_trending: true,
     is_bestseller: false,
     likes_count: 289,
@@ -409,8 +415,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Combo Zen 20 Piezas",
     desc: "Salmón roll, Philadelphia roll, Nigiris de atún fresco y palmitos crocantes",
     price: 38000,
-    img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=75",
     category: "gourmet",
+    ingredients: ["Salmón fresco noruego", "Atún rojo calidad sashimi", "Queso Philadelphia", "Palmitos de cangrejo tempura", "Arroz shari avinagrado", "Alga nori tostada", "Sésamo tostado y salsa unagi"],
+    prep_time: "20-25 min",
     is_trending: true,
     is_bestseller: true,
     likes_count: 310,
@@ -422,8 +430,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Poke Bowl Salmón Fresco",
     desc: "Arroz shari, salmón fresco, aguacate hass, edamames, algas nori y salsa ponzu",
     price: 32000,
-    img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=75",
     category: "saludable",
+    ingredients: ["Salmón en cubos marinado", "Base de arroz shari japonés", "Aguacate Hass en láminas", "Edamames frescos", "Pepino japonés crocante", "Algas nori en tiras", "Salsa ponzu cítrica artesanal"],
+    prep_time: "12-15 min",
     is_trending: true,
     is_bestseller: false,
     likes_count: 245,
@@ -435,8 +445,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Pizza Margarita Napolitana",
     desc: "Masa madre 48h, salsa pomodoro San Marzano, mozzarella fresca y albahaca",
     price: 24500,
-    img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=75",
     category: "tradicional",
+    ingredients: ["Masa fermentada 48 horas en frío", "Tomates San Marzano D.O.P.", "Mozzarella fior di latte", "Hojas de albahaca fresca del huerto", "Aceite de oliva extra virgen prensado en frío"],
+    prep_time: "15-20 min",
     is_trending: false,
     is_bestseller: true,
     likes_count: 198,
@@ -448,8 +460,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Pizza Pepperoni Picante",
     desc: "Pepperoni importado, queso mozzarella hilado y toque de orégano campesino",
     price: 29000,
-    img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=800&q=75",
     category: "comida_rapida",
+    ingredients: ["Masa madre artesanal crujiente", "Salsa pomodoro casera", "Queso mozzarella hilado", "Pepperoni curado de res y cerdo", "Hojuelas de chile rojo suave", "Orégano seco campesino"],
+    prep_time: "15-20 min",
     is_trending: true,
     is_bestseller: true,
     likes_count: 264,
@@ -461,8 +475,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Arepa de Chócolo con Queso",
     desc: "Arepa dulce de maíz tierno con abundante queso campesino derretido",
     price: 11500,
-    img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=75",
     category: "tradicional",
+    ingredients: ["Maíz dulce chócolo molido fresco", "Mantequilla criolla artesanal", "Toque de panela natural", "Queso campesino doble crema derretido"],
+    prep_time: "10-12 min",
     is_trending: false,
     is_bestseller: true,
     likes_count: 185,
@@ -474,8 +490,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Arepa Rellena Pollo y Aguacate",
     desc: "Arepa blanca asada rellena de pechuga desmechada con guiso criollo y aguacate",
     price: 14500,
-    img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=800&q=75",
     category: "tradicional",
+    ingredients: ["Masa blanca de maíz peto asada al carbón", "Pechuga de pollo tierna desmechada", "Guiso criollo (tomate chonto, cebolla y cilantro)", "Láminas de aguacate maduro", "Mantequilla"],
+    prep_time: "12-15 min",
     is_trending: true,
     is_bestseller: true,
     likes_count: 215,
@@ -487,8 +505,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Papas Rústicas Lab",
     desc: "Papas sazonadas con paprika, romero y dip de queso artesanal",
     price: 9500,
-    img: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=75",
     category: "comida_rapida",
+    ingredients: ["Papas pastusas con cáscara cortadas a mano", "Paprika dulce ahumada", "Romero fresco picado", "Sal marina gruesa", "Dip de queso cheddar con jalapeños suaves"],
+    prep_time: "10-15 min",
     is_trending: false,
     is_bestseller: true,
     likes_count: 140,
@@ -500,8 +520,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Malteada Caramelo Salado",
     desc: "Helado artesanal de vainilla con sirope de caramelo y sal marina",
     price: 12900,
-    img: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=75",
     category: "postres_bebidas",
+    ingredients: ["Helado premium de vainilla en rama", "Leche entera fresca", "Sirope de caramelo artesanal", "Sal rosada del Himalaya", "Crema chantilly montada", "Galleta crujiente"],
+    prep_time: "5-8 min",
     is_trending: true,
     is_bestseller: false,
     likes_count: 178,
@@ -513,8 +535,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Café Filtrado Especial 12oz",
     desc: "Café origen Huila notas chocolate y frutos rojos recién preparado",
     price: 5800,
-    img: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=800&q=75",
     category: "postres_bebidas",
+    ingredients: ["Café 100% arábica origen Pitalito Huila", "Tueste medio artesanal", "Filtrado en método V60", "Agua purificada a 92°C"],
+    prep_time: "4-6 min",
     is_trending: false,
     is_bestseller: false,
     likes_count: 95,
@@ -526,8 +550,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Gyozas de Cerdo al Vapor",
     desc: "5 empanaditas japonesas artesanales rellenas de cerdo con salsa teriyaki",
     price: 14500,
-    img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=800&q=75",
     category: "gourmet",
+    ingredients: ["5 piezas de pasta fina japonesa", "Picadillo de lomo de cerdo marinado", "Cebollín, jengibre fresco y aceite de sésamo", "Cocidas al vapor y selladas a la plancha", "Salsa teriyaki agridulce"],
+    prep_time: "10-15 min",
     is_trending: false,
     is_bestseller: true,
     likes_count: 160,
@@ -539,8 +565,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Pack Desayuno Básico",
     desc: "Leche entera 1L + Huevos x12 + Pan tajado integral",
     price: 17800,
-    img: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=75",
     category: "tiendas",
+    ingredients: ["Leche pasteurizada entera 1000ml", "12 huevos frescos campesinos grado AA", "Pan de molde tajado con salvado de trigo e integral 500g"],
+    prep_time: "5-10 min",
     is_trending: false,
     is_bestseller: true,
     likes_count: 85,
@@ -552,8 +580,10 @@ export const INITIAL_DISHES: Dish[] = [
     name: "Ramo Rosas Rojas x12",
     desc: "Rosas frescas de exportación con follaje verde y dedicatoria",
     price: 45000,
-    img: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=400&q=70",
+    img: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=75",
     category: "tiendas",
+    ingredients: ["12 tallos de rosas rojas de corte largo", "Follaje verde tipo ruscus y gipsófila", "Envoltura en papel ecológico kraft satinado", "Tarjeta dedicatoria personalizada incluida"],
+    prep_time: "15-20 min",
     is_trending: false,
     is_bestseller: false,
     likes_count: 120,
@@ -813,6 +843,7 @@ function CustomerView() {
   // Subvistas en Domicilios: catálogo de restaurante seleccionado o vista de carrito
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
   const [viewingCart, setViewingCart] = useState<boolean>(false);
+  const [viewingDish, setViewingDish] = useState<Dish | null>(null);
 
   // Modal de chat en pantalla completa con el conductor o domiciliario
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -1603,6 +1634,8 @@ function CustomerView() {
       showToast("🚗 ¡Conductor aceptó tu viaje! Juan P. está en camino");
       setUserPoints((p) => p + 150);
 
+      const rideFare = passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000;
+
       if (user) {
         supabase.from("orders").insert({
           order_type: "motocarro",
@@ -1612,7 +1645,7 @@ function CustomerView() {
           dropoff_address: "Destino solicitado",
           contact_phone: profile?.phone || "300 123 4567",
           status: "solicitado",
-          amount: 14500,
+          amount: rideFare,
           payment_method: "efectivo",
         }).then(() => fetchOrders());
       }
@@ -1926,7 +1959,7 @@ function CustomerView() {
                       })}
                     </div>
 
-                    {/* BOTÓN PEDIR VIAJE */}
+                    {/* BOTÓN PEDIR VIAJE CON TARIFA */}
                     <button
                       id="btn-confirm"
                       onClick={handleConfirmClick}
@@ -1950,7 +1983,9 @@ function CustomerView() {
                           <span>Buscando conductor cercano…</span>
                         </>
                       ) : (
-                        <span>Pedir viaje</span>
+                        <span>
+                          Pedir viaje · {money(passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000)}
+                        </span>
                       )}
                     </button>
                   </div>
@@ -2244,7 +2279,8 @@ function CustomerView() {
                           return (
                             <div
                               key={dish.id}
-                              className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all ${
+                              onClick={() => setViewingDish(dish)}
+                              className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 ${
                                 isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                               }`}
                             >
@@ -2428,7 +2464,8 @@ function CustomerView() {
                                 return (
                                   <div
                                     key={dish.id}
-                                    className={`tap shrink-0 w-44 rounded-3xl border overflow-hidden shadow-soft transition-all ${
+                                    onClick={() => setViewingDish(dish)}
+                                    className={`tap shrink-0 w-44 rounded-3xl border overflow-hidden shadow-soft transition-all cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 ${
                                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                                     }`}
                                   >
@@ -2633,7 +2670,8 @@ function CustomerView() {
                                 return (
                                   <div
                                     key={dish.id}
-                                    className={`p-3.5 rounded-3xl border shadow-soft flex items-center justify-between gap-3 ${
+                                    onClick={() => setViewingDish(dish)}
+                                    className={`p-3.5 rounded-3xl border shadow-soft flex items-center justify-between gap-3 cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 ${
                                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                                     }`}
                                   >
@@ -2857,7 +2895,8 @@ function CustomerView() {
                                 return (
                                   <div
                                     key={dish.id}
-                                    className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all ${
+                                    onClick={() => setViewingDish(dish)}
+                                    className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 ${
                                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                                     }`}
                                   >
@@ -3996,6 +4035,128 @@ function CustomerView() {
                   className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-black text-white shadow-soft cursor-pointer transition-colors"
                 >
                   Listo
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL DETALLE DE PRODUCTO (IMAGEN GRANDE, INGREDIENTES, DESCRIPCIÓN Y AGREGAR AL CARRITO) */}
+        {viewingDish && (
+          <div
+            className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200"
+            onClick={() => setViewingDish(null)}
+          >
+            <div
+              className={`w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl border flex flex-col animate-in slide-in-from-bottom duration-300 ${
+                isDarkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-100 text-slate-900"
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Contenedor de la Imagen Grande */}
+              <div className="relative w-full h-64 sm:h-72 bg-slate-950 overflow-hidden shrink-0">
+                <img
+                  src={viewingDish.img}
+                  alt={viewingDish.name}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+
+                {/* Botón Cerrar */}
+                <button
+                  type="button"
+                  onClick={() => setViewingDish(null)}
+                  className="tap absolute top-4 right-4 h-9 w-9 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+
+                {/* Botón Favorito / Me Gusta */}
+                <button
+                  type="button"
+                  onClick={(e) => handleToggleLike(viewingDish.id, e)}
+                  className="tap absolute top-4 left-4 h-9 w-9 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                >
+                  <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : ""}`} />
+                </button>
+
+                {/* Info sobrepuesta en la imagen */}
+                <div className="absolute bottom-4 left-4 right-4">
+                  <span className="inline-block px-3 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md mb-1.5">
+                    {viewingDish.restaurant_name}
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-black text-white leading-tight drop-shadow-sm">
+                    {viewingDish.name}
+                  </h3>
+                </div>
+              </div>
+
+              {/* Contenido / Detalles */}
+              <div className="p-5 sm:p-6 space-y-5 flex-1 overflow-y-auto">
+                {/* Precio y tiempo */}
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <span className="text-xs text-slate-400 font-bold block uppercase tracking-wider">Precio</span>
+                    <span className="text-2xl font-black text-brand-500">{money(viewingDish.price)}</span>
+                  </div>
+                  {viewingDish.prep_time && (
+                    <div className="text-right">
+                      <span className="text-xs text-slate-400 font-bold block uppercase tracking-wider">Preparación</span>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        ⏱️ {viewingDish.prep_time}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Descripción */}
+                <div>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                    Descripción
+                  </h4>
+                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {viewingDish.desc}
+                  </p>
+                </div>
+
+                {/* Ingredientes del producto */}
+                <div>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                    Ingredientes y preparación
+                  </h4>
+                  {viewingDish.ingredients && viewingDish.ingredients.length > 0 ? (
+                    <ul className="grid grid-cols-1 gap-2">
+                      {viewingDish.ingredients.map((ing, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                        >
+                          <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span>{ing}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-slate-400 italic">
+                      Ingredientes frescos seleccionados artesanalmente por {viewingDish.restaurant_name}.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Botón Agregar al Pedido fijo al fondo */}
+              <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart(viewingDish.id, viewingDish.name);
+                    showToast(`Agregado al pedido: ${viewingDish.name}`);
+                    setViewingDish(null);
+                  }}
+                  className="tap flex-1 h-13 rounded-2xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-float cursor-pointer transition-all active:scale-[0.98]"
+                >
+                  <Plus className="h-5 w-5" />
+                  <span>Agregar al pedido · {money(viewingDish.price)}</span>
                 </button>
               </div>
             </div>
