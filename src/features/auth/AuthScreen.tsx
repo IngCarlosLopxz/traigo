@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 export const AuthScreen: React.FC = () => {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInWithApple } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
 
   // Estados del formulario
@@ -29,8 +29,29 @@ export const AuthScreen: React.FC = () => {
 
   // Estados de control
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isOAuthSubmitting, setIsOAuthSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setIsOAuthSubmitting(true);
+    const { error } = await signInWithGoogle();
+    if (error) {
+      setErrorMessage(error);
+      setIsOAuthSubmitting(false);
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    setErrorMessage(null);
+    setIsOAuthSubmitting(true);
+    const { error } = await signInWithApple();
+    if (error) {
+      setErrorMessage(error);
+      setIsOAuthSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,7 +313,7 @@ export const AuthScreen: React.FC = () => {
             {/* Botón Principal Negro */}
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isOAuthSubmitting}
               className="tap w-full mt-3 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               {isSubmitting ? (
@@ -307,6 +328,56 @@ export const AuthScreen: React.FC = () => {
                 </>
               )}
             </button>
+
+            {/* Divisor */}
+            <div className="relative my-4 flex items-center justify-center">
+              <div className="border-t border-slate-200 w-full" />
+              <span className="bg-white px-3 text-[11px] font-semibold text-slate-400 absolute">
+                o continúa con
+              </span>
+            </div>
+
+            {/* Botones Continuar con Google y Apple */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSubmitting || isOAuthSubmitting}
+                className="tap py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                  />
+                </svg>
+                <span>Google</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleAppleSignIn}
+                disabled={isSubmitting || isOAuthSubmitting}
+                className="tap py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 170 170">
+                  <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.07-7.7-7.92-12-14.54-6.32-9.67-11.05-20.73-14.2-33.19-3.15-12.46-4.72-24.36-4.72-35.71 0-14.52 3.59-26.68 10.77-36.48 7.18-9.8 16.31-14.84 27.39-15.11 4.9 0 10.11 1.24 15.63 3.72 5.52 2.48 9.07 3.78 10.66 3.9 1.95-.26 5.61-1.63 10.97-4.11 5.37-2.48 10.28-3.61 14.75-3.39 12.3.65 22.04 4.88 29.21 12.69-10.77 6.53-16.03 15.54-15.8 27.02.23 8.92 3.63 16.3 10.2 22.14 6.57 5.84 14.18 9.3 22.84 10.37-2.07 6.32-4.59 13.06-7.54 20.21zm-24.81-105.77c0 6.64-2.4 12.79-7.2 18.45-4.8 5.66-10.74 9.17-17.82 10.53-.26-.91-.39-1.95-.39-3.12 0-6.76 2.62-13.14 7.86-19.14 5.24-6 11.23-9.44 17.97-10.33.26 1.17.39 2.17.39 3.01z" />
+                </svg>
+                <span>Apple</span>
+              </button>
+            </div>
           </form>
         </div>
 
