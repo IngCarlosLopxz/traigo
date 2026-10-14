@@ -104,6 +104,48 @@ interface PendingOrder {
 
 const money = (n: number) => "$" + n.toLocaleString("es-CO");
 
+function ImageWithSkeleton({
+  src,
+  alt,
+  className = "",
+  containerClassName = "",
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  containerClassName?: string;
+}) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  return (
+    <div className={`relative overflow-hidden bg-slate-100 dark:bg-slate-800 ${containerClassName}`}>
+      {!isLoaded && !hasError && (
+        <div className="absolute inset-0 bg-slate-200 dark:bg-slate-800 animate-pulse flex items-center justify-center z-0">
+          <div className="h-5 w-5 rounded-full border-2 border-slate-300 dark:border-slate-600 border-t-slate-500 animate-spin opacity-50" />
+        </div>
+      )}
+      {hasError ? (
+        <div className="absolute inset-0 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-slate-400 p-2 text-center">
+          <UtensilsCrossed className="h-5 w-5 opacity-30 mb-0.5" />
+          <span className="text-[10px] font-bold opacity-60">Sin imagen</span>
+        </div>
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onLoad={() => setIsLoaded(true)}
+          onError={() => setHasError(true)}
+          className={`${className} transition-opacity duration-300 ${
+            isLoaded ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      )}
+    </div>
+  );
+}
+
 const MERCHANTS: Merchant[] = [
   {
     id: 1,
@@ -1522,7 +1564,7 @@ function CustomerView() {
                 id="seg-thumb"
                 className={`seg-thumb absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${
                   mode === "ride" ? "translate-x-0 left-1" : "translate-x-full left-1"
-                } ${isDarkMode ? "bg-emerald-600" : "bg-emerald-500 shadow-sm"}`}
+                } bg-slate-900 shadow-md`}
               />
               
               {/* Tab Viajes */}
@@ -1531,7 +1573,7 @@ function CustomerView() {
                 data-mode="ride"
                 onClick={() => handleModeChange("ride")}
                 className={`seg-btn relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-bold rounded-full transition-colors ${
-                  mode === "ride" ? "text-white" : isDarkMode ? "text-slate-400" : "text-slate-600"
+                  mode === "ride" ? "text-white font-black" : isDarkMode ? "text-slate-400" : "text-slate-600"
                 }`}
               >
                 <CarFront className="h-4 w-4" /> 
@@ -1551,7 +1593,7 @@ function CustomerView() {
                 data-mode="food"
                 onClick={() => handleModeChange("food")}
                 className={`seg-btn relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-bold rounded-full transition-colors ${
-                  mode === "food" ? "text-white" : isDarkMode ? "text-slate-400" : "text-slate-600"
+                  mode === "food" ? "text-white font-black" : isDarkMode ? "text-slate-400" : "text-slate-600"
                 }`}
               >
                 <UtensilsCrossed className="h-4 w-4" /> 
@@ -1827,7 +1869,7 @@ function CustomerView() {
                         <p>Tu carrito está vacío</p>
                         <button
                           onClick={() => setViewingCart(false)}
-                          className="mt-3 px-4 py-2 bg-brand-500 text-white rounded-xl text-xs font-bold"
+                          className="mt-3 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
                         >
                           Explorar comidas
                         </button>
@@ -1869,7 +1911,7 @@ function CustomerView() {
                                   <span className="font-black text-xs min-w-4 text-center">{qty}</span>
                                   <button
                                     onClick={(e) => addToCart(dishId, dish.name, e)}
-                                    className="tap text-slate-400 hover:text-brand-500 p-0.5 cursor-pointer"
+                                    className="tap text-slate-400 hover:text-slate-800 dark:hover:text-emerald-400 p-0.5 cursor-pointer"
                                   >
                                     <Plus className="h-3.5 w-3.5" />
                                   </button>
@@ -1909,7 +1951,7 @@ function CustomerView() {
                         {/* Botón Confirmar y Pagar Pedido (Guarda en Supabase) */}
                         <button
                           onClick={handleConfirmOrder}
-                          className="tap w-full h-14 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
+                          className="tap w-full h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
                         >
                           <CircleCheck className="h-5 w-5" />
                           <span>Confirmar y Pagar ({money(cartTotal)})</span>
@@ -1931,10 +1973,11 @@ function CustomerView() {
 
                     {/* Banner restaurante */}
                     <div className="relative rounded-3xl overflow-hidden shadow-soft">
-                      <img
+                      <ImageWithSkeleton
                         src={selectedMerchant.img}
                         alt={selectedMerchant.name}
                         className="w-full h-36 object-cover"
+                        containerClassName="w-full h-36"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent flex items-end p-4">
                         <div className="text-white">
@@ -1987,10 +2030,11 @@ function CustomerView() {
                                 isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                               }`}
                             >
-                              <img
+                              <ImageWithSkeleton
                                 src={dish.img}
                                 alt={dish.name}
-                                className="h-16 w-16 rounded-xl object-cover shrink-0"
+                                className="h-16 w-16 object-cover"
+                                containerClassName="h-16 w-16 rounded-xl shrink-0"
                               />
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between">
@@ -2009,7 +2053,7 @@ function CustomerView() {
                               {qty === 0 ? (
                                 <button
                                   onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                  className="tap h-10 w-10 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105"
+                                  className="tap h-10 w-10 rounded-full bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105"
                                   title="Agregar al pedido"
                                 >
                                   <Plus className="h-5 w-5" />
@@ -2068,9 +2112,7 @@ function CustomerView() {
                               onClick={() => setSelectedFoodType(cat.id)}
                               className={`tap shrink-0 flex items-center px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                                 on
-                                  ? isDarkMode
-                                    ? "bg-emerald-500 text-slate-950 font-black shadow-soft"
-                                    : "bg-emerald-600 text-white shadow-soft"
+                                  ? "bg-slate-900 text-white shadow-soft"
                                   : isDarkMode
                                   ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
                                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -2108,10 +2150,15 @@ function CustomerView() {
                                     }`}
                                   >
                                     <div className="relative h-28 bg-slate-100">
-                                      <img src={dish.img} alt={dish.name} className="h-full w-full object-cover" />
+                                      <ImageWithSkeleton
+                                        src={dish.img}
+                                        alt={dish.name}
+                                        className="h-full w-full object-cover"
+                                        containerClassName="h-full w-full"
+                                      />
                                       <button
                                         onClick={(e) => handleToggleLike(dish.id, e)}
-                                        className="tap absolute right-2 top-2 h-7 w-7 rounded-full bg-white/90 grid place-items-center text-slate-700 shadow-sm cursor-pointer"
+                                        className="tap absolute right-2 top-2 h-7 w-7 rounded-full bg-white/90 grid place-items-center text-slate-700 shadow-sm cursor-pointer z-10"
                                       >
                                         <Heart className={`h-3.5 w-3.5 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
                                       </button>
@@ -2124,7 +2171,7 @@ function CustomerView() {
                                         {qty === 0 ? (
                                           <button
                                             onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                            className="tap h-8 w-8 rounded-full bg-emerald-600 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                            className="tap h-8 w-8 rounded-full bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
                                             title="Agregar al pedido"
                                           >
                                             <Plus className="h-4 w-4" />
@@ -2169,9 +2216,14 @@ function CustomerView() {
                                 }`}
                               >
                                 <div className="relative h-28 bg-slate-100">
-                                  <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
+                                  <ImageWithSkeleton
+                                    src={m.img}
+                                    alt={m.name}
+                                    className="h-full w-full object-cover"
+                                    containerClassName="h-full w-full"
+                                  />
                                   {m.promo && (
-                                    <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm">
+                                    <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm z-10">
                                       {m.promo}
                                     </span>
                                   )}
@@ -2198,7 +2250,7 @@ function CustomerView() {
                                       setSelectedMerchant(m);
                                       setSheetSnap("full", true);
                                     }}
-                                    className="tap px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-soft cursor-pointer"
+                                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold shadow-soft cursor-pointer hover:bg-slate-800"
                                   >
                                     Ver carta
                                   </button>
@@ -2213,12 +2265,12 @@ function CustomerView() {
                       <div className="space-y-4">
                         <div className="flex items-center justify-between">
                           <h3 className={`font-extrabold text-sm flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                            <Store className="h-4 w-4 text-emerald-500" />
+                            <Store className={`h-4 w-4 ${isDarkMode ? "text-emerald-400" : "text-slate-700"}`} />
                             <span>Tiendas y Supermercados Aliados</span>
                           </h3>
                           <button
                             onClick={() => setSelectedFoodType("todas")}
-                            className="text-xs font-bold text-emerald-600 hover:underline cursor-pointer"
+                            className={`text-xs font-bold hover:underline cursor-pointer ${isDarkMode ? "text-emerald-400" : "text-slate-600"}`}
                           >
                             Ver comidas
                           </button>
@@ -2237,9 +2289,14 @@ function CustomerView() {
                               }`}
                             >
                               <div className="relative h-28 bg-slate-100">
-                                <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
+                                <ImageWithSkeleton
+                                  src={m.img}
+                                  alt={m.name}
+                                  className="h-full w-full object-cover"
+                                  containerClassName="h-full w-full"
+                                />
                                 {m.promo && (
-                                  <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm">
+                                  <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm z-10">
                                     {m.promo}
                                   </span>
                                 )}
@@ -2266,7 +2323,7 @@ function CustomerView() {
                                     setSelectedMerchant(m);
                                     setSheetSnap("full", true);
                                   }}
-                                  className="tap px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-soft cursor-pointer"
+                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold shadow-soft cursor-pointer hover:bg-slate-800"
                                 >
                                   Ver tienda
                                 </button>
@@ -2286,7 +2343,7 @@ function CustomerView() {
                           </h3>
                           <button
                             onClick={() => setSelectedFoodType("todas")}
-                            className="text-xs font-bold text-emerald-600 hover:underline cursor-pointer"
+                            className={`text-xs font-bold hover:underline cursor-pointer ${isDarkMode ? "text-emerald-400" : "text-slate-600"}`}
                           >
                             Ver todas
                           </button>
@@ -2312,9 +2369,14 @@ function CustomerView() {
                               }`}
                             >
                               <div className="relative h-28 bg-slate-100">
-                                <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
+                                <ImageWithSkeleton
+                                  src={m.img}
+                                  alt={m.name}
+                                  className="h-full w-full object-cover"
+                                  containerClassName="h-full w-full"
+                                />
                                 {m.promo && (
-                                  <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm">
+                                  <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm z-10">
                                     {m.promo}
                                   </span>
                                 )}
@@ -2341,7 +2403,7 @@ function CustomerView() {
                                     setSelectedMerchant(m);
                                     setSheetSnap("full", true);
                                   }}
-                                  className="tap px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-soft cursor-pointer"
+                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold shadow-soft cursor-pointer hover:bg-slate-800"
                                 >
                                   Ver carta
                                 </button>
@@ -2362,7 +2424,7 @@ function CustomerView() {
                               setSelectedFoodType("todas");
                               setFoodSearch("");
                             }}
-                            className="text-xs font-bold text-emerald-600 hover:underline cursor-pointer"
+                            className={`text-xs font-bold hover:underline cursor-pointer ${isDarkMode ? "text-emerald-400" : "text-slate-600"}`}
                           >
                             Limpiar búsqueda
                           </button>
@@ -2385,7 +2447,12 @@ function CustomerView() {
                                   }`}
                                 >
                                   <div className="flex items-center gap-3">
-                                    <img src={m.img} alt={m.name} className="h-12 w-12 rounded-xl object-cover shrink-0" />
+                                    <ImageWithSkeleton
+                                      src={m.img}
+                                      alt={m.name}
+                                      className="h-12 w-12 object-cover"
+                                      containerClassName="h-12 w-12 rounded-xl shrink-0"
+                                    />
                                     <div>
                                       <p className="font-extrabold text-xs">{m.name}</p>
                                       <p className="text-[11px] text-slate-400">{m.kind}</p>
@@ -2397,7 +2464,7 @@ function CustomerView() {
                                       setSelectedMerchant(m);
                                       setSheetSnap("full", true);
                                     }}
-                                    className="tap px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                                    className="tap px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
                                   >
                                     Ver
                                   </button>
@@ -2424,7 +2491,12 @@ function CustomerView() {
                                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                                     }`}
                                   >
-                                    <img src={dish.img} alt={dish.name} className="h-16 w-16 rounded-xl object-cover shrink-0" />
+                                    <ImageWithSkeleton
+                                      src={dish.img}
+                                      alt={dish.name}
+                                      className="h-16 w-16 object-cover"
+                                      containerClassName="h-16 w-16 rounded-xl shrink-0"
+                                    />
                                     <div className="flex-1 min-w-0">
                                       <div className="flex items-center justify-between">
                                         <p className="font-extrabold text-sm truncate">{dish.name}</p>
@@ -2442,7 +2514,7 @@ function CustomerView() {
                                     {qty === 0 ? (
                                       <button
                                         onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                        className="tap h-9 w-9 rounded-full bg-emerald-600 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                        className="tap h-9 w-9 rounded-full bg-slate-900 dark:bg-emerald-500 dark:text-slate-950 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
                                         title="Agregar al pedido"
                                       >
                                         <Plus className="h-4 w-4" />
@@ -2497,18 +2569,18 @@ function CustomerView() {
               setViewingCart(true);
               setSheetSnap("full", true);
             }}
-            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),16px)] z-40 h-16 rounded-3xl bg-slate-900 text-white shadow-float flex items-center justify-between px-5 transition-all duration-300"
+            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),16px)] z-40 h-16 rounded-3xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 shadow-float flex items-center justify-between px-5 transition-all duration-300"
           >
             <span className="flex items-center gap-3">
               <span className="relative">
                 <ShoppingCart className="h-6 w-6" />
-                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-brand-500 text-[11px] font-extrabold grid place-items-center">
+                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-white text-slate-950 dark:bg-slate-950 dark:text-emerald-400 text-[11px] font-extrabold grid place-items-center shadow-xs">
                   {cartCount}
                 </span>
               </span>
               <span className="font-bold text-[15px]">Ver carrito</span>
             </span>
-            <span id="cart-total" className="font-extrabold text-[15px]">{money(cartTotal)}</span>
+            <span id="cart-total" className="font-extrabold text-[15px] text-brand-400 dark:text-slate-950">{money(cartTotal)}</span>
           </button>
         )}
 
@@ -3056,11 +3128,11 @@ function CustomerView() {
                             <img
                               src={profileAvatar}
                               alt="Avatar"
-                              className="h-14 w-14 rounded-full object-cover border-2 border-brand-500 shadow-soft"
+                              className="h-14 w-14 rounded-full object-cover border-2 border-slate-900 shadow-soft"
                             />
                           ) : (
-                            <div className="h-14 w-14 rounded-full bg-gradient-to-br from-brand-500 to-emerald-400 grid place-items-center text-white text-xl font-extrabold shadow-soft">
-                              {(profileName || "C").charAt(0).toUpperCase()}
+                            <div className="h-14 w-14 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
+                              <User className="h-7 w-7 text-white" />
                             </div>
                           )}
                         </div>
@@ -3195,11 +3267,11 @@ function CustomerView() {
                   <img
                     src={profileAvatar}
                     alt={profileName || "Usuario"}
-                    className="h-16 w-16 rounded-full object-cover border-2 border-brand-500 shadow-soft shrink-0"
+                    className="h-16 w-16 rounded-full object-cover border-2 border-slate-900 shadow-soft shrink-0"
                   />
                 ) : (
-                  <div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand-500 to-emerald-300 grid place-items-center text-white text-2xl font-extrabold shrink-0 shadow-soft">
-                    {(profileName || profile?.full_name || "C").charAt(0).toUpperCase()}
+                  <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shrink-0 shadow-soft">
+                    <User className="h-8 w-8 text-white" />
                   </div>
                 )}
                 <div>
