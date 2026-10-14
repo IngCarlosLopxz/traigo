@@ -289,11 +289,11 @@ export const AuthScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Botón Principal */}
+            {/* Botón Principal Negro */}
             <button
               type="submit"
               disabled={isSubmitting}
-              className="tap w-full mt-3 py-3 px-4 bg-brand-500 hover:bg-brand-600 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="tap w-full mt-3 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -303,7 +303,7 @@ export const AuthScreen: React.FC = () => {
               ) : (
                 <>
                   <span>{isLogin ? "Entrar a Traigo" : "Comenzar ahora"}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 text-brand-400" />
                 </>
               )}
             </button>
