@@ -359,30 +359,29 @@ function CustomerView() {
     }, 2800);
   };
 
-  // Puntos de snap en píxeles (translateY respecto a top: 72px)
-  // full: 85% de la pantalla | mid: 50% de la pantalla | peek: contraído
+  // Puntos de snap en píxeles (translateY desde la posición inferior)
+  // full: 0 (completamente visible) | mid: intermedio | peek: contraído
   const getSnaps = (currentMode: Mode, status: typeof confirmState, pendingOrder: PendingOrder | null) => {
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-    const availableHeight = vh - 72; // Altura máxima que el sheet puede ocupar
+    const maxH = Math.round(vh * 0.85);
 
-    // 85% de la pantalla => deja 15% arriba
-    const fullY = Math.max(0, Math.round(availableHeight * 0.15));
-    // 50% de la pantalla => deja 50% arriba
-    const midY = Math.round(availableHeight * 0.50);
-
-    // Contraído (peek): ajustado para dejar visible la sección principal según estado
-    let peekY = availableHeight - 165;
     if (currentMode === "ride") {
-      peekY = status === "done" ? availableHeight - 250 : availableHeight - 165;
+      // En modo ride la altura es compacta y adaptativa al contenido (sin espacio vacío abajo)
+      return {
+        full: 0,
+        mid: 0,
+        peek: status === "done" ? 180 : 130,
+      };
     } else {
-      peekY = pendingOrder ? availableHeight - 280 : availableHeight - 150;
+      // En modo comida el catálogo se expande hasta el 85vh
+      const peekY = pendingOrder ? Math.max(0, maxH - 270) : Math.max(0, maxH - 160);
+      const midY = Math.round(maxH * 0.40);
+      return {
+        full: 0,
+        mid: midY,
+        peek: Math.max(midY, peekY),
+      };
     }
-
-    return {
-      full: fullY,
-      mid: midY,
-      peek: Math.max(midY, peekY),
-    };
   };
 
   // Posicionar el Bottom Sheet con animación de resorte usando framer-motion
@@ -413,35 +412,25 @@ function CustomerView() {
     const curY = sheetY.get();
     const vy = info.velocity.y; // Velocidad del gesto en px/s
 
-    // Proyección de posición final según inercia
     const projectedY = curY + vy * 0.16;
 
     let targetSnap: SheetSnap = "mid";
 
-    // Si el usuario desliza con fuerza hacia arriba (vy < -400)
-    if (vy < -400) {
-      if (curY > snaps.mid + 30) {
-        targetSnap = "mid";
+    if (mode === "ride") {
+      targetSnap = curY > 50 || vy > 300 ? "peek" : "mid";
+    } else {
+      if (vy < -400) {
+        targetSnap = curY > snaps.mid + 30 ? "mid" : "full";
+      } else if (vy > 400) {
+        targetSnap = curY < snaps.mid - 30 ? "mid" : "peek";
       } else {
-        targetSnap = "full";
+        const candidates: SheetSnap[] = ["full", "mid", "peek"];
+        targetSnap = candidates.reduce((prev, curr) => {
+          const prevDiff = Math.abs(snaps[prev] - projectedY);
+          const currDiff = Math.abs(snaps[curr] - projectedY);
+          return currDiff < prevDiff ? curr : prev;
+        }, "mid" as SheetSnap);
       }
-    }
-    // Si el usuario desliza con fuerza hacia abajo (vy > 400)
-    else if (vy > 400) {
-      if (curY < snaps.mid - 30) {
-        targetSnap = "mid";
-      } else {
-        targetSnap = "peek";
-      }
-    }
-    // Si el arrastre es lento, buscar el snap point más cercano a la posición proyectada
-    else {
-      const candidates: SheetSnap[] = ["full", "mid", "peek"];
-      targetSnap = candidates.reduce((prev, curr) => {
-        const prevDiff = Math.abs(snaps[prev] - projectedY);
-        const currDiff = Math.abs(snaps[curr] - projectedY);
-        return currDiff < prevDiff ? curr : prev;
-      }, "mid" as SheetSnap);
     }
 
     setSheetSnap(targetSnap, true);
@@ -1002,45 +991,47 @@ function CustomerView() {
           <LocateFixed className="h-5 w-5 text-brand-600" />
         </button>
 
-        {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES (85%, 50%, CONTRAÍDO) */}
+        {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
         <motion.div
           ref={sheetRef}
           id="sheet"
           style={{
-            top: "72px",
             y: sheetY,
           }}
-          className="absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col will-change-transform select-none"
+          className="absolute inset-x-0 bottom-0 z-20 bg-white rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden"
         >
-          {/* DRAG HANDLE: touch-none y select-none para no interceptar el mapa y controlar el gesto */}
+          {/* DRAG HANDLE: DENTRO del contenedor principal con flexbox centrado y padding superior */}
           <motion.div
             id="sheet-handle"
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={0.08}
-            onDrag={(_, info) => {
+            onPan={(_, info) => {
               const current = sheetY.get();
-              sheetY.set(Math.max(-10, current + info.delta.y));
+              const snaps = getSnaps(mode, confirmState, pendingFoodOrder);
+              const maxY = snaps.peek + 40;
+              sheetY.set(Math.max(0, Math.min(maxY, current + info.delta.y)));
             }}
-            onDragEnd={handleDragEnd}
+            onPanEnd={handleDragEnd}
             onClick={() => {
-              if (snap === "full") {
-                setSheetSnap("mid", true);
-              } else if (snap === "mid") {
-                setSheetSnap("full", true);
+              if (mode === "ride") {
+                setSheetSnap(snap === "peek" ? "mid" : "peek", true);
               } else {
-                setSheetSnap("mid", true);
+                if (snap === "full") {
+                  setSheetSnap("mid", true);
+                } else if (snap === "mid") {
+                  setSheetSnap("full", true);
+                } else {
+                  setSheetSnap("mid", true);
+                }
               }
             }}
-            className="pt-3 pb-3.5 cursor-grab active:cursor-grabbing touch-none select-none flex items-center justify-center group w-full"
+            className="w-full pt-3 pb-2.5 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
             aria-label="Subir o bajar panel"
           >
-            <div className="h-1.5 w-12 rounded-full bg-slate-300 group-hover:bg-slate-500 active:scale-95 transition-all pointer-events-none" />
+            <div className="h-1.5 w-12 rounded-full bg-slate-300 group-hover:bg-slate-400 active:scale-95 transition-all pointer-events-none" />
           </motion.div>
 
           <div
             id="sheet-body"
-            className={`flex-1 no-scrollbar px-4 ${mode === "ride" ? "pb-3 pt-0" : "pb-28"}`}
+            className={`flex-1 no-scrollbar overflow-y-auto max-h-[calc(85dvh-2.8rem)] px-4 ${mode === "ride" ? "pb-4 pt-0" : "pb-24"}`}
           >
             
             {/* ============================================================== */}

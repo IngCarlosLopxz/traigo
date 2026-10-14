@@ -43,12 +43,7 @@ html, body {
 }
 #sheet-body {
   touch-action: pan-y;
-}
-#sheet:not(.is-full) #sheet-body {
-  overflow: hidden;
-}
-#sheet.is-full #sheet-body {
-  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .fade-in {
