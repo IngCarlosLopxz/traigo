@@ -205,6 +205,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         provider: "google",
         options: {
           redirectTo: window.location.origin,
+          queryParams: {
+            prompt: "select_account",
+            access_type: "offline",
+          },
         },
       });
       if (error) return { error: error.message };
@@ -230,10 +234,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch (e) {
+      console.warn("Aviso al cerrar sesión:", e);
+    }
     setUser(null);
     setSession(null);
     setProfile(null);
+    // Limpieza de caché local para evitar re-inicios automáticos
+    try {
+      localStorage.removeItem("traigo_current_user");
+    } catch {}
   };
 
   const updateProfile = async (updates: {

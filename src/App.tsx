@@ -13,6 +13,7 @@ import { supabase } from "./lib/supabase";
 import type { Order, UserRole } from "./types/database.types";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
+import logoImg from "./assets/traigo-logo-transparent.png";
 
 import {
   CarFront,
@@ -4194,11 +4195,11 @@ function CompleteProfileModal() {
           )}
 
           <div className="text-center">
-            <div className="inline-flex items-center justify-center p-1.5 mb-3 rounded-3xl bg-slate-50 border border-slate-100 shadow-soft">
+            <div className="flex justify-center items-center mb-3">
               <img 
-                src="/faviconclaro.png" 
+                src={logoImg} 
                 alt="Traigo" 
-                className="w-14 h-14 rounded-2xl object-cover"
+                className="h-12 w-auto max-w-[220px] object-contain transition-transform hover:scale-105"
               />
             </div>
 
