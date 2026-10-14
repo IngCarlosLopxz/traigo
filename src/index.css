@@ -12,10 +12,17 @@
 html, body {
   height: 100%;
   margin: 0;
-  background: #0f172a;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+}
+
+html.dark, html.dark body {
+  background: #0f172a;
+}
+
+html:not(.dark), html:not(.dark) body {
+  background: #f8fafc;
 }
 
 #root {
