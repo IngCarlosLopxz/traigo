@@ -20,8 +20,6 @@ import {
   LocateFixed,
   Plus,
   Minus,
-  MapPin,
-  ChevronDown,
   ChevronLeft,
   History,
   Receipt,
@@ -264,13 +262,13 @@ export interface Dish {
 }
 
 export const FOOD_FILTER_TYPES = [
-  { id: "todas", label: "Todas", icon: "🍽️" },
+  { id: "todas", label: "Todas las comidas", icon: "🍽️" },
+  { id: "tiendas", label: "Tiendas y Supermercados", icon: "🏪" },
   { id: "comida_rapida", label: "Comida Rápida", icon: "🍔" },
   { id: "gourmet", label: "Gourmet", icon: "🥩" },
   { id: "tradicional", label: "Típica", icon: "🫓" },
   { id: "postres_bebidas", label: "Postres & Café", icon: "🍧" },
   { id: "saludable", label: "Saludable", icon: "🥗" },
-  { id: "tiendas", label: "Tiendas", icon: "🏪" },
 ];
 
 export const INITIAL_DISHES: Dish[] = [
@@ -876,29 +874,7 @@ function CustomerView() {
     }
   };
 
-  // Obtener geolocalización real del navegador al cargar
-  useEffect(() => {
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
-          setUserCoords(coords);
-          if (mapInstance.current) {
-            mapInstance.current.setCenter(coords);
-            renderUserMarker(mapInstance.current, confirmState === "loading", coords);
-            updateMapRoutes(mapInstance.current, coords);
-            updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
-          }
-        },
-        () => {
-          // Fallback a coordenadas por defecto
-        },
-        { enableHighAccuracy: true, timeout: 6000 }
-      );
-    }
-  }, []);
-
-  // Inicialización del Mapa Carto Voyager
+  // Inicialización del Mapa (Carto Voyager en modo claro / Carto Dark Matter en modo oscuro)
   useEffect(() => {
     if (!mapContainer.current) return;
     if (mapInstance.current) {
@@ -908,7 +884,9 @@ function CustomerView() {
 
     const map = new Map({
       container: mapContainer.current,
-      style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+      style: isDarkMode
+        ? "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+        : "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
       center: userCoords,
       zoom: 14.5,
       attributionControl: false,
@@ -948,7 +926,7 @@ function CustomerView() {
         type: "line",
         source: "route",
         layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-        paint: { "line-color": "#ffffff", "line-width": 8 },
+        paint: { "line-color": isDarkMode ? "#020617" : "#ffffff", "line-width": 8 },
       });
 
       map.addLayer({
@@ -956,7 +934,7 @@ function CustomerView() {
         type: "line",
         source: "route",
         layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-        paint: { "line-color": "#0f172a", "line-width": 4.5 },
+        paint: { "line-color": isDarkMode ? "#10b981" : "#0f172a", "line-width": 4.5 },
       });
 
       // 2. Capa de ruta del domicilio en camino
@@ -1171,15 +1149,31 @@ function CustomerView() {
       showToast("📡 Obteniendo tu ubicación por GPS…");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
-          setUserCoords(coords);
-          if (mapInstance.current) {
-            renderUserMarker(mapInstance.current, confirmState === "loading", coords);
-            updateMapRoutes(mapInstance.current, coords);
-            updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
-            mapInstance.current.flyTo({ center: coords, zoom: 15.5, duration: 900 });
+          const { latitude, longitude } = pos.coords;
+          // Validar que no sea una IP errónea de EE.UU. u otro país lejano (mantener rango de Colombia / región)
+          const isLocal =
+            latitude >= -5 && latitude <= 14 && longitude >= -82 && longitude <= -66;
+
+          if (isLocal) {
+            const coords: [number, number] = [longitude, latitude];
+            setUserCoords(coords);
+            if (mapInstance.current) {
+              renderUserMarker(mapInstance.current, confirmState === "loading", coords);
+              updateMapRoutes(mapInstance.current, coords);
+              updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
+              mapInstance.current.flyTo({ center: coords, zoom: 15.5, duration: 900 });
+            }
+            showToast("📍 Ubicación GPS actualizada");
+          } else {
+            // Si la conexión/VPN reporta EE.UU., fijar en la ubicación local por defecto
+            if (mapInstance.current) {
+              renderUserMarker(mapInstance.current, confirmState === "loading", DEFAULT_ORIGIN);
+              updateMapRoutes(mapInstance.current, DEFAULT_ORIGIN);
+              updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, DEFAULT_ORIGIN);
+              mapInstance.current.flyTo({ center: DEFAULT_ORIGIN, zoom: 15.2, duration: 900 });
+            }
+            showToast("📍 Ubicación local fijada (Parque 93)");
           }
-          showToast("📍 Ubicación GPS actualizada desde tu teléfono");
         },
         () => {
           if (mapInstance.current) {
@@ -1398,18 +1392,6 @@ function CustomerView() {
                 <span>Domicilios</span>
               </button>
             </div>
-
-            {/* Botón Rápido Modo Claro / Oscuro */}
-            <button
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              className={`tap shrink-0 h-12 w-12 rounded-full shadow-float grid place-items-center cursor-pointer transition-colors ${
-                isDarkMode ? "bg-slate-800 text-amber-300 border border-slate-700" : "bg-white text-slate-700"
-              }`}
-              aria-label="Cambiar modo"
-              title={isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-            >
-              {isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            </button>
           </div>
         </header>
 
@@ -1501,9 +1483,13 @@ function CustomerView() {
                               setPassengers(tab.id as any);
                               showToast(`Pasajeros: ${tab.label}`);
                             }}
-                            className={`tap flex-1 flex items-center justify-center gap-1.5 h-11 rounded-2xl text-xs font-bold transition-all ${
+                            className={`tap flex-1 flex items-center justify-center gap-1.5 h-11 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                               on
-                                ? "bg-slate-900 text-white shadow-soft"
+                                ? isDarkMode
+                                  ? "bg-emerald-500 text-slate-950 font-black shadow-soft"
+                                  : "bg-slate-900 text-white shadow-soft"
+                                : isDarkMode
+                                ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
                                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                             }`}
                           >
@@ -1519,8 +1505,14 @@ function CustomerView() {
                       id="btn-confirm"
                       onClick={handleConfirmClick}
                       disabled={confirmState === "loading"}
-                      className={`tap w-full h-14 rounded-2xl text-white text-[16px] font-extrabold shadow-float flex items-center justify-center gap-2 transition-colors duration-300 active:scale-[0.98] ${
-                        confirmState === "loading" ? "bg-slate-800" : "bg-slate-900 hover:bg-slate-800"
+                      className={`tap w-full h-14 rounded-2xl text-[16px] font-extrabold shadow-float flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] cursor-pointer ${
+                        confirmState === "loading"
+                          ? isDarkMode
+                            ? "bg-slate-800 text-slate-400"
+                            : "bg-slate-800 text-white"
+                          : isDarkMode
+                          ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow-lg shadow-emerald-500/25"
+                          : "bg-slate-900 hover:bg-slate-800 text-white"
                       }`}
                     >
                       {confirmState === "loading" ? (
@@ -1541,43 +1533,47 @@ function CustomerView() {
                 {/* ESTADO B: CONDUCTOR ACEPTÓ EL VIAJE (EL PANEL SUBE Y MUESTRA SUS DATOS) */}
                 {confirmState === "done" && (
                   <div className="fade-in space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-2">
                         <span className="relative flex h-3 w-3">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-3 w-3 bg-brand-500"></span>
                         </span>
-                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                        <span className={`text-xs font-black uppercase tracking-wider ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                           Conductor en camino
                         </span>
                       </div>
-                      <span className="text-xs font-extrabold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full">
+                      <span className="text-xs font-extrabold text-brand-600 bg-brand-50 dark:bg-emerald-950/60 dark:text-emerald-400 px-2.5 py-1 rounded-full">
                         Llega en 3 min
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                    <div className={`flex items-center gap-3 p-3 rounded-2xl border ${
+                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-100 text-slate-900"
+                    }`}>
                       <div className="relative shrink-0">
                         <img
                           src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"
                           alt="Juan Pablo Pérez"
-                          className="h-13 w-13 rounded-2xl object-cover shadow-sm border border-white"
+                          className="h-13 w-13 rounded-2xl object-cover shadow-sm border border-white dark:border-slate-700"
                         />
-                        <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5 shadow-sm">
-                          <CircleCheck className="h-4 w-4 text-brand-500 fill-white" />
+                        <div className="absolute -bottom-1 -right-1 bg-white dark:bg-slate-900 rounded-full p-0.5 shadow-sm">
+                          <CircleCheck className="h-4 w-4 text-brand-500 fill-white dark:fill-slate-900" />
                         </div>
                       </div>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="font-extrabold text-sm text-slate-900 truncate">Juan Pablo Pérez</p>
+                          <p className={`font-extrabold text-sm truncate ${isDarkMode ? "text-white" : "text-slate-900"}`}>Juan Pablo Pérez</p>
                           <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
                             <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> 4.9
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 font-medium truncate mt-0.5">Chevrolet Onix · Blanco</p>
+                        <p className="text-xs text-slate-400 font-medium truncate mt-0.5">Chevrolet Onix · Blanco</p>
                         <div className="mt-1 flex items-center gap-2">
-                          <span className="inline-block px-2.5 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-black text-slate-900 tracking-wider shadow-2xs">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-md border text-[11px] font-black tracking-wider shadow-2xs ${
+                            isDarkMode ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-200 text-slate-900"
+                          }`}>
                             UER 482
                           </span>
                           <span className="text-[11px] text-slate-400 font-semibold">· {passengers === "more" ? "+2 personas" : `${passengers} pers`}</span>
@@ -1588,9 +1584,11 @@ function CustomerView() {
                     <div className="flex items-center gap-2 pt-0.5">
                       <button
                         onClick={() => showToast("Llamando a Juan Pablo…")}
-                        className="tap flex-1 h-11 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-soft active:scale-95"
+                        className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-soft active:scale-95 ${
+                          isDarkMode ? "bg-emerald-500 text-slate-950 font-black" : "bg-slate-900 text-white"
+                        }`}
                       >
-                        <Phone className="h-3.5 w-3.5 text-brand-400" />
+                        <Phone className={`h-3.5 w-3.5 ${isDarkMode ? "text-slate-950" : "text-brand-400"}`} />
                         <span>Llamar</span>
                       </button>
                       <button
@@ -1599,14 +1597,18 @@ function CustomerView() {
                           setChatSubtitle("En camino · Chevrolet Onix (UER 482)");
                           setChatOpen(true);
                         }}
-                        className="tap flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors"
+                        className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors ${
+                          isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                        }`}
                       >
-                        <MessageSquare className="h-3.5 w-3.5 text-slate-600" />
+                        <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
                         <span>Mensaje</span>
                       </button>
                       <button
                         onClick={handleCancelRide}
-                        className="tap h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500 font-bold text-xs flex items-center justify-center active:scale-95 transition-colors"
+                        className={`tap h-11 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center active:scale-95 transition-colors ${
+                          isDarkMode ? "bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400" : "bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500"
+                        }`}
                         title="Cancelar viaje"
                       >
                         <X className="h-4 w-4" />
@@ -1869,30 +1871,18 @@ function CustomerView() {
                     </div>
                   </div>
                 ) : (
-                  /* SUBVISTA 2.C: HUB COMPLETO DE COMIDAS (FILTROS, TENDENCIAS, MÁS PEDIDAS, FAVORITAS, TIENDAS) */
-                  <div className="space-y-4">
-                    {/* Dirección de entrega */}
-                    <div className="flex items-center gap-2 text-sm font-bold text-slate-500 dark:text-slate-400">
-                      <MapPin className="h-4 w-4 text-brand-500" />
-                      <span>Entregar en</span>
-                      <span className={isDarkMode ? "text-white" : "text-slate-900"}>Cra. 11 #93-07</span>
-                      <ChevronDown className="h-4 w-4" />
-                    </div>
-
-                    <h2 className={`mt-1 text-[22px] font-extrabold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                      ¿Qué se te antoja hoy?
-                    </h2>
-
+                  /* SUBVISTA 2.C: HUB DE COMIDAS (FILTROS ARRIBA: TIENDAS Y CATEGORÍAS; COMIDAS EN TENDENCIA Y MÁS PEDIDAS) */
+                  <div className="space-y-4 pt-1">
                     {/* Buscador inteligente */}
-                    <label className={`flex items-center gap-3 h-13 rounded-3xl px-4 border transition-colors ${
+                    <label className={`flex items-center gap-3 h-12 rounded-2xl px-4 border transition-colors ${
                       isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
                     }`}>
-                      <Search className="h-5 w-5 text-slate-400" />
+                      <Search className="h-4 w-4 text-slate-400" />
                       <input
                         value={foodSearch}
                         onChange={(e) => setFoodSearch(e.target.value)}
-                        placeholder="Busca hamburguesas, sushi, pizza, gourmet..."
-                        className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-sm"
+                        placeholder="Buscar comidas, platos, restaurantes o tiendas…"
+                        className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-xs"
                       />
                       {foodSearch && (
                         <button onClick={() => setFoodSearch("")} className="tap text-slate-400 hover:text-slate-600">
@@ -1901,9 +1891,9 @@ function CustomerView() {
                       )}
                     </label>
 
-                    {/* Filtros por Categoría de Comida (Comida Rápida, Gourmet, Típica, etc.) */}
+                    {/* Filtros superiores: Permite seleccionar entre Tiendas, Todas las comidas y demás categorías */}
                     <div>
-                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
                         {FOOD_FILTER_TYPES.map((cat) => {
                           const on = selectedFoodType === cat.id;
                           return (
@@ -1912,7 +1902,9 @@ function CustomerView() {
                               onClick={() => setSelectedFoodType(cat.id)}
                               className={`tap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                                 on
-                                  ? "bg-brand-500 text-white shadow-soft"
+                                  ? isDarkMode
+                                    ? "bg-emerald-500 text-slate-950 font-black shadow-soft"
+                                    : "bg-slate-900 text-white shadow-soft"
                                   : isDarkMode
                                   ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
                                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -1926,9 +1918,9 @@ function CustomerView() {
                       </div>
                     </div>
 
-                    {/* VISTA SEGÚN FILTRO: SI ES 'TODAS' Y SIN BÚSQUEDA -> MOSTRAR SECCIONES COMPLETAS */}
+                    {/* VISTA SEGÚN FILTRO: */}
                     {selectedFoodType === "todas" && !foodSearch.trim() ? (
-                      <div className="space-y-6">
+                      <div className="space-y-5">
                         {/* SECCIÓN 1: COMIDAS EN TENDENCIAS (CARRUSEL HORIZONTAL) */}
                         <div>
                           <div className="flex items-center justify-between mb-2.5">
@@ -1936,7 +1928,7 @@ function CustomerView() {
                               <Flame className="h-5 w-5 text-amber-500" />
                               <span>Comidas en Tendencia</span>
                             </h3>
-                            <span className="text-xs font-bold text-brand-500">🔥 Lo más hot</span>
+                            <span className="text-xs font-bold text-amber-500">🔥 Lo más pedido</span>
                           </div>
 
                           <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
@@ -1949,7 +1941,7 @@ function CustomerView() {
                                   <div
                                     key={dish.id}
                                     className={`tap shrink-0 w-44 rounded-3xl border overflow-hidden shadow-soft transition-all ${
-                                      isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
                                     }`}
                                   >
                                     <div className="relative h-28 bg-slate-100">
@@ -1959,9 +1951,9 @@ function CustomerView() {
                                       </span>
                                       <button
                                         onClick={(e) => handleToggleLike(dish.id, e)}
-                                        className="tap absolute right-2 top-2 h-8 w-8 rounded-full bg-white/90 grid place-items-center text-slate-700 shadow-sm cursor-pointer"
+                                        className="tap absolute right-2 top-2 h-7 w-7 rounded-full bg-white/90 grid place-items-center text-slate-700 shadow-sm cursor-pointer"
                                       >
-                                        <Heart className={`h-4 w-4 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                                        <Heart className={`h-3.5 w-3.5 ${isLiked ? "fill-rose-500 text-rose-500" : ""}`} />
                                       </button>
                                     </div>
                                     <div className="p-3">
@@ -1972,7 +1964,7 @@ function CustomerView() {
                                         {qty === 0 ? (
                                           <button
                                             onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                            className="tap h-8 w-8 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                            className="tap h-8 w-8 rounded-full bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 grid place-items-center cursor-pointer shadow-soft hover:scale-105"
                                             title="Agregar al pedido"
                                           >
                                             <Plus className="h-4 w-4" />
@@ -1996,20 +1988,19 @@ function CustomerView() {
                           </div>
                         </div>
 
-                        {/* SECCIÓN 2: LAS MÁS PEDIDAS / MÁS VENDIDAS */}
+                        {/* SECCIÓN 2: COMIDAS YA LAS MÁS PEDIDAS (Y NO APARECE MÁS NADA ABAJO) */}
                         <div>
                           <div className="flex items-center justify-between mb-2.5">
                             <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                               <Trophy className="h-5 w-5 text-amber-500" />
                               <span>Las Más Pedidas</span>
                             </h3>
-                            <span className="text-xs font-bold text-slate-400">Top ventas</span>
+                            <span className="text-xs font-bold text-slate-400">Favoritas del público</span>
                           </div>
 
                           <div className="space-y-3">
                             {dishes
                               .filter((d) => d.is_bestseller)
-                              .slice(0, 4)
                               .map((dish) => {
                                 const qty = cartItems[dish.id] || 0;
                                 const isLiked = !!likedDishes[dish.id];
@@ -2024,7 +2015,7 @@ function CustomerView() {
                                     <div className="flex-1 min-w-0">
                                       <div className="flex items-center gap-1.5">
                                         <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-extrabold text-[10px]">
-                                          🏆 Top 1
+                                          🏆 Top ventas
                                         </span>
                                         <p className="font-extrabold text-sm truncate">{dish.name}</p>
                                       </div>
@@ -2041,7 +2032,7 @@ function CustomerView() {
                                       {qty === 0 ? (
                                         <button
                                           onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                          className="tap h-9 w-9 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
+                                          className="tap h-9 w-9 rounded-full bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 grid place-items-center cursor-pointer shadow-soft hover:scale-105"
                                         >
                                           <Plus className="h-4 w-4" />
                                         </button>
@@ -2062,131 +2053,72 @@ function CustomerView() {
                               })}
                           </div>
                         </div>
-
-                        {/* SECCIÓN 3: LAS MÁS GUARDADAS EN "ME ENCANTA" */}
-                        <div>
-                          <div className="flex items-center justify-between mb-2.5">
-                            <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                              <Heart className="h-5 w-5 text-rose-500 fill-rose-500" />
-                              <span>Favoritas con más "Me Encanta"</span>
-                            </h3>
-                            <span className="text-xs font-bold text-rose-500">Comunidad</span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5">
-                            {[...dishes]
-                              .sort((a, b) => b.likes_count - a.likes_count)
-                              .slice(0, 4)
-                              .map((dish) => {
-                                const qty = cartItems[dish.id] || 0;
-                                const isLiked = !!likedDishes[dish.id];
-                                return (
-                                  <div
-                                    key={dish.id}
-                                    className={`tap p-3 rounded-2xl border shadow-soft transition-all flex flex-col justify-between ${
-                                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
-                                    }`}
-                                  >
-                                    <div className="relative h-24 rounded-xl overflow-hidden bg-slate-100 mb-2">
-                                      <img src={dish.img} alt={dish.name} className="h-full w-full object-cover" />
-                                      <button
-                                        onClick={(e) => handleToggleLike(dish.id, e)}
-                                        className="tap absolute bottom-1.5 left-1.5 flex items-center gap-1 bg-black/70 backdrop-blur text-white text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:bg-black/90"
-                                      >
-                                        <Heart className={`h-3 w-3 ${isLiked ? "fill-rose-500 text-rose-500" : "text-white"}`} /> {dish.likes_count}
-                                      </button>
-                                    </div>
-                                    <p className="font-extrabold text-xs truncate">{dish.name}</p>
-                                    <p className="text-[11px] text-slate-400 truncate">{dish.restaurant_name}</p>
-                                    <div className="mt-2 flex items-center justify-between">
-                                      <span className="font-black text-xs text-brand-500">{money(dish.price)}</span>
-                                      {qty === 0 ? (
-                                        <button
-                                          onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                          className="tap h-7 w-7 rounded-full bg-slate-900 dark:bg-brand-500 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
-                                        >
-                                          <Plus className="h-3.5 w-3.5" />
-                                        </button>
-                                      ) : (
-                                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 rounded-full px-1.5 py-0.5">
-                                          <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
-                                            <Minus className="h-2.5 w-2.5" />
-                                          </button>
-                                          <span className="font-black text-[10px]">{qty}</span>
-                                          <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
-                                            <Plus className="h-2.5 w-2.5" />
-                                          </button>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                          </div>
+                      </div>
+                    ) : selectedFoodType === "tiendas" ? (
+                      /* VISTA EXCLUSIVA DE TIENDAS Y SUPERMERCADOS SELECCIONADA EN LA PARTE SUPERIOR */
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className={`font-extrabold text-sm flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                            <Store className="h-4 w-4 text-brand-500" />
+                            <span>Tiendas y Supermercados Aliados</span>
+                          </h3>
+                          <button
+                            onClick={() => setSelectedFoodType("todas")}
+                            className="text-xs font-bold text-brand-500 hover:underline"
+                          >
+                            Ver comidas
+                          </button>
                         </div>
 
-                        {/* SECCIÓN 4: TODAS LAS TIENDAS Y RESTAURANTES */}
-                        <div>
-                          <div className="flex items-center justify-between mb-3">
-                            <h3 className={`font-extrabold text-base flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                              <Store className="h-5 w-5 text-brand-500" />
-                              <span>Restaurantes y Tiendas Aliadas</span>
-                            </h3>
-                            <span className="text-xs font-bold text-slate-400">{MERCHANTS.length} tiendas</span>
-                          </div>
+                        <div className="space-y-3">
+                          {MERCHANTS.map((m) => (
+                            <article
+                              key={m.id}
+                              onClick={() => {
+                                setSelectedMerchant(m);
+                                setSheetSnap("full", true);
+                              }}
+                              className={`tap cursor-pointer rounded-3xl border shadow-soft overflow-hidden hover:shadow-float transition-all ${
+                                isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                              }`}
+                            >
+                              <div className="relative h-28 bg-slate-100">
+                                <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
+                                {m.promo && (
+                                  <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-0.5 text-xs font-extrabold shadow-sm">
+                                    {m.promo}
+                                  </span>
+                                )}
+                              </div>
 
-                          <div className="space-y-3">
-                            {MERCHANTS.map((m) => (
-                              <article
-                                key={m.id}
-                                onClick={() => {
-                                  setSelectedMerchant(m);
-                                  setSheetSnap("full", true);
-                                }}
-                                className={`tap cursor-pointer rounded-3xl border shadow-soft overflow-hidden hover:shadow-float transition-all ${
-                                  isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
-                                }`}
-                              >
-                                <div className="relative h-32 bg-slate-100">
-                                  <img src={m.img} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
-                                  {m.promo && (
-                                    <span className="absolute left-3 top-3 rounded-full bg-white/95 text-slate-900 px-3 py-1 text-xs font-extrabold shadow-sm">
-                                      {m.promo}
+                              <div className="p-3.5 flex items-center justify-between">
+                                <div>
+                                  <p className="font-extrabold text-sm truncate">{m.name}</p>
+                                  <p className="text-xs text-slate-400 truncate">{m.kind}</p>
+                                  <div className="mt-1 flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                    <span className="flex items-center gap-1">
+                                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {m.rating}
                                     </span>
-                                  )}
-                                </div>
-
-                                <div className="p-3.5 flex items-center justify-between">
-                                  <div>
-                                    <p className="font-extrabold text-sm truncate">{m.name}</p>
-                                    <p className="text-xs text-slate-400 truncate">{m.kind}</p>
-                                    <div className="mt-1 flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                                      <span className="flex items-center gap-1">
-                                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {m.rating}
-                                      </span>
-                                      <span>•</span>
-                                      <span className="flex items-center gap-1">
-                                        <Clock className="h-3 w-3" /> {m.time} min
-                                      </span>
-                                      <span>•</span>
-                                      <span>{m.fee ? money(m.fee) : "Envío gratis"}</span>
-                                    </div>
+                                    <span>•</span>
+                                    <span className="flex items-center gap-1">
+                                      <Clock className="h-3 w-3" /> {m.time} min
+                                    </span>
                                   </div>
-
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedMerchant(m);
-                                      setSheetSnap("full", true);
-                                    }}
-                                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-brand-500 text-white text-xs font-bold shadow-soft"
-                                  >
-                                    Ver menú
-                                  </button>
                                 </div>
-                              </article>
-                            ))}
-                          </div>
+
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedMerchant(m);
+                                    setSheetSnap("full", true);
+                                  }}
+                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 text-xs font-bold shadow-soft"
+                                >
+                                  Ver tienda
+                                </button>
+                              </div>
+                            </article>
+                          ))}
                         </div>
                       </div>
                     ) : (
@@ -2304,41 +2236,53 @@ function CustomerView() {
 
         {/* CHAT EN PANTALLA COMPLETA CON EL CONDUCTOR O DOMICILIARIO */}
         {chatOpen && (
-          <div className="absolute inset-0 z-50 bg-white flex flex-col fade-in">
+          <div className={`absolute inset-0 z-50 flex flex-col fade-in ${
+            isDarkMode ? "bg-slate-950 text-slate-100" : "bg-white text-slate-900"
+          }`}>
             {/* Header del Chat */}
-            <div className="px-4 pt-[max(env(safe-area-inset-top),16px)] pb-3 bg-white border-b border-slate-100 flex items-center justify-between shadow-xs">
+            <div className={`px-4 pt-[max(env(safe-area-inset-top),16px)] pb-3 border-b flex items-center justify-between shadow-xs ${
+              isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
+            }`}>
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setChatOpen(false)}
-                  className="tap h-10 w-10 rounded-full bg-slate-100 hover:bg-slate-200 grid place-items-center text-slate-800"
+                  className={`tap h-10 w-10 rounded-full grid place-items-center ${
+                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                  }`}
                   aria-label="Cerrar chat"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
                 <div className="relative">
-                  <div className="h-10 w-10 rounded-full bg-slate-900 text-white font-extrabold grid place-items-center text-sm shadow-xs">
+                  <div className="h-10 w-10 rounded-full bg-brand-500 text-white font-extrabold grid place-items-center text-sm shadow-xs">
                     {chatTitle.charAt(0)}
                   </div>
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 border-2 border-white"></span>
+                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 border-2 border-white dark:border-slate-900"></span>
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-sm text-slate-900 leading-tight">{chatTitle}</h4>
-                  <p className="text-[11px] text-brand-600 font-bold">{chatSubtitle}</p>
+                  <h4 className={`font-extrabold text-sm leading-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>{chatTitle}</h4>
+                  <p className="text-[11px] text-emerald-500 font-bold">{chatSubtitle}</p>
                 </div>
               </div>
 
               <button
                 onClick={() => showToast(`Llamando a ${chatTitle}…`)}
-                className="tap h-10 w-10 rounded-full bg-slate-100 hover:bg-slate-200 grid place-items-center text-slate-800"
+                className={`tap h-10 w-10 rounded-full grid place-items-center ${
+                  isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-emerald-400" : "bg-slate-100 hover:bg-slate-200 text-brand-600"
+                }`}
               >
-                <Phone className="h-4 w-4 text-brand-600" />
+                <Phone className="h-4 w-4" />
               </button>
             </div>
 
             {/* Mensajes del Chat */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f8fafc]">
+            <div className={`flex-1 overflow-y-auto p-4 space-y-3 ${
+              isDarkMode ? "bg-slate-950" : "bg-[#f8fafc]"
+            }`}>
               <div className="text-center my-2">
-                <span className="text-[11px] font-bold text-slate-400 bg-white px-3 py-1 rounded-full shadow-2xs">
+                <span className={`text-[11px] font-bold px-3 py-1 rounded-full shadow-2xs ${
+                  isDarkMode ? "bg-slate-900 text-slate-400" : "bg-white text-slate-400"
+                }`}>
                   Hoy · Servicio activo
                 </span>
               </div>
@@ -2353,7 +2297,11 @@ function CustomerView() {
                     <div
                       className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-[13px] font-medium leading-relaxed ${
                         isUser
-                          ? "bg-slate-900 text-white rounded-br-xs shadow-soft"
+                          ? isDarkMode
+                            ? "bg-emerald-600 text-white rounded-br-xs shadow-soft"
+                            : "bg-slate-900 text-white rounded-br-xs shadow-soft"
+                          : isDarkMode
+                          ? "bg-slate-800 text-slate-100 rounded-bl-xs shadow-soft border border-slate-700"
                           : "bg-white text-slate-900 rounded-bl-xs shadow-soft border border-slate-100"
                       }`}
                     >
@@ -2369,19 +2317,25 @@ function CustomerView() {
             {/* Input para responder */}
             <form
               onSubmit={handleSendMessage}
-              className="p-3 bg-white border-t border-slate-100 flex items-center gap-2 pb-[max(env(safe-area-inset-bottom),12px)]"
+              className={`p-3 border-t flex items-center gap-2 pb-[max(env(safe-area-inset-bottom),12px)] ${
+                isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
+              }`}
             >
               <input
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Escribe un mensaje…"
-                className="flex-1 h-12 bg-slate-100 rounded-2xl px-4 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+                className={`flex-1 h-12 rounded-2xl px-4 text-sm font-semibold outline-none ${
+                  isDarkMode
+                    ? "bg-slate-800 text-white placeholder:text-slate-400 border border-slate-700"
+                    : "bg-slate-100 text-slate-900 placeholder:text-slate-400"
+                }`}
               />
               <button
                 type="submit"
                 disabled={!chatInput.trim()}
-                className="tap h-12 w-12 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-40 text-white grid place-items-center shrink-0 shadow-soft transition-all"
+                className="tap h-12 w-12 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-40 text-white grid place-items-center shrink-0 shadow-soft transition-all cursor-pointer"
               >
                 <Send className="h-5 w-5" />
               </button>
@@ -2413,14 +2367,16 @@ function CustomerView() {
 
         <aside
           id="drawer"
-          className={`drawer absolute inset-0 w-full h-full z-[60] bg-white transition-transform duration-300 ease-out flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar ${
-            drawerOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+          className={`drawer absolute inset-0 w-full h-full z-[60] transition-transform duration-300 ease-out flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar ${
+            isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
+          } ${drawerOpen ? "translate-x-0" : "-translate-x-full"}`}
         >
           {activeDrawerView ? (
             /* VISTA DETALLADA DENTRO DEL DRAWER */
             <div className="flex-1 flex flex-col fade-in">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className={`flex items-center justify-between pb-3 border-b ${
+                isDarkMode ? "border-slate-800" : "border-slate-100"
+              }`}>
                 <button
                   onClick={() => setActiveDrawerView(null)}
                   className={`tap flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
@@ -2733,7 +2689,11 @@ function CustomerView() {
                       <h5 className="font-extrabold text-xs uppercase tracking-wider">Tema de la Aplicación</h5>
                       <div className="grid grid-cols-2 gap-2">
                         <button
-                          onClick={() => setIsDarkMode(false)}
+                          onClick={() => {
+                            setIsDarkMode(false);
+                            localStorage.setItem("traigo_theme", "light");
+                            window.location.reload();
+                          }}
                           className={`tap flex items-center justify-center gap-2 py-3 rounded-2xl font-extrabold text-xs border transition-all cursor-pointer ${
                             !isDarkMode
                               ? "bg-white text-slate-900 border-brand-500 shadow-soft ring-2 ring-brand-500/20"
@@ -2744,7 +2704,11 @@ function CustomerView() {
                           <span>Modo Claro</span>
                         </button>
                         <button
-                          onClick={() => setIsDarkMode(true)}
+                          onClick={() => {
+                            setIsDarkMode(true);
+                            localStorage.setItem("traigo_theme", "dark");
+                            window.location.reload();
+                          }}
                           className={`tap flex items-center justify-center gap-2 py-3 rounded-2xl font-extrabold text-xs border transition-all cursor-pointer ${
                             isDarkMode
                               ? "bg-slate-900 text-white border-brand-500 shadow-soft ring-2 ring-brand-500/20"
