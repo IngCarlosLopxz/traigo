@@ -4043,35 +4043,41 @@ function CustomerView() {
           </div>
         )}
 
-        {/* MODAL DETALLE DE PRODUCTO (ANIMACIÓN DE ENTRADA DESDE ABAJO SUAVE Y FLUIDA) */}
+        {/* MODAL DETALLE DE PRODUCTO (ANIMACIÓN NATIVA DE TELÉFONO FLUIDA DESDE ABAJO CON DRAG-TO-DISMISS) */}
         <AnimatePresence>
           {viewingDish && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.35, ease: "easeOut" }}
-              className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4"
+              transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+              className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 touch-none"
               onClick={() => setViewingDish(null)}
             >
               <motion.div
-                initial={{ y: "100%", opacity: 0.5 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: "100%", opacity: 0 }}
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
                 transition={{
-                  type: "spring",
-                  damping: 30,
-                  stiffness: 260,
-                  mass: 0.9,
+                  duration: 0.42,
+                  ease: [0.16, 1, 0.3, 1], // Curva suave y fluida estilo iOS/Android nativo
                 }}
-                className={`w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl flex flex-col border-0 ${
+                drag="y"
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0.05, bottom: 0.6 }}
+                onDragEnd={(_e, info) => {
+                  if (info.offset.y > 100 || info.velocity.y > 400) {
+                    setViewingDish(null);
+                  }
+                }}
+                className={`w-full max-w-lg max-h-[90dvh] rounded-t-[32px] sm:rounded-[32px] shadow-2xl flex flex-col border-0 overflow-hidden touch-auto will-change-transform ${
                   isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
                 }`}
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Indicador de arrastre superior para móviles */}
-                <div className="w-full flex justify-center pt-3 pb-1 sm:hidden">
-                  <div className="w-12 h-1.5 rounded-full bg-slate-500/50" />
+                {/* Zona de agarre táctil para deslizar hacia abajo en teléfono */}
+                <div className="w-full flex justify-center pt-2.5 pb-2 sm:hidden cursor-grab active:cursor-grabbing bg-slate-950">
+                  <div className="w-12 h-1.5 rounded-full bg-white/40" />
                 </div>
 
                 {/* Contenedor de la Imagen Grande */}
@@ -4081,13 +4087,13 @@ function CustomerView() {
                     alt={viewingDish.name}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-black/30" />
 
                   {/* Botón Cerrar */}
                   <button
                     type="button"
                     onClick={() => setViewingDish(null)}
-                    className="tap absolute top-4 right-4 h-9 w-9 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                    className="tap absolute top-3 right-4 h-9 w-9 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -4096,7 +4102,7 @@ function CustomerView() {
                   <button
                     type="button"
                     onClick={(e) => handleToggleLike(viewingDish.id, e)}
-                    className="tap absolute top-4 left-4 h-9 w-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                    className="tap absolute top-3 left-4 h-9 w-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
                   >
                     <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : "text-white"}`} />
                   </button>
@@ -4112,8 +4118,8 @@ function CustomerView() {
                   </div>
                 </div>
 
-                {/* Contenido / Detalles con tipografía nítida y legible */}
-                <div className="p-5 sm:p-6 space-y-6 flex-1 overflow-y-auto">
+                {/* Contenido / Detalles con scroll independiente */}
+                <div className="p-5 sm:p-6 space-y-6 flex-1 overflow-y-auto overscroll-contain">
                   {/* Precio y tiempo */}
                   <div className={`flex items-center justify-between pb-4 border-b ${
                     isDarkMode ? "border-slate-800" : "border-slate-200"
@@ -4158,7 +4164,7 @@ function CustomerView() {
                     </p>
                   </div>
 
-                  {/* Ingredientes del producto en TEXTO corrido y legible (sin cards delgadas) */}
+                  {/* Ingredientes del producto en TEXTO corrido y legible */}
                   <div>
                     <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${
                       isDarkMode ? "text-slate-200" : "text-slate-900"
@@ -4191,9 +4197,9 @@ function CustomerView() {
                   </div>
                 </div>
 
-                {/* Botón Agregar al Pedido fijo al fondo */}
-                <div className={`p-4 sm:p-5 border-t ${
-                  isDarkMode ? "border-slate-800 bg-slate-950/80" : "border-slate-200 bg-slate-50"
+                {/* Botón Agregar al Pedido fijo al fondo con safe-area para teléfono */}
+                <div className={`p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t shrink-0 ${
+                  isDarkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-slate-50"
                 }`}>
                   <button
                     type="button"
