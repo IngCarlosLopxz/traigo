@@ -61,6 +61,23 @@ type Mode = "ride" | "food";
 type FoodCategory = "comida" | "tiendas" | "envios";
 type SheetSnap = "full" | "mid" | "peek";
 
+interface ActiveFoodOrderItem {
+  name: string;
+  qty: number;
+  img: string;
+  price: number;
+}
+
+interface ActiveFoodOrder {
+  id: string;
+  items: ActiveFoodOrderItem[];
+  restaurantName: string;
+  total: number;
+  status: string;
+  createdAt: string;
+}
+
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -752,6 +769,27 @@ function CustomerView() {
   // Pedido pendiente de domicilio: DESHABILITADO por petición del usuario ("domicilio en camino quítalo")
   const [pendingFoodOrder] = useState<PendingOrder | null>(null);
 
+  // Pedido activo de domicilio para mostrar en banner superior y puntico verde
+  const [activeFoodOrder, setActiveFoodOrder] = useState<ActiveFoodOrder | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("traigo_active_food_order");
+        return saved ? JSON.parse(saved) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  const handleDismissFoodOrder = () => {
+    setActiveFoodOrder(null);
+    try {
+      localStorage.removeItem("traigo_active_food_order");
+    } catch {}
+  };
+
+
   // Subvistas en Domicilios: catálogo de restaurante seleccionado o vista de carrito
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
   const [viewingCart, setViewingCart] = useState<boolean>(false);
@@ -846,13 +884,13 @@ function CustomerView() {
     return sum + (item ? item.price * qty : 0);
   }, 0);
 
-  const addToCart = (dishId: string, dishName: string, e?: React.MouseEvent) => {
+  const addToCart = (dishId: string, _dishName?: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setCartItems((prev) => ({
       ...prev,
       [dishId]: (prev[dishId] || 0) + 1,
     }));
-    showToast(`+1 ${dishName} al pedido`);
+    // Silencioso por petición del usuario: sin toast ni modal al agregar producto
   };
 
   const removeFromCart = (dishId: string, e?: React.MouseEvent) => {
@@ -889,7 +927,7 @@ function CustomerView() {
         return d;
       })
     );
-    showToast(!isLiked ? "❤️ Agregado a tus Me Encanta" : "Removido de Me Encanta");
+    // Silencioso por petición del usuario: sin toast ni modal al marcar favorito
   };
 
   // Soporte directo por WhatsApp
@@ -1647,6 +1685,13 @@ function CustomerView() {
               >
                 <UtensilsCrossed className="h-4 w-4" /> 
                 <span>Domicilios</span>
+                {/* Puntico verde parpadeando si hay pedido activo de comida */}
+                {activeFoodOrder && (
+                  <span className="absolute top-2 right-2 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-500 ring-2 ring-white"></span>
+                  </span>
+                )}
               </button>
             </div>
           </div>
@@ -1957,7 +2002,7 @@ function CustomerView() {
                                   >
                                     <Minus className="h-3.5 w-3.5" />
                                   </button>
-                                  <span className="font-black text-xs min-w-4 text-center">{qty}</span>
+                                  <span className={`font-black text-xs min-w-4 text-center ${isDarkMode ? "text-white" : "text-slate-900"}`}>{qty}</span>
                                   <button
                                     onClick={(e) => addToCart(dishId, dish.name, e)}
                                     className="tap text-slate-400 hover:text-slate-900 dark:hover:text-white p-0.5 cursor-pointer"
@@ -2132,6 +2177,81 @@ function CustomerView() {
                 ) : (
                   /* SUBVISTA 2.C: HUB DE COMIDAS (FILTROS ARRIBA: TIENDAS Y CATEGORÍAS; COMIDAS EN TENDENCIA Y MÁS PEDIDAS) */
                   <div className="space-y-4 pt-1">
+
+                    {/* TARJETA DE PEDIDO ACTIVO (ARRIBA DEL BUSCADOR Y ARRIBA DE TENDENCIAS) */}
+                    {activeFoodOrder && (
+                      <div className={`p-4 rounded-3xl border shadow-float transition-all ${
+                        isDarkMode
+                          ? "bg-slate-900 border-slate-700/80 text-white"
+                          : "bg-white border-slate-200/90 text-slate-900"
+                      }`}>
+                        <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                          <div className="flex items-center gap-2.5">
+                            <span className="relative flex h-3 w-3">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                            </span>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-extrabold text-xs tracking-wide uppercase">Pedido en Curso</h4>
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                                  {activeFoodOrder.status}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-400 mt-0.5 font-medium">
+                                {activeFoodOrder.restaurantName} · {activeFoodOrder.createdAt}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={handleDismissFoodOrder}
+                            className="tap p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            title="Ocultar aviso de pedido"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        {/* Lista de productos del pedido activo */}
+                        <div className="pt-2.5 space-y-2">
+                          {activeFoodOrder.items.map((item, idx) => (
+                            <div key={idx} className="flex items-center justify-between gap-3 text-xs">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {item.img && (
+                                  <img
+                                    src={item.img}
+                                    alt={item.name}
+                                    className="h-9 w-9 rounded-xl object-cover shrink-0 border border-slate-200/60 dark:border-slate-700"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="font-extrabold text-xs truncate">
+                                    <span className="text-slate-400 font-bold mr-1">{item.qty}x</span>
+                                    {item.name}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="font-black text-brand-500 shrink-0">
+                                {money(item.price)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Pie de la tarjeta: Total y tiempo estimado */}
+                        <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                          <span className="text-slate-400 font-semibold flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-slate-400" />
+                            Entrega estimada: <strong className={isDarkMode ? "text-slate-200" : "text-slate-700"}>20-30 min</strong>
+                          </span>
+                          <span className="font-extrabold text-sm text-brand-500">
+                            Total: {money(activeFoodOrder.total)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Buscador inteligente */}
                     <label className={`flex items-center gap-3 h-12 rounded-2xl px-4 border transition-colors ${
                       isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
