@@ -638,6 +638,7 @@ function CustomerView() {
   const [cartItems, setCartItems] = useState<{ [itemId: string]: number }>({});
 
   const [confirmState, setConfirmState] = useState<"idle" | "loading" | "done">("idle");
+  const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
   const [foodSearch, setFoodSearch] = useState<string>("");
 
   // Instancias de búsqueda difusa inteligente (Fuzzy search) con Fuse.js
@@ -1501,13 +1502,15 @@ function CustomerView() {
 
   // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y enfoca el mapa de inmediato
   const handleRecenter = () => {
+    if (locateState === "loading") return;
+
     if ("geolocation" in navigator) {
-      showToast("📡 Solicitando permiso de GPS en tu teléfono…");
+      setLocateState("loading");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
           if (isNaN(latitude) || isNaN(longitude)) {
-            showToast("⚠️ Coordenadas GPS inválidas");
+            setLocateState("idle");
             return;
           }
 
@@ -1529,15 +1532,22 @@ function CustomerView() {
               essential: true,
             });
           }
-          showToast("📍 Ubicación enfocada y guardada permanentemente");
+
+          // Animación de éxito (palomita de ok)
+          setLocateState("success");
+          setTimeout(() => {
+            setLocateState("idle");
+          }, 2000);
         },
         (err) => {
           console.warn("Aviso GPS:", err);
+          setLocateState("idle");
           showToast("⚠️ Activa los permisos de ubicación en tu teléfono para fijar tu posición");
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     } else {
+      setLocateState("idle");
       showToast("⚠️ Tu navegador o teléfono no soporta geolocalización");
     }
   };
@@ -1767,20 +1777,39 @@ function CustomerView() {
           </div>
         </header>
 
-        {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR */}
+        {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR Y ANIMACIÓN DE CARGA / CHECKMARK */}
         <button
           id="btn-gps"
           onClick={handleRecenter}
+          disabled={locateState === "loading"}
           className={`tap absolute right-4 z-20 h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
-            isDarkMode ? "bg-slate-800 text-brand-400 border border-slate-700" : "bg-white text-slate-800"
+            locateState === "success"
+              ? isDarkMode
+                ? "bg-slate-800 text-emerald-400 ring-2 ring-emerald-500/50 border border-emerald-500/40"
+                : "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
+              : isDarkMode
+              ? "bg-slate-800 text-brand-400 border border-slate-700 hover:bg-slate-700"
+              : "bg-white text-slate-800 hover:bg-slate-50"
           }`}
           style={{
             bottom: confirmState === "done" && mode === "ride" ? "265px" : mode === "ride" ? "170px" : "54%"
           }}
           aria-label="Mi ubicación real"
-          title="Detectar mi ubicación GPS"
+          title={
+            locateState === "loading"
+              ? "Detectando ubicación..."
+              : locateState === "success"
+              ? "Ubicación enfocada"
+              : "Detectar mi ubicación GPS"
+          }
         >
-          <LocateFixed className="h-5 w-5 text-brand-500" />
+          {locateState === "loading" ? (
+            <Loader2 className="h-5 w-5 animate-spin text-brand-500" />
+          ) : locateState === "success" ? (
+            <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
+          ) : (
+            <LocateFixed className="h-5 w-5 text-brand-500" />
+          )}
         </button>
 
         {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
