@@ -60,15 +60,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .eq("id", userId)
         .maybeSingle();
 
+      let localSaved: any = null;
+      try {
+        const raw = localStorage.getItem(`traigo_profile_${userId}`);
+        if (raw) localSaved = JSON.parse(raw);
+      } catch {}
+
       if (data) {
-        setProfile(data as Profile);
-      } else if (userMeta) {
+        setProfile({
+          ...(data as Profile),
+          avatar_url: data.avatar_url || userMeta?.avatar_url || localSaved?.avatar_url || "",
+          full_name: data.full_name || localSaved?.full_name || userMeta?.full_name || "Usuario",
+          phone: data.phone || localSaved?.phone || userMeta?.phone || "",
+        });
+      } else if (userMeta || localSaved) {
         // Fallback mientras se sincroniza el trigger
         setProfile({
           id: userId,
-          full_name: userMeta.full_name || "Usuario",
-          phone: userMeta.phone || "",
-          role: (userMeta.role as UserRole) || "cliente",
+          full_name: localSaved?.full_name || userMeta?.full_name || "Usuario",
+          phone: localSaved?.phone || userMeta?.phone || "",
+          role: (localSaved?.role as UserRole) || (userMeta?.role as UserRole) || "cliente",
+          avatar_url: localSaved?.avatar_url || userMeta?.avatar_url || "",
           is_available: true,
         });
       }
@@ -241,10 +253,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       if (authError) console.warn("Aviso auth updateUser:", authError.message);
 
-      // Usar upsert en la tabla profiles (funciona tanto para cuentas nuevas de Google como existentes)
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .upsert({
+      // Guardar también en localStorage para persistencia offline inmediata
+      try {
+        localStorage.setItem(`traigo_profile_${user.id}`, JSON.stringify({
+          full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
+          phone: updates.phone ?? profile?.phone ?? "",
+          role: updates.role ?? profile?.role ?? "cliente",
+          avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
+        }));
+      } catch {}
+
+      // Intentar upsert con avatar_url; si la columna aún no existe en Supabase, reintentar sin ella
+      let dbError: any = null;
+      try {
+        const payloadWithAvatar: any = {
           id: user.id,
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
           phone: updates.phone ?? profile?.phone ?? "",
@@ -252,7 +274,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
           is_available: profile?.is_available ?? true,
           updated_at: new Date().toISOString(),
-        });
+        };
+        const res = await supabase.from("profiles").upsert(payloadWithAvatar);
+        dbError = res.error;
+      } catch (e: any) {
+        dbError = e;
+      }
+
+      if (dbError && dbError.message && dbError.message.includes("avatar_url")) {
+        console.warn("Columna avatar_url no detectada en la tabla profiles de Supabase. Guardando campos estándar en BD y avatar en auth metadata/localStorage...");
+        const payloadWithoutAvatar = {
+          id: user.id,
+          full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
+          phone: updates.phone ?? profile?.phone ?? "",
+          role: updates.role ?? profile?.role ?? "cliente",
+          is_available: profile?.is_available ?? true,
+          updated_at: new Date().toISOString(),
+        };
+        const resRetry = await supabase.from("profiles").upsert(payloadWithoutAvatar);
+        dbError = resRetry.error;
+      }
 
       if (dbError) {
         console.warn("Aviso profiles upsert:", dbError.message);

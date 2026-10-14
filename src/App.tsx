@@ -368,6 +368,7 @@ export const FOOD_FILTER_TYPES = [
   { id: "tiendas", label: "Tiendas y Supermercados" },
   { id: "comida_rapida", label: "Comidas Rápidas" },
   { id: "gourmet", label: "Comidas Gourmet" },
+  { id: "guardadas", label: "Guardadas", icon: Heart },
 ];
 
 export const INITIAL_DISHES: Dish[] = [
@@ -597,7 +598,17 @@ function CustomerView() {
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [selectedFoodType, setSelectedFoodType] = useState<string>("todas");
   const [dishes, setDishes] = useState<Dish[]>(INITIAL_DISHES);
-  const [likedDishes, setLikedDishes] = useState<{ [id: string]: boolean }>({});
+  const [likedDishes, setLikedDishes] = useState<{ [id: string]: boolean }>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("traigo_liked_dishes");
+        return saved ? JSON.parse(saved) : {};
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  });
   
   // Modo oscuro / modo claro
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -715,10 +726,11 @@ function CustomerView() {
 
   // Cargar productos de la base de datos Supabase si están disponibles
   useEffect(() => {
+    let isMounted = true;
     const fetchDbProducts = async () => {
       try {
         const { data, error } = await supabase.from("products").select("*");
-        if (!error && data && data.length > 0) {
+        if (!error && data && data.length > 0 && isMounted) {
           const mapped: Dish[] = data.map((p: any) => ({
             id: p.id,
             restaurant_id: p.restaurant_id || 1,
@@ -734,11 +746,14 @@ function CustomerView() {
           }));
           setDishes(mapped);
         }
-      } catch (err) {
-        console.warn("Aviso fetch products:", err);
+      } catch {
+        // Silencioso si la tabla products no está creada aún en Supabase
       }
     };
     fetchDbProducts();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Cargar viajes y pedidos de Supabase al abrir el drawer
@@ -918,7 +933,13 @@ function CustomerView() {
   const handleToggleLike = async (dishId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const isLiked = !!likedDishes[dishId];
-    setLikedDishes((prev) => ({ ...prev, [dishId]: !isLiked }));
+    setLikedDishes((prev) => {
+      const updated = { ...prev, [dishId]: !isLiked };
+      try {
+        localStorage.setItem("traigo_liked_dishes", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     setDishes((prev) =>
       prev.map((d) => {
         if (d.id === dishId) {
@@ -2365,7 +2386,7 @@ function CustomerView() {
                             <button
                               key={cat.id}
                               onClick={() => setSelectedFoodType(cat.id)}
-                              className={`tap shrink-0 flex items-center px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                              className={`tap shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                                 on
                                   ? "bg-slate-900 text-white shadow-soft"
                                   : isDarkMode
@@ -2373,6 +2394,9 @@ function CustomerView() {
                                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                               }`}
                             >
+                              {"icon" in cat && cat.icon && (
+                                <cat.icon className={`h-3.5 w-3.5 ${on ? "fill-rose-500 text-rose-500" : "text-rose-400"}`} />
+                              )}
                               <span>{cat.label}</span>
                             </button>
                           );
@@ -2579,6 +2603,100 @@ function CustomerView() {
                             </article>
                           ))}
                         </div>
+                      </div>
+                    ) : selectedFoodType === "guardadas" && !foodSearch.trim() ? (
+                      /* VISTA DE COMIDAS GUARDADAS / ME ENCANTA */
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className={`font-extrabold text-sm flex items-center gap-1.5 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                            <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
+                            <span>Comidas Guardadas</span>
+                          </h3>
+                          <button
+                            onClick={() => setSelectedFoodType("todas")}
+                            className={`text-xs font-bold hover:underline cursor-pointer ${isDarkMode ? "text-emerald-400" : "text-slate-600"}`}
+                          >
+                            Ver todas
+                          </button>
+                        </div>
+
+                        {dishes.filter((d) => !!likedDishes[d.id]).length > 0 ? (
+                          <div className="space-y-3">
+                            {dishes
+                              .filter((d) => !!likedDishes[d.id])
+                              .map((dish) => {
+                                const qty = cartItems[dish.id] || 0;
+                                return (
+                                  <div
+                                    key={dish.id}
+                                    className={`p-3.5 rounded-3xl border shadow-soft flex items-center justify-between gap-3 ${
+                                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <ImageWithSkeleton
+                                        src={dish.img}
+                                        alt={dish.name}
+                                        className="h-14 w-14 object-cover"
+                                        containerClassName="h-14 w-14 rounded-2xl shrink-0"
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="font-extrabold text-sm truncate">{dish.name}</p>
+                                        <p className="text-xs text-slate-400 truncate">{dish.restaurant_name}</p>
+                                        <p className="text-xs font-black text-brand-500 mt-0.5">{money(dish.price)}</p>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        onClick={(e) => handleToggleLike(dish.id, e)}
+                                        className="tap p-1.5 text-rose-500 hover:scale-110 cursor-pointer"
+                                        title="Quitar de guardadas"
+                                      >
+                                        <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
+                                      </button>
+
+                                      {qty === 0 ? (
+                                        <button
+                                          onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                          className="tap h-9 w-9 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center shadow-soft cursor-pointer hover:scale-105"
+                                          title="Agregar al pedido"
+                                        >
+                                          <Plus className="h-4 w-4 text-white" />
+                                        </button>
+                                      ) : (
+                                        <div className="flex items-center gap-2 bg-slate-900 text-white rounded-full px-2.5 py-1 shadow-sm">
+                                          <button
+                                            onClick={(e) => removeFromCart(dish.id, e)}
+                                            className="tap text-white/80 hover:text-white p-0.5 cursor-pointer"
+                                          >
+                                            <Minus className="h-3.5 w-3.5 text-white" />
+                                          </button>
+                                          <span className="font-black text-xs min-w-3 text-center text-white">{qty}</span>
+                                          <button
+                                            onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                            className="tap text-white/80 hover:text-white p-0.5 cursor-pointer"
+                                          >
+                                            <Plus className="h-3.5 w-3.5 text-white" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        ) : (
+                          <div className="text-center py-12 px-4 rounded-3xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+                            <Heart className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600 mb-2 stroke-1" />
+                            <p className="font-extrabold text-sm text-slate-800 dark:text-slate-200">
+                              Aún no tienes comidas guardadas
+                            </p>
+                            <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
+                              Toca el corazón en cualquier plato o restaurante para guardarlo aquí y pedirlo más rápido.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     ) : (selectedFoodType === "comida_rapida" || selectedFoodType === "gourmet") && !foodSearch.trim() ? (
                       /* VISTA DE RESTAURANTES DE LA CATEGORÍA SELECCIONADA (COMIDAS RÁPIDAS O GOURMET) */
