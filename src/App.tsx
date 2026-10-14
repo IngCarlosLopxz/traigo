@@ -774,6 +774,8 @@ function CustomerView() {
             price: Number(p.price),
             img: p.image_url,
             category: p.category,
+            ingredients: Array.isArray(p.ingredients) ? p.ingredients : (typeof p.ingredients === "string" ? p.ingredients.split(",").map((s: string) => s.trim()) : undefined),
+            prep_time: p.prep_time || p.preparation_time || undefined,
             is_trending: p.is_trending,
             is_bestseller: p.is_bestseller,
             likes_count: p.likes_count || 0,
@@ -4041,15 +4043,15 @@ function CustomerView() {
           </div>
         )}
 
-        {/* MODAL DETALLE DE PRODUCTO (IMAGEN GRANDE, INGREDIENTES, DESCRIPCIÓN Y AGREGAR AL CARRITO) */}
+        {/* MODAL DETALLE DE PRODUCTO (IMAGEN GRANDE, INGREDIENTES EN TEXTO, ALTO CONTRASTE Y SIN BORDES BLANCOS) */}
         {viewingDish && (
           <div
-            className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4 animate-in fade-in duration-200"
             onClick={() => setViewingDish(null)}
           >
             <div
-              className={`w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl border flex flex-col animate-in slide-in-from-bottom duration-300 ${
-                isDarkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-100 text-slate-900"
+              className={`w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl flex flex-col animate-in slide-in-from-bottom duration-300 border-0 ${
+                isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
               }`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -4060,7 +4062,7 @@ function CustomerView() {
                   alt={viewingDish.name}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/40" />
 
                 {/* Botón Cerrar */}
                 <button
@@ -4071,38 +4073,52 @@ function CustomerView() {
                   <X className="h-5 w-5" />
                 </button>
 
-                {/* Botón Favorito / Me Gusta */}
+                {/* Botón Favorito */}
                 <button
                   type="button"
                   onClick={(e) => handleToggleLike(viewingDish.id, e)}
-                  className="tap absolute top-4 left-4 h-9 w-9 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                  className="tap absolute top-4 left-4 h-9 w-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
                 >
-                  <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : ""}`} />
+                  <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : "text-white"}`} />
                 </button>
 
-                {/* Info sobrepuesta en la imagen */}
+                {/* Info sobrepuesta en la imagen con máximo contraste */}
                 <div className="absolute bottom-4 left-4 right-4">
-                  <span className="inline-block px-3 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md mb-1.5">
+                  <span className="inline-block px-3 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md mb-2">
                     {viewingDish.restaurant_name}
                   </span>
-                  <h3 className="text-xl sm:text-2xl font-black text-white leading-tight drop-shadow-sm">
+                  <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight drop-shadow-md">
                     {viewingDish.name}
                   </h3>
                 </div>
               </div>
 
-              {/* Contenido / Detalles */}
-              <div className="p-5 sm:p-6 space-y-5 flex-1 overflow-y-auto">
+              {/* Contenido / Detalles con tipografía nítida y legible */}
+              <div className="p-5 sm:p-6 space-y-6 flex-1 overflow-y-auto">
                 {/* Precio y tiempo */}
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className={`flex items-center justify-between pb-4 border-b ${
+                  isDarkMode ? "border-slate-800" : "border-slate-200"
+                }`}>
                   <div>
-                    <span className="text-xs text-slate-400 font-bold block uppercase tracking-wider">Precio</span>
-                    <span className="text-2xl font-black text-brand-500">{money(viewingDish.price)}</span>
+                    <span className={`text-[11px] font-black uppercase tracking-wider block ${
+                      isDarkMode ? "text-emerald-400" : "text-emerald-600"
+                    }`}>
+                      Precio
+                    </span>
+                    <span className="text-3xl font-black text-emerald-500 tracking-tight">
+                      {money(viewingDish.price)}
+                    </span>
                   </div>
                   {viewingDish.prep_time && (
                     <div className="text-right">
-                      <span className="text-xs text-slate-400 font-bold block uppercase tracking-wider">Preparación</span>
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <span className={`text-[11px] font-black uppercase tracking-wider block ${
+                        isDarkMode ? "text-slate-300" : "text-slate-600"
+                      }`}>
+                        Tiempo estimado
+                      </span>
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-full mt-0.5 ${
+                        isDarkMode ? "bg-slate-800 text-slate-100" : "bg-slate-100 text-slate-900"
+                      }`}>
                         ⏱️ {viewingDish.prep_time}
                       </span>
                     </div>
@@ -4111,41 +4127,55 @@ function CustomerView() {
 
                 {/* Descripción */}
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                  <h4 className={`text-xs font-black uppercase tracking-wider mb-2 ${
+                    isDarkMode ? "text-slate-200" : "text-slate-900"
+                  }`}>
                     Descripción
                   </h4>
-                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className={`text-sm leading-relaxed font-medium ${
+                    isDarkMode ? "text-slate-200" : "text-slate-800"
+                  }`}>
                     {viewingDish.desc}
                   </p>
                 </div>
 
-                {/* Ingredientes del producto */}
+                {/* Ingredientes del producto en TEXTO corrido y legible (sin cards delgadas) */}
                 <div>
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                    Ingredientes y preparación
+                  <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${
+                    isDarkMode ? "text-slate-200" : "text-slate-900"
+                  }`}>
+                    Ingredientes
                   </h4>
                   {viewingDish.ingredients && viewingDish.ingredients.length > 0 ? (
-                    <ul className="grid grid-cols-1 gap-2">
+                    <div className="space-y-2">
                       {viewingDish.ingredients.map((ing, idx) => (
-                        <li
+                        <div
                           key={idx}
-                          className="flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                          className="flex items-start gap-2.5 text-sm"
                         >
-                          <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                          <span>{ing}</span>
-                        </li>
+                          <span className="text-emerald-500 font-black text-base leading-none select-none">•</span>
+                          <span className={`font-semibold leading-snug ${
+                            isDarkMode ? "text-slate-200" : "text-slate-800"
+                          }`}>
+                            {ing}
+                          </span>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   ) : (
-                    <p className="text-xs text-slate-400 italic">
-                      Ingredientes frescos seleccionados artesanalmente por {viewingDish.restaurant_name}.
+                    <p className={`text-sm font-medium leading-relaxed ${
+                      isDarkMode ? "text-slate-300" : "text-slate-700"
+                    }`}>
+                      Elaborado con ingredientes frescos y preparación artesanal seleccionada por <span className="font-bold">{viewingDish.restaurant_name}</span>.
                     </p>
                   )}
                 </div>
               </div>
 
               {/* Botón Agregar al Pedido fijo al fondo */}
-              <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center gap-3">
+              <div className={`p-4 sm:p-5 border-t ${
+                isDarkMode ? "border-slate-800 bg-slate-950/80" : "border-slate-200 bg-slate-50"
+              }`}>
                 <button
                   type="button"
                   onClick={() => {
@@ -4153,9 +4183,9 @@ function CustomerView() {
                     showToast(`Agregado al pedido: ${viewingDish.name}`);
                     setViewingDish(null);
                   }}
-                  className="tap flex-1 h-13 rounded-2xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-float cursor-pointer transition-all active:scale-[0.98]"
+                  className="tap w-full h-14 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 cursor-pointer transition-all"
                 >
-                  <Plus className="h-5 w-5" />
+                  <Plus className="h-5 w-5 stroke-[3]" />
                   <span>Agregar al pedido · {money(viewingDish.price)}</span>
                 </button>
               </div>
