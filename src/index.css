@@ -15,6 +15,16 @@ html, body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Permitir selección de texto solo en campos de formulario */
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 html.dark, html.dark body {
