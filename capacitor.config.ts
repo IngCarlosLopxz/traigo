@@ -5,11 +5,11 @@ const config: CapacitorConfig = {
   appName: "Traigo",
   webDir: "dist",
   server: {
-    // URL de producción en Vercel
-    url: "https://traigo.vercel.app",
+    // URL exacta de tu despliegue en Vercel
+    url: "https://delivery-ride-app.vercel.app",
     cleartext: true,
     // Permite que la app navegue dentro del dominio sin abrir el navegador externo
-    allowNavigation: ["traigo.vercel.app", "*.vercel.app", "*.supabase.co"],
+    allowNavigation: ["delivery-ride-app.vercel.app", "*.vercel.app", "*.supabase.co"],
   },
   android: {
     allowMixedContent: true,
