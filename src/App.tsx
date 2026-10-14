@@ -965,8 +965,33 @@ function CustomerView() {
   };
 
 
-  // Subir foto de perfil desde el dispositivo (galeria / camara) y convertir a imagen optimizada
+  // Subir foto de perfil desde el dispositivo (galeria / camara) y recorte circular estilo WhatsApp
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropImageSrc, setCropImageSrc] = useState<string>("");
+  const [cropZoom, setCropZoom] = useState<number>(1);
+  const [cropOffset, setCropOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [cropNatural, setCropNatural] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const cropDragRef = useRef<{ startX: number; startY: number; startOx: number; startOy: number; active: boolean }>({
+    startX: 0,
+    startY: 0,
+    startOx: 0,
+    startOy: 0,
+    active: false,
+  });
+
+  const CROP_BOX_SIZE = 280;
+  const cropBaseScale =
+    cropNatural.width && cropNatural.height
+      ? Math.max(CROP_BOX_SIZE / cropNatural.width, CROP_BOX_SIZE / cropNatural.height)
+      : 1;
+  const cropDispW = cropNatural.width * cropBaseScale * cropZoom;
+  const cropDispH = cropNatural.height * cropBaseScale * cropZoom;
+  const cropMaxOffsetX = Math.max(0, (cropDispW - CROP_BOX_SIZE) / 2);
+  const cropMaxOffsetY = Math.max(0, (cropDispH - CROP_BOX_SIZE) / 2);
+  const cropClampedX = Math.max(-cropMaxOffsetX, Math.min(cropMaxOffsetX, cropOffset.x));
+  const cropClampedY = Math.max(-cropMaxOffsetY, Math.min(cropMaxOffsetY, cropOffset.y));
+
   const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -976,36 +1001,81 @@ function CustomerView() {
     }
     const reader = new FileReader();
     reader.onload = (readerEvent) => {
+      const src = readerEvent.target?.result as string;
+      if (!src) return;
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxSize = 300;
-        let width = img.width;
-        let height = img.height;
-        if (width > height) {
-          if (width > maxSize) {
-            height = Math.round((height * maxSize) / width);
-            width = maxSize;
-          }
-        } else {
-          if (height > maxSize) {
-            width = Math.round((width * maxSize) / height);
-            height = maxSize;
-          }
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-          setProfileAvatar(dataUrl);
-          showToast("Foto cargada. Recuerda pulsar 'Guardar Cambios'");
-        }
+        setCropImageSrc(src);
+        setCropNatural({ width: img.naturalWidth || img.width, height: img.naturalHeight || img.height });
+        setCropZoom(1);
+        setCropOffset({ x: 0, y: 0 });
+        setCropModalOpen(true);
       };
-      img.src = readerEvent.target?.result as string;
+      img.src = src;
     };
     reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    cropDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startOx: cropClampedX,
+      startOy: cropClampedY,
+      active: true,
+    };
+  };
+
+  const handleCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!cropDragRef.current.active) return;
+    const dx = e.clientX - cropDragRef.current.startX;
+    const dy = e.clientY - cropDragRef.current.startY;
+    const rawX = cropDragRef.current.startOx + dx;
+    const rawY = cropDragRef.current.startOy + dy;
+    setCropOffset({
+      x: Math.max(-cropMaxOffsetX, Math.min(cropMaxOffsetX, rawX)),
+      y: Math.max(-cropMaxOffsetY, Math.min(cropMaxOffsetY, rawY)),
+    });
+  };
+
+  const handleCropPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (cropDragRef.current.active) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {}
+      cropDragRef.current.active = false;
+    }
+  };
+
+  const applyCroppedAvatar = () => {
+    if (!cropImageSrc || !cropNatural.width || !cropNatural.height) return;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const OUTPUT_SIZE = 360;
+      canvas.width = OUTPUT_SIZE;
+      canvas.height = OUTPUT_SIZE;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const scaleRatio = cropNatural.width / (cropDispW || 1);
+      const sx = (cropDispW / 2 - CROP_BOX_SIZE / 2 - cropClampedX) * scaleRatio;
+      const sy = (cropDispH / 2 - CROP_BOX_SIZE / 2 - cropClampedY) * scaleRatio;
+      const sw = CROP_BOX_SIZE * scaleRatio;
+      const sh = CROP_BOX_SIZE * scaleRatio;
+
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      setProfileAvatar(dataUrl);
+      setCropModalOpen(false);
+      showToast("Foto ajustada. Recuerda pulsar 'Guardar Cambios'");
+    };
+    img.src = cropImageSrc;
   };
 
   const showToast = (msg: string) => {
@@ -1942,7 +2012,7 @@ function CustomerView() {
                         <ChevronLeft className="h-4 w-4" /> Volver a comidas
                       </button>
                       <h3 className={`font-extrabold text-base ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                        Tu Carrito ({cartCount} {cartCount === 1 ? "ítem" : "ítems"})
+                        Tu Carrito
                       </h3>
                       <button
                         onClick={() => {
@@ -2029,7 +2099,7 @@ function CustomerView() {
                             : "bg-slate-50 border-slate-100 text-slate-600"
                         }`}>
                           <div className="flex justify-between">
-                            <span>Subtotal productos</span>
+                            <span>Subtotal productos ({cartCount} {cartCount === 1 ? "ítem" : "ítems"})</span>
                             <span className={`font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{money(cartTotal)}</span>
                           </div>
                           <div className="flex justify-between">
@@ -2144,31 +2214,18 @@ function CustomerView() {
                                 <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price)}</p>
                               </div>
 
-                              {qty === 0 ? (
-                                <button
-                                  onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                  className="tap h-10 w-10 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105"
-                                  title="Agregar al pedido"
-                                >
-                                  <Plus className="h-5 w-5" />
-                                </button>
-                              ) : (
-                                <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 rounded-full px-2 py-1">
-                                  <button
-                                    onClick={(e) => removeFromCart(dish.id, e)}
-                                    className="tap text-slate-700 dark:text-slate-300 p-0.5 cursor-pointer"
-                                  >
-                                    <Minus className="h-3.5 w-3.5" />
-                                  </button>
-                                  <span className="font-black text-xs min-w-3 text-center">{qty}</span>
-                                  <button
-                                    onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                    className="tap text-slate-700 dark:text-slate-300 p-0.5 cursor-pointer"
-                                  >
-                                    <Plus className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              )}
+                              <button
+                                onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                className="relative tap h-10 w-10 rounded-full bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105 transition-transform"
+                                title="Agregar al pedido"
+                              >
+                                <Plus className="h-5 w-5" />
+                                {qty > 0 && (
+                                  <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-900 shadow-sm animate-in zoom-in-75 duration-150">
+                                    {qty}
+                                  </span>
+                                )}
+                              </button>
                             </div>
                           );
                         })}
@@ -2337,25 +2394,18 @@ function CustomerView() {
                                       <p className="text-[11px] text-slate-400 truncate">{dish.restaurant_name}</p>
                                       <div className="mt-2 flex items-center justify-between">
                                         <span className="font-black text-xs text-brand-500">{money(dish.price)}</span>
-                                        {qty === 0 ? (
-                                          <button
-                                            onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                            className="tap h-8 w-8 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
-                                            title="Agregar al pedido"
-                                          >
-                                            <Plus className="h-4 w-4" />
-                                          </button>
-                                        ) : (
-                                          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 rounded-full px-1.5 py-0.5">
-                                            <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
-                                              <Minus className="h-3 w-3" />
-                                            </button>
-                                            <span className="font-black text-[11px] min-w-2 text-center">{qty}</span>
-                                            <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-xs text-slate-600 dark:text-slate-300">
-                                              <Plus className="h-3 w-3" />
-                                            </button>
-                                          </div>
-                                        )}
+                                        <button
+                                          onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                          className="relative tap h-8 w-8 rounded-full bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105 transition-transform"
+                                          title="Agregar al pedido"
+                                        >
+                                          <Plus className="h-4 w-4" />
+                                          {qty > 0 && (
+                                            <span className="absolute -top-1.5 -right-1.5 h-4.5 min-w-4.5 px-1 rounded-full bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-black text-[9px] grid place-items-center ring-2 ring-white dark:ring-slate-900 shadow-sm animate-in zoom-in-75 duration-150">
+                                              {qty}
+                                            </span>
+                                          )}
+                                        </button>
                                       </div>
                                     </div>
                                   </div>
@@ -2680,25 +2730,18 @@ function CustomerView() {
                                       <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price)}</p>
                                     </div>
 
-                                    {qty === 0 ? (
-                                      <button
-                                        onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                        className="tap h-9 w-9 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105"
-                                        title="Agregar al pedido"
-                                      >
-                                        <Plus className="h-4 w-4" />
-                                      </button>
-                                    ) : (
-                                      <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 rounded-full px-2 py-1">
-                                        <button onClick={(e) => removeFromCart(dish.id, e)} className="p-0.5 text-slate-700 dark:text-slate-300">
-                                          <Minus className="h-3 w-3" />
-                                        </button>
-                                        <span className="font-black text-xs min-w-3 text-center">{qty}</span>
-                                        <button onClick={(e) => addToCart(dish.id, dish.name, e)} className="p-0.5 text-slate-700 dark:text-slate-300">
-                                          <Plus className="h-3 w-3" />
-                                        </button>
-                                      </div>
-                                    )}
+                                    <button
+                                      onClick={(e) => addToCart(dish.id, dish.name, e)}
+                                      className="relative tap h-9 w-9 rounded-full bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105 transition-transform"
+                                      title="Agregar al pedido"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                      {qty > 0 && (
+                                        <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-900 shadow-sm animate-in zoom-in-75 duration-150">
+                                          {qty}
+                                        </span>
+                                      )}
+                                    </button>
                                   </div>
                                 );
                               })}
@@ -3452,7 +3495,7 @@ function CustomerView() {
                             <img
                               src={profileAvatar}
                               alt="Avatar"
-                              className="h-16 w-16 rounded-full object-cover border-2 border-slate-900 shadow-soft"
+                              className="h-16 w-16 rounded-full object-cover shadow-soft ring-1 ring-black/5 dark:ring-white/10"
                             />
                           ) : (
                             <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
@@ -3570,7 +3613,7 @@ function CustomerView() {
                     <img
                       src={profileAvatar}
                       alt={profileName || "Usuario"}
-                      className="h-14 w-14 rounded-full object-cover border-2 border-slate-900 shadow-soft shrink-0"
+                      className="h-14 w-14 rounded-full object-cover shadow-soft shrink-0 ring-1 ring-black/5 dark:ring-white/10"
                     />
                   ) : (
                     <div className="h-14 w-14 rounded-full bg-slate-900 grid place-items-center text-white shrink-0 shadow-soft">
@@ -3695,6 +3738,118 @@ function CustomerView() {
             </>
           )}
         </aside>
+
+        {/* MODAL DE RECORTE CIRCULAR ESTILO WHATSAPP PARA FOTO DE PERFIL */}
+        {cropModalOpen && (
+          <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div
+              className={`w-full max-w-sm rounded-3xl p-5 shadow-2xl border ${
+                isDarkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-100 text-slate-900"
+              }`}
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200/50 dark:border-slate-800">
+                <div>
+                  <h3 className="font-extrabold text-sm">Ajustar foto de perfil</h3>
+                  <p className="text-[11px] text-slate-400">Mueve y ajusta la foto dentro del círculo</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCropModalOpen(false)}
+                  className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Viewport de recorte interactivo */}
+              <div className="flex justify-center my-4">
+                <div
+                  onPointerDown={handleCropPointerDown}
+                  onPointerMove={handleCropPointerMove}
+                  onPointerUp={handleCropPointerUp}
+                  onPointerCancel={handleCropPointerUp}
+                  className="relative w-[280px] h-[280px] bg-slate-950 rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing select-none touch-none shadow-inner flex items-center justify-center"
+                >
+                  {cropImageSrc && (
+                    <img
+                      src={cropImageSrc}
+                      alt="Ajustar"
+                      draggable={false}
+                      style={{
+                        width: `${cropDispW}px`,
+                        height: `${cropDispH}px`,
+                        maxWidth: "none",
+                        transform: `translate(${cropClampedX}px, ${cropClampedY}px)`,
+                        pointerEvents: "none",
+                      }}
+                      className="select-none transition-none"
+                    />
+                  )}
+
+                  {/* Máscara circular con recorte transparente estilo WhatsApp */}
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div className="w-[280px] h-[280px] rounded-full border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.68)]" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Control de Zoom */}
+              <div className="space-y-1.5 px-2 mb-4">
+                <div className="flex items-center justify-between text-[11px] text-slate-400 font-semibold">
+                  <span>Zoom</span>
+                  <span>{cropZoom.toFixed(1)}x</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCropZoom((z) => Math.max(1, +(z - 0.2).toFixed(2)))}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <input
+                    type="range"
+                    min={1}
+                    max={3}
+                    step={0.05}
+                    value={cropZoom}
+                    onChange={(e) => setCropZoom(parseFloat(e.target.value))}
+                    className="w-full accent-brand-500 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCropZoom((z) => Math.min(3, +(z + 0.2).toFixed(2)))}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Botones de acción */}
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCropModalOpen(false)}
+                  className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    isDarkMode
+                      ? "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+                      : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={applyCroppedAvatar}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-black text-white shadow-soft cursor-pointer transition-colors"
+                >
+                  Listo
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>
