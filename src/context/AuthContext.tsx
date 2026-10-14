@@ -1,0 +1,210 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import type { Session, User } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase";
+import type { Profile, UserRole } from "../types/database.types";
+
+interface SignUpData {
+  email: string;
+  password: string;
+  fullName: string;
+  phone: string;
+  role: UserRole;
+}
+
+interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  profile: Profile | null;
+  role: UserRole | null;
+  isLoading: boolean;
+  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signUp: (data: SignUpData) => Promise<{ error: string | null }>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  session: null,
+  profile: null,
+  role: null,
+  isLoading: true,
+  signIn: async () => ({ error: null }),
+  signUp: async () => ({ error: null }),
+  signOut: async () => {},
+  refreshProfile: async () => {},
+});
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const fetchProfile = async (userId: string, userMeta?: any) => {
+    try {
+      const { data } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (data) {
+        setProfile(data as Profile);
+      } else if (userMeta) {
+        // Fallback mientras se sincroniza el trigger
+        setProfile({
+          id: userId,
+          full_name: userMeta.full_name || "Usuario",
+          phone: userMeta.phone || "",
+          role: (userMeta.role as UserRole) || "cliente",
+          is_available: true,
+        });
+      }
+    } catch (err) {
+      console.error("Error al cargar perfil:", err);
+    }
+  };
+
+  const refreshProfile = async () => {
+    if (user) {
+      await fetchProfile(user.id, user.user_metadata);
+    }
+  };
+
+  useEffect(() => {
+    // 1. Obtener sesión inicial
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+      if (currentUser) {
+        fetchProfile(currentUser.id, currentUser.user_metadata).finally(() => {
+          setIsLoading(false);
+        });
+      } else {
+        setIsLoading(false);
+      }
+    });
+
+    // 2. Escuchar cambios de autenticación en tiempo real
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      setSession(newSession);
+      const currentUser = newSession?.user ?? null;
+      setUser(currentUser);
+
+      if (currentUser) {
+        await fetchProfile(currentUser.id, currentUser.user_metadata);
+      } else {
+        setProfile(null);
+      }
+      setIsLoading(false);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        let msg = error.message;
+        if (msg.includes("Invalid login credentials")) {
+          msg = "Correo o contraseña incorrectos. Verifica tus datos.";
+        } else if (msg.includes("Email not confirmed")) {
+          msg = "Debes confirmar tu correo electrónico antes de ingresar.";
+        }
+        return { error: msg };
+      }
+
+      if (data.user) {
+        await fetchProfile(data.user.id, data.user.user_metadata);
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message || "Error al iniciar sesión" };
+    }
+  };
+
+  const signUp = async ({
+    email,
+    password,
+    fullName,
+    phone,
+    role,
+  }: SignUpData): Promise<{ error: string | null }> => {
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            role,
+          },
+        },
+      });
+
+      if (error) {
+        let msg = error.message;
+        if (msg.includes("User already registered")) {
+          msg = "Ya existe una cuenta registrada con este correo.";
+        } else if (msg.includes("Password should be at least")) {
+          msg = "La contraseña debe tener al menos 6 caracteres.";
+        }
+        return { error: msg };
+      }
+
+      if (data.user) {
+        await fetchProfile(data.user.id, data.user.user_metadata);
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: err.message || "Error al registrar la cuenta" };
+    }
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+  };
+
+  const currentRole = profile?.role || (user?.user_metadata?.role as UserRole) || null;
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        profile,
+        role: currentRole,
+        isLoading,
+        signIn,
+        signUp,
+        signOut,
+        refreshProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth debe usarse dentro de un AuthProvider");
+  }
+  return context;
+};

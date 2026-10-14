@@ -7,6 +7,10 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
 setWorkerUrl(workerUrl);
 
+import { useAuth } from "./context/AuthContext";
+import { AuthScreen } from "./features/auth/AuthScreen";
+import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
+
 import {
   CarFront,
   UtensilsCrossed,
@@ -273,7 +277,8 @@ const getNearbyLocations = (center: [number, number]) => {
   return { driverCoords, restaurantCoords, courierCoords, driverRoute, foodRoute };
 };
 
-export default function App() {
+function CustomerView() {
+  const { profile, signOut } = useAuth();
   const [mode, setMode] = useState<Mode>("ride");
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [selectedCat, setSelectedCat] = useState<FoodCategory>("comida");
@@ -1844,12 +1849,15 @@ export default function App() {
               {/* Cabecera usuario */}
               <div className="flex items-center gap-4">
                 <div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand-500 to-emerald-300 grid place-items-center text-white text-2xl font-extrabold">
-                  M
+                  {(profile?.full_name || "C").charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <p className="font-extrabold text-lg text-slate-900 leading-tight">María Gómez</p>
+                  <p className="font-extrabold text-lg text-slate-900 leading-tight">
+                    {profile?.full_name || "Cliente Traigo"}
+                  </p>
                   <p className="text-sm text-slate-500 flex items-center gap-1">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> 4.92 · Cliente Oro
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    {profile?.phone || "Cliente verificado"}
                   </p>
                 </div>
               </div>
@@ -1888,11 +1896,11 @@ export default function App() {
 
               {/* Botón cerrar sesión */}
               <button
-                onClick={() => {
-                  showToast("Sesión cerrada");
+                onClick={async () => {
                   setDrawerOpen(false);
+                  await signOut();
                 }}
-                className="tap mt-auto h-14 rounded-3xl bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-2"
+                className="tap mt-auto h-14 rounded-3xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <LogOut className="h-5 w-5" />
                 <span>Cerrar sesión</span>
@@ -1905,3 +1913,34 @@ export default function App() {
     </div>
   );
 }
+
+export default function App() {
+  const { user, role, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100">
+        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-xs text-slate-400 font-medium">Cargando Traigo...</p>
+      </div>
+    );
+  }
+
+  // Si no está autenticado, muestra la pantalla de Login / Registro
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  // Redirección y blindaje por roles detectados en la base de datos
+  if (role === "repartidor") {
+    return <RepartidorDashboard />;
+  }
+
+  if (role === "conductor_motocarro") {
+    return <MotocarroDashboard />;
+  }
+
+  // Si es cliente (o rol por defecto), muestra la vista del cliente completa
+  return <CustomerView />;
+}
+
