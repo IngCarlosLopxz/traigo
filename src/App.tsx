@@ -4034,6 +4034,18 @@ function CompleteProfileModal() {
   const [error, setError] = useState<string | null>(null);
   const [phoneWarning, setPhoneWarning] = useState<string | null>(null);
 
+  // Formateo y validación de placa colombiana (6 caracteres: 3 - 3)
+  const handlePlateChange = (val: string) => {
+    // Extraer solo letras y números
+    const clean = val.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (clean.length > 3) {
+      setVehiclePlate(`${clean.slice(0, 3)}-${clean.slice(3)}`);
+    } else {
+      setVehiclePlate(clean);
+    }
+    setError(null);
+  };
+
   // Validación en tiempo real si el teléfono ya existe en la base de datos
   const handlePhoneChange = async (val: string) => {
     const clean = val.replace(/\D/g, "").slice(0, 10);
@@ -4122,8 +4134,8 @@ function CompleteProfileModal() {
     // Validar datos de conductor si aplica
     if (selectedRole === "conductor_motocarro") {
       const cleanPlate = vehiclePlate.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (cleanPlate.length < 4 || cleanPlate.length > 7) {
-        setError("Por favor ingresa la placa de tu vehículo (ej: UER 482).");
+      if (cleanPlate.length !== 6) {
+        setError("La placa debe tener 6 caracteres (ej: UER-482 o ABC-12D).");
         return;
       }
     }
@@ -4372,7 +4384,7 @@ function CompleteProfileModal() {
                     </label>
                     <div className="grid grid-cols-2 gap-2.5">
                       {[
-                        { id: "motocarro", label: "Motocarro / Torito", icon: CarFront },
+                        { id: "motocarro", label: "Motocarro", icon: CarFront },
                         { id: "moto", label: "Moto", icon: Bike }
                       ].map((v) => {
                         const active = vehicleType === v.id;
@@ -4399,7 +4411,7 @@ function CompleteProfileModal() {
                   {/* Placa del Vehículo (Mismo estilo e input que Nombre Completo) */}
                   <div>
                     <label className="block text-[11px] font-black uppercase text-slate-400 tracking-wider mb-1">
-                      Placa del Vehículo
+                      Placa del Vehículo (6 caracteres)
                     </label>
                     <div className="relative flex items-center bg-slate-50 border border-slate-200 focus-within:border-slate-900 focus-within:bg-white rounded-2xl px-3.5 py-3 transition-colors">
                       <CarFront className="w-4 h-4 text-slate-400 shrink-0 mr-2.5" />
@@ -4407,14 +4419,14 @@ function CompleteProfileModal() {
                         type="text"
                         required
                         value={vehiclePlate}
-                        onChange={(e) => setVehiclePlate(e.target.value.toUpperCase())}
-                        placeholder="Ej: UER 482"
+                        onChange={(e) => handlePlateChange(e.target.value)}
+                        placeholder="Ej: UER-482"
                         maxLength={7}
                         className="w-full bg-transparent font-mono font-black text-sm text-slate-900 uppercase tracking-widest outline-none placeholder:text-slate-300"
                       />
                     </div>
                     <p className="text-[10px] text-slate-400 font-medium mt-1 pl-1">
-                      Esta placa será visible para los clientes para identificar tu vehículo.
+                      Formato colombiano: 3 letras o números, guión y 3 dígitos (ej: UER-482 o ABC-12D).
                     </p>
                   </div>
                 </>
