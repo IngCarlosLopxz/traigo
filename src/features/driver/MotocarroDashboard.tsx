@@ -395,7 +395,7 @@ export const MotocarroDashboard: React.FC = () => {
 
   // 4. Cambiar disponibilidad
   const handleToggleOnline = async () => {
-    if (!user) return;
+    if (!user || toggleLoading) return;
     setToggleLoading(true);
     const nextVal = !isAvailable;
     setIsAvailable(nextVal);
@@ -980,18 +980,22 @@ export const MotocarroDashboard: React.FC = () => {
               type="button"
               onClick={handleToggleOnline}
               disabled={toggleLoading}
-              className={`tap shrink-0 h-11 px-3.5 rounded-full font-black text-xs flex items-center gap-1.5 shadow-float transition-all cursor-pointer ${
+              className={`tap shrink-0 h-11 px-3.5 rounded-full font-black text-xs flex items-center gap-1.5 shadow-float transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none ${
                 isAvailable
                   ? "bg-emerald-500 hover:bg-emerald-600 text-white"
                   : "bg-slate-900 hover:bg-black text-slate-300"
               }`}
               title={isAvailable ? "Conectado (On)" : "Desconectado (Off)"}
             >
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  isAvailable ? "bg-white animate-pulse" : "bg-rose-500"
-                }`}
-              />
+              {toggleLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
+              ) : (
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    isAvailable ? "bg-white animate-pulse" : "bg-slate-400"
+                  }`}
+                />
+              )}
               <span>{isAvailable ? "On" : "Off"}</span>
             </button>
           </div>
