@@ -3,6 +3,32 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
 export class AlertService {
   private static audioCtx: AudioContext | null = null;
+  private static channelCreated = false;
+
+  /**
+   * Crea e inicializa el canal de alta prioridad de Android para Notificaciones Heads-up emergentes.
+   */
+  static async initHighPriorityChannel() {
+    if (!Capacitor.isNativePlatform()) return;
+    if (this.channelCreated) return;
+
+    try {
+      await LocalNotifications.createChannel({
+        id: 'rides_alert_channel',
+        name: 'Alertas de Viaje',
+        description: 'Notificaciones emergentes de alta prioridad para nuevos viajes y servicios asignados',
+        importance: 5, // IMPORTANCE_HIGH: Sonido y alerta visual heads-up
+        sound: 'res_custom_alert.wav',
+        visibility: 1, // VISIBILITY_PUBLIC: Visible en pantalla bloqueada
+        vibration: true,
+        lights: true,
+        lightColor: '#10B981',
+      });
+      this.channelCreated = true;
+    } catch (e) {
+      console.warn('[AlertService] Error creando canal de notificación nativo:', e);
+    }
+  }
 
   /**
    * Reproduce una secuencia de dos tonos de alta frecuencia con AudioContext
@@ -52,12 +78,15 @@ export class AlertService {
   }
 
   /**
-   * Emite una notificación nativa en Android / iOS si la app está en segundo plano.
+   * Emite una notificación nativa en Android / iOS si la app está en segundo plano
+   * con el canal de máxima prioridad 'rides_alert_channel'.
    */
   static async triggerBackgroundNotification(rideTitle: string, distanceStr: string) {
     if (!Capacitor.isNativePlatform()) return;
 
     try {
+      await this.initHighPriorityChannel();
+
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== 'granted') {
         const req = await LocalNotifications.requestPermissions();
@@ -71,7 +100,8 @@ export class AlertService {
             body: `Nuevo viaje a ${distanceStr}. ¡Abre para confirmar de inmediato!`,
             id: Math.floor(Date.now() % 100000),
             schedule: { at: new Date(Date.now() + 100) },
-            sound: 'res_custom_alert',
+            channelId: 'rides_alert_channel',
+            sound: 'res_custom_alert.wav',
             actionTypeId: 'OPEN_RIDE',
             extra: { type: 'new_ride' },
           },

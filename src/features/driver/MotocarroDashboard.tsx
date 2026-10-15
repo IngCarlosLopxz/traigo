@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { getStreetRoute } from "../../lib/routingService";
 import { AlertService } from "../../lib/alertService";
+import { DriverOfferModal } from "../../components/DriverOfferModal";
 import type { Order } from "../../types/database.types";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -1632,6 +1633,20 @@ export const MotocarroDashboard: React.FC = () => {
             )}
           </button>
         )}
+
+        {/* MODAL GLOBAL Y PERSISTENTE DE OFERTA ENTRANTE */}
+        <DriverOfferModal
+          offer={incomingRide as any}
+          driverCoords={driverCoords}
+          onConfirm={async (rideId, fare) => {
+            setSelectedOfferFare(fare);
+            await handleAcceptRideWithFare(rideId);
+            return true;
+          }}
+          onReject={() => {
+            handleRejectRide();
+          }}
+        />
 
         {/* Banner si el conductor está desconectado */}
         {activeTab === "map" && !isAvailable && (

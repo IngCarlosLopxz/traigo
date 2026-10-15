@@ -17,6 +17,7 @@ import { getStreetRoute } from "./lib/routingService";
 import logoImg from "./assets/traigo-logo-transparent.png";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
+import { useAppPermissions } from "./hooks/useAppPermissions";
 
 import {
   CarFront,
@@ -676,6 +677,7 @@ function CustomerView() {
   const [cartItems, setCartItems] = useState<{ [itemId: string]: number }>({});
 
   const [confirmState, setConfirmState] = useState<"idle" | "loading" | "done">("idle");
+  const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
   const [foodSearch, setFoodSearch] = useState<string>("");
 
@@ -1686,8 +1688,9 @@ function CustomerView() {
     }
   };
 
-  // PEDIR VIAJE: Flujo de búsqueda con círculo grande y conductor asignado
-  const handleConfirmClick = () => {
+  // PEDIR VIAJE: Registra la solicitud en Supabase y mantiene el estado de búsqueda 'loading'
+  // HASTA que un conductor real acepte el viaje (UPDATE en DB con status='confirmado' y driver_id no nulo)
+  const handleConfirmClick = async () => {
     if (confirmState !== "idle") return;
 
     const activeCoords = userCoordsRef.current || userCoords;
@@ -1698,7 +1701,7 @@ function CustomerView() {
     }
 
     setConfirmState("loading");
-    showToast("📡 Buscando conductor cercano…");
+    showToast("📡 Buscando mototaxi cercano disponible…");
 
     if (mapInstance.current) {
       renderUserMarker(mapInstance.current, true, activeCoords);
@@ -1707,52 +1710,95 @@ function CustomerView() {
       mapInstance.current.flyTo({ center: activeCoords, zoom: 15.5, duration: 800, essential: true });
     }
 
-    setTimeout(() => {
-      setConfirmState("done");
-      showToast("¡Conductor aceptó tu viaje! Juan P. está en camino");
-      setUserPoints((p) => p + 150);
+    const rideFare = passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000;
 
-      const rideFare = passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000;
+    if (user) {
+      try {
+        const { data: newOrder, error } = await supabase
+          .from("orders")
+          .insert({
+            order_type: "motocarro",
+            client_id: user.id,
+            description: `Viaje en Motocarro (${passengers === "more" ? "+2 personas" : `${passengers} persona`})`,
+            pickup_address: "Punto de recogida",
+            dropoff_address: "Destino solicitado",
+            contact_phone: profile?.phone || "300 123 4567",
+            status: "solicitado", // ESTRICTAMENTE SOLICITADO
+            amount: rideFare,
+            payment_method: "efectivo",
+            pickup_lng: activeCoords ? activeCoords[0] : null,
+            pickup_lat: activeCoords ? activeCoords[1] : null,
+          })
+          .select("id, client_id, status, amount, order_type, pickup_lng, pickup_lat")
+          .single();
 
-      if (user) {
-        const activeCoords = userCoordsRef.current || userCoords;
-        supabase.from("orders").insert({
-          order_type: "motocarro",
-          client_id: user.id,
-          description: `Viaje en Motocarro (${passengers === "more" ? "+2 personas" : `${passengers} persona`})`,
-          pickup_address: "Punto de recogida",
-          dropoff_address: "Destino solicitado",
-          contact_phone: profile?.phone || "300 123 4567",
-          status: "solicitado",
-          amount: rideFare,
-          payment_method: "efectivo",
-          pickup_lng: activeCoords ? activeCoords[0] : null,
-          pickup_lat: activeCoords ? activeCoords[1] : null,
-        }).then(() => fetchOrders());
-      }
-
-      if (mapInstance.current) {
-        const map = mapInstance.current;
-        const currentActiveCoords = userCoordsRef.current || userCoords;
-        if (currentActiveCoords) {
-          const nearby = getNearbyLocations(currentActiveCoords);
-          renderUserMarker(map, false, currentActiveCoords);
-          toggleDriverMarker(map, true, currentActiveCoords);
-          // Actualizar reactivamente la ruta vial de OSRM en el mapa
-          updateMapRoutes(map, currentActiveCoords).finally(() => {
-            toggleRouteLine(map, true);
-          });
-          map.fitBounds([currentActiveCoords, nearby.driverCoords], {
-            padding: { top: 130, bottom: 270, left: 60, right: 60 },
-            duration: 1000,
-          });
+        if (!error && newOrder) {
+          setActiveRideOrder(newOrder as unknown as Order);
+          fetchOrders();
         }
+      } catch (err) {
+        console.warn("Aviso al crear orden de viaje:", err);
       }
-    }, 2600);
+    }
   };
 
+  // Escuchar en tiempo real cuando un conductor acepte el viaje solicitado
+  useEffect(() => {
+    if (!activeRideOrder?.id) return;
+
+    const channel = supabase
+      .channel(`passenger-ride-status-${activeRideOrder.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "orders",
+          filter: `id=eq.${activeRideOrder.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as any;
+          if (updated && updated.status === "confirmado" && updated.driver_id) {
+            setConfirmState("done");
+            showToast("¡Un mototaxi aceptó tu viaje y está en camino!");
+            setUserPoints((p) => p + 150);
+
+            if (mapInstance.current) {
+              const map = mapInstance.current;
+              const currentActiveCoords = userCoordsRef.current || userCoords;
+              if (currentActiveCoords) {
+                const driverLat = updated.driver_lat || currentActiveCoords[1] + 0.003;
+                const driverLng = updated.driver_lng || currentActiveCoords[0] + 0.003;
+                renderUserMarker(map, false, currentActiveCoords);
+                toggleDriverMarker(map, true, [driverLng, driverLat]);
+                updateMapRoutes(map, currentActiveCoords).finally(() => {
+                  toggleRouteLine(map, true);
+                });
+                map.fitBounds([currentActiveCoords, [driverLng, driverLat]], {
+                  padding: { top: 130, bottom: 270, left: 60, right: 60 },
+                  duration: 1000,
+                });
+              }
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [activeRideOrder?.id]);
+
   // Cancelar viaje para volver al estado inicial
-  const handleCancelRide = () => {
+  const handleCancelRide = async () => {
+    if (activeRideOrder?.id) {
+      await supabase
+        .from("orders")
+        .update({ status: "cancelado" })
+        .eq("id", activeRideOrder.id);
+    }
+    setActiveRideOrder(null);
     setConfirmState("idle");
     showToast("Viaje cancelado");
     const activeCoords = userCoordsRef.current || userCoords;
@@ -4904,6 +4950,9 @@ function CompleteProfileModal() {
 
 export default function App() {
   const { user, profile, role, isLoading } = useAuth();
+
+  // Gestión global de permisos nativos (Ubicación y Notificaciones con canal de alta prioridad)
+  useAppPermissions();
 
   useEffect(() => {
     if (!isLoading) {
