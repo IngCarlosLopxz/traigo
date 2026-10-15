@@ -813,11 +813,16 @@ function CustomerView() {
     try {
       const { data, error } = await supabase
         .from("orders")
-        .select("*")
+        .select(`
+          id, client_id, driver_id, status, amount, order_type,
+          origin_name, destination_name, pickup_address, delivery_address,
+          items, payment_method, created_at
+        `)
         .eq("client_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(20);
       if (!error && data) {
-        setUserOrders(data as Order[]);
+        setUserOrders(data as unknown as Order[]);
       }
     } catch (err) {
       console.warn("Aviso fetch orders:", err);

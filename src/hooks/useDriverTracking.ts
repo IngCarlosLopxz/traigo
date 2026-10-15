@@ -28,6 +28,15 @@ interface BackgroundGeolocationPlugin {
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
+// Payload ultraligero para minimizar consumo de Egress en Supabase Realtime
+export interface CompactLocationPayload {
+  lat: number;
+  lng: number;
+  b: number; // bearing
+  s: number; // speed
+  t: number; // timestamp
+}
+
 export interface DriverLocation {
   latitude: number;
   longitude: number;
@@ -40,32 +49,36 @@ interface UseDriverTrackingProps {
   rideId?: string | null;
   driverId?: string | null;
   isActive?: boolean;
-  distanceFilterMeters?: number; // default 10m
+  distanceFilterMeters?: number; // default 20m para bajo consumo
 }
 
 export function useDriverTracking({
   rideId,
   driverId,
   isActive = false,
-  distanceFilterMeters = 10,
+  distanceFilterMeters = 20, // 20 metros para reducir drásticamente el tráfico de red
 }: UseDriverTrackingProps) {
   const [currentLocation, setCurrentLocation] = useState<DriverLocation | null>(null);
   const [isTracking, setIsTracking] = useState<boolean>(false);
   const [trackingError, setTrackingError] = useState<string | null>(null);
 
-  // 1. Filtro de Bearing en semáforos: guardar el último ángulo válido
+  // Filtro de bearing en semáforos: guardar el último ángulo válido
   const lastValidBearingRef = useRef<number>(0);
   
-  // 2. Control de persistencia híbrida (throttle cada 20 segundos)
-  const lastDbPersistTimeRef = useRef<number>(0);
-  const DB_PERSIST_INTERVAL_MS = 20000; // 20s
+  // Throttle estricto de emisión en tiempo real (mínimo 5 segundos entre paquetes)
+  const lastBroadcastTimeRef = useRef<number>(0);
+  const MIN_BROADCAST_INTERVAL_MS = 5000; // 5 segundos
 
-  // Referencias a los watchers para limpieza
+  // Control de persistencia híbrida en DB (cada 25 segundos para ahorrar escrituras)
+  const lastDbPersistTimeRef = useRef<number>(0);
+  const DB_PERSIST_INTERVAL_MS = 25000; // 25s
+
+  // Referencias a watchers y canal
   const nativeWatcherIdRef = useRef<string | null>(null);
   const webWatchIdRef = useRef<number | null>(null);
   const channelRef = useRef<any>(null);
 
-  // Inicializar o reutilizar canal de Supabase Realtime Broadcast
+  // Inicializar canal de Supabase Realtime Broadcast únicamente si hay un rideId específico
   useEffect(() => {
     if (!rideId) {
       if (channelRef.current) {
@@ -79,18 +92,13 @@ export function useDriverTracking({
     const channel = supabase.channel(channelName, {
       config: {
         broadcast: {
-          self: true, // Permite que el emisor también reciba si lo necesita
-          ack: false, // Máxima velocidad y mínima latencia
+          self: false, // No reenviarse a sí mismo para ahorrar 50% del ancho de banda de salida
+          ack: false,  // Máxima velocidad y sin overhead de confirmación
         },
       },
     });
 
-    channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        console.log(`[useDriverTracking] Conectado al canal broadcast: ${channelName}`);
-      }
-    });
-
+    channel.subscribe();
     channelRef.current = channel;
 
     return () => {
@@ -101,7 +109,7 @@ export function useDriverTracking({
     };
   }, [rideId]);
 
-  // Función procesadora unificada de coordenadas (nativas o web)
+  // Función procesadora unificada con filtrado estricto
   const handleLocationUpdate = useCallback(
     async (coords: {
       latitude: number;
@@ -112,9 +120,7 @@ export function useDriverTracking({
       const now = Date.now();
       const speed = coords.speed && coords.speed > 0 ? coords.speed : 0;
 
-      // FILTRO DE BEARING EN SEMÁFOROS / DETENCIÓN:
-      // Si el GPS devuelve bearing null, undefined o 0 cuando speed < 1 m/s (vehículo quieto),
-      // conservamos el último ángulo conocido para que el auto no gire bruscamente al Norte.
+      // Filtro de rumbo en reposo
       let validBearing = lastValidBearingRef.current;
       if (coords.bearing !== undefined && coords.bearing !== null) {
         if (speed >= 1 || coords.bearing !== 0) {
@@ -123,7 +129,7 @@ export function useDriverTracking({
         }
       }
 
-      const payload: DriverLocation = {
+      const fullLocation: DriverLocation = {
         latitude: coords.latitude,
         longitude: coords.longitude,
         bearing: validBearing,
@@ -131,39 +137,50 @@ export function useDriverTracking({
         timestamp: now,
       };
 
-      setCurrentLocation(payload);
+      setCurrentLocation(fullLocation);
 
-      // EMISIÓN INMEDIATA POR SUPABASE REALTIME BROADCAST
+      // 1. EMISIÓN EN TIEMPO REAL CON THROTTLE TEMPORAL (Mínimo 5s entre envíos)
       if (channelRef.current && rideId) {
-        channelRef.current.send({
-          type: 'broadcast',
-          event: 'location_update',
-          payload,
-        });
+        if (now - lastBroadcastTimeRef.current >= MIN_BROADCAST_INTERVAL_MS) {
+          lastBroadcastTimeRef.current = now;
+
+          // Payload ultraligero abreviado (ahorra hasta 70% de bytes por frame)
+          const compactPayload: CompactLocationPayload = {
+            lat: Number(coords.latitude.toFixed(6)),
+            lng: Number(coords.longitude.toFixed(6)),
+            b: Math.round(validBearing),
+            s: Math.round(speed * 10) / 10,
+            t: now,
+          };
+
+          channelRef.current.send({
+            type: 'broadcast',
+            event: 'location_update',
+            payload: compactPayload,
+          });
+        }
       }
 
-      // PERSISTENCIA HÍBRIDA EN BASE DE DATOS (THROTTLE 20s)
+      // 2. PERSISTENCIA HÍBRIDA EN DB (THROTTLE 25s)
       if (now - lastDbPersistTimeRef.current >= DB_PERSIST_INTERVAL_MS) {
         lastDbPersistTimeRef.current = now;
         try {
           if (rideId) {
-            // Actualizar tabla orders si aplica
             await supabase
               .from('orders')
               .update({
-                driver_lat: payload.latitude,
-                driver_lng: payload.longitude,
-                driver_bearing: payload.bearing,
+                driver_lat: coords.latitude,
+                driver_lng: coords.longitude,
+                driver_bearing: validBearing,
                 updated_at: new Date().toISOString(),
               })
               .eq('id', rideId);
           } else if (driverId) {
-            // Actualizar perfil del conductor
             await supabase
               .from('profiles')
               .update({
-                current_lat: payload.latitude,
-                current_lng: payload.longitude,
+                current_lat: coords.latitude,
+                current_lng: coords.longitude,
                 updated_at: new Date().toISOString(),
               })
               .eq('id', driverId);
@@ -179,12 +196,10 @@ export function useDriverTracking({
   // Iniciar / detener rastreo según `isActive`
   useEffect(() => {
     if (!isActive) {
-      // Detener tracking nativo
       if (nativeWatcherIdRef.current) {
         BackgroundGeolocation.removeWatcher({ id: nativeWatcherIdRef.current }).catch(console.error);
         nativeWatcherIdRef.current = null;
       }
-      // Detener tracking web
       if (webWatchIdRef.current !== null && typeof navigator !== 'undefined') {
         navigator.geolocation.clearWatch(webWatchIdRef.current);
         webWatchIdRef.current = null;
@@ -197,18 +212,16 @@ export function useDriverTracking({
     setIsTracking(true);
     setTrackingError(null);
 
-    // DETERMINAR SI ESTAMOS EN PLATAFORMA NATIVA (ANDROID/IOS) O EN WEB (PC/DEV)
     const isNative = Capacitor.isNativePlatform();
 
     if (isNative) {
-      // 1. Geolocalización en Segundo Plano Nativa
       BackgroundGeolocation.addWatcher(
         {
           backgroundTitle: 'Servicio de entrega en curso',
-          backgroundMessage: 'Transmitiendo ubicación en segundo plano...',
+          backgroundMessage: 'Transmitiendo ubicación con optimización de datos...',
           requestPermissions: true,
           stale: false,
-          distanceFilter: distanceFilterMeters,
+          distanceFilter: distanceFilterMeters, // Configurado en 20m para bajo consumo
         },
         (location, error) => {
           if (error) {
@@ -238,9 +251,7 @@ export function useDriverTracking({
           if (isMounted) setTrackingError(err.message || 'Error al iniciar GPS nativo');
         });
     } else {
-      // 2. Fallback Web para Desarrollo en PC (Vite / Navegador)
       if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
-        console.log('[useDriverTracking] Iniciando fallback con navigator.geolocation.watchPosition');
         const watchId = navigator.geolocation.watchPosition(
           (pos) => {
             if (isMounted) {

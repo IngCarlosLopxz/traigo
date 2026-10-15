@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { supabase } from '../lib/supabase';
-import type { DriverLocation } from '../hooks/useDriverTracking';
 
 // Corrección de bug angular 360° en JS: módulo positivo real
 function lerpAngle(start: number, end: number, t: number): number {
@@ -209,25 +208,33 @@ export const PassengerTrackingMap: React.FC<PassengerTrackingMapProps> = ({
     const channel = supabase.channel(channelName);
 
     channel
-      .on('broadcast', { event: 'location_update' }, ({ payload }: { payload: DriverLocation }) => {
-        if (!payload || typeof payload.latitude !== 'number' || typeof payload.longitude !== 'number') {
+      .on('broadcast', { event: 'location_update' }, ({ payload }: { payload: any }) => {
+        if (!payload) return;
+
+        // Soporte dual para payload compacto { lat, lng, b, s } o legacy { latitude, longitude, bearing, speed }
+        const lat = typeof payload.lat === 'number' ? payload.lat : payload.latitude;
+        const lng = typeof payload.lng === 'number' ? payload.lng : payload.longitude;
+        const bearing = typeof payload.b === 'number' ? payload.b : (payload.bearing || 0);
+        const speed = typeof payload.s === 'number' ? payload.s : (payload.speed || 0);
+
+        if (typeof lat !== 'number' || typeof lng !== 'number') {
           return;
         }
 
-        setLastSpeed(payload.speed || 0);
+        setLastSpeed(speed);
 
         // Configurar punto de partida y de llegada para la animación fluida
         const currentCoord = currentRenderedCoordsRef.current || {
-          lat: payload.latitude,
-          lng: payload.longitude,
-          bearing: payload.bearing || 0,
+          lat,
+          lng,
+          bearing,
         };
 
         prevCoordsRef.current = currentCoord;
         targetCoordsRef.current = {
-          lat: payload.latitude,
-          lng: payload.longitude,
-          bearing: payload.bearing || 0,
+          lat,
+          lng,
+          bearing,
         };
 
         // Iniciar loop fluido de interpolación

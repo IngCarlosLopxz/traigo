@@ -30,22 +30,31 @@ export const RepartidorDashboard: React.FC = () => {
       if (user) {
         const { data: myOrder } = await supabase
           .from("orders")
-          .select("*")
+          .select(`
+            id, client_id, driver_id, status, amount, order_type,
+            origin_name, destination_name, origin_lat, origin_lng, destination_lat, destination_lng,
+            pickup_address, delivery_address, items, payment_method, created_at
+          `)
           .eq("driver_id", user.id)
           .in("status", ["confirmado", "en_camino", "en_sitio"])
           .maybeSingle();
 
-        setActiveOrder((myOrder as Order) || null);
+        setActiveOrder((myOrder as unknown as Order) || null);
       }
 
       const { data: requested } = await supabase
         .from("orders")
-        .select("*")
+        .select(`
+          id, client_id, status, amount, order_type,
+          origin_name, destination_name, origin_lat, origin_lng, destination_lat, destination_lng,
+          pickup_address, delivery_address, items, payment_method, created_at
+        `)
         .eq("order_type", "domicilio")
         .eq("status", "solicitado")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(15);
 
-      setAvailableOrders((requested as Order[]) || []);
+      setAvailableOrders((requested as unknown as Order[]) || []);
     } catch (err: any) {
       console.error("Error al cargar pedidos:", err);
     } finally {
@@ -56,11 +65,18 @@ export const RepartidorDashboard: React.FC = () => {
   useEffect(() => {
     fetchOrders();
 
+    if (!user) return;
+
     const channel = supabase
       .channel("repartidor-orders")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "orders" },
+        {
+          event: "*",
+          schema: "public",
+          table: "orders",
+          filter: "order_type=eq.domicilio",
+        },
         () => {
           fetchOrders();
         }

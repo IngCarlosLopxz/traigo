@@ -724,29 +724,38 @@ export const MotocarroDashboard: React.FC = () => {
 
         const { data: finished } = await supabase
           .from("orders")
-          .select("*, client:profiles!orders_client_id_fkey(*)")
+          .select("id, amount, status, created_at, origin_name, destination_name")
           .eq("driver_id", user.id)
           .eq("status", "finalizado")
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .limit(20);
 
         if (finished) {
-          setCompletedRides(finished as Order[]);
+          setCompletedRides(finished as unknown as Order[]);
           const todayStr = new Date().toISOString().split("T")[0];
-          const todayRides = finished.filter((r: Order) => r.created_at.startsWith(todayStr));
-          const totalEarn = todayRides.reduce((sum: number, r: Order) => sum + (Number(r.amount) || 0), 0);
+          const todayRides = finished.filter((r) => r.created_at?.startsWith(todayStr));
+          const totalEarn = todayRides.reduce((sum: number, r) => sum + (Number(r.amount) || 0), 0);
           setEarningsToday(totalEarn);
           setRidesCountToday(todayRides.length);
         }
       }
 
+      // Traer solo los pedidos de motocarro solicitados con columnas estrictamente requeridas
       const { data: requested } = await supabase
         .from("orders")
-        .select("*, client:profiles!orders_client_id_fkey(*)")
+        .select(`
+          id, client_id, driver_id, status, amount, order_type,
+          origin_name, destination_name, origin_lat, origin_lng, destination_lat, destination_lng,
+          pickup_address, delivery_address, pickup_lat, pickup_lng, destination_latitude, destination_longitude,
+          payment_method, created_at,
+          client:profiles!orders_client_id_fkey(id, full_name, phone, avatar_url)
+        `)
         .eq("order_type", "motocarro")
         .eq("status", "solicitado")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(10);
 
-      const pending = (requested as Order[]) || [];
+      const pending = (requested as unknown as Order[]) || [];
 
       // No sobreescribir ni mostrar solicitudes si ya hay una carrera en curso
       const currentActive = activeRideRef.current;
@@ -773,20 +782,42 @@ export const MotocarroDashboard: React.FC = () => {
   useEffect(() => {
     fetchDriverData();
 
+    // Si el conductor no está disponible, no abrir canal WebSocket para ahorrar ancho de banda
+    if (!isAvailable) {
+      return;
+    }
+
     const channel = supabase
       .channel("motocarro-realtime-driver")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "orders" },
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "orders",
+          filter: "order_type=eq.motocarro",
+        },
         (payload) => {
-          fetchDriverData();
-          if (payload.eventType === "INSERT" && payload.new?.status === "solicitado") {
+          if (payload.new && (payload.new as any).status === "solicitado") {
+            fetchDriverData();
             AlertService.playTripAlertSound();
             AlertService.triggerBackgroundNotification(
               "¡Nuevo Pasajero Solicitando Viaje!",
               "Nuevo viaje disponible en tu zona"
             );
           }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "orders",
+          filter: user?.id ? `driver_id=eq.${user.id}` : undefined,
+        },
+        () => {
+          fetchDriverData();
         }
       )
       .subscribe();
