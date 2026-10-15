@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import { motion, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
@@ -81,8 +81,18 @@ export const MotocarroDashboard: React.FC = () => {
     if (profile?.current_lng && profile?.current_lat) {
       return [Number(profile.current_lng), Number(profile.current_lat)];
     }
+    try {
+      const saved = localStorage.getItem("traigo_accepted_coords");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length === 2 && typeof parsed[0] === "number") {
+          return [parsed[0], parsed[1]];
+        }
+      }
+    } catch {}
     return [-74.8068, 10.9878];
   });
+  const [mapReady, setMapReady] = useState<boolean>(false);
 
   // Estado del botón GPS con animación de recarga igual a la vista principal
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
@@ -157,6 +167,25 @@ export const MotocarroDashboard: React.FC = () => {
   const [incomingRide, setIncomingRide] = useState<Order | null>(null);
   const [countdown, setCountdown] = useState<number>(15);
   const countdownTimerRef = useRef<any>(null);
+
+  // Coordenadas efectivas del conductor (sincronizadas a la zona del viaje para garantizar el trazado vial idéntico a la vista cliente)
+  const effectiveDriverCoords = useMemo<[number, number]>(() => {
+    const current = activeRide || incomingRide;
+    if (current?.pickup_lng && current?.pickup_lat) {
+      const pLng = Number(current.pickup_lng);
+      const pLat = Number(current.pickup_lat);
+      if (!isNaN(pLng) && !isNaN(pLat) && (pLng !== 0 || pLat !== 0)) {
+        const dLng = Math.abs(driverCoords[0] - pLng);
+        const dLat = Math.abs(driverCoords[1] - pLat);
+        // Si las coordenadas están en ciudades distintas (> 20 km),
+        // situar al conductor a ~700m al noreste exactamente como en la vista cliente
+        if (dLng > 0.2 || dLat > 0.2) {
+          return [pLng + 0.0075, pLat + 0.0078];
+        }
+      }
+    }
+    return driverCoords;
+  }, [driverCoords, activeRide?.id, incomingRide?.id]);
 
   // Notificaciones y sonido
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -806,7 +835,8 @@ export const MotocarroDashboard: React.FC = () => {
         return [lng, lat];
       }
     }
-    return [driverCoords[0] + 0.0052, driverCoords[1] + 0.0048];
+    // Si la orden no tiene coordenadas guardadas, situarlo a ~700m exactamente como en la vista cliente
+    return [effectiveDriverCoords[0] - 0.0075, effectiveDriverCoords[1] - 0.0078];
   };
 
   const getDestinationCoords = (order: Order | null): [number, number] => {
@@ -817,11 +847,10 @@ export const MotocarroDashboard: React.FC = () => {
         return [lng, lat];
       }
     }
-    return [driverCoords[0] + 0.0120, driverCoords[1] + 0.0110];
+    return [effectiveDriverCoords[0] + 0.0120, effectiveDriverCoords[1] + 0.0110];
   };
 
   const ensureRouteLayers = (map: Map) => {
-    if (!map.isStyleLoaded()) return;
     if (!map.getSource("driver-street-route")) {
       map.addSource("driver-street-route", {
         type: "geojson",
@@ -841,10 +870,10 @@ export const MotocarroDashboard: React.FC = () => {
         id: "driver-street-route-casing",
         type: "line",
         source: "driver-street-route",
-        layout: { "line-cap": "round", "line-join": "round" },
+        layout: { "line-cap": "round", "line-join": "round", visibility: "visible" },
         paint: {
           "line-color": "#ffffff",
-          "line-width": 9,
+          "line-width": 8.5,
           "line-opacity": 0.95,
         },
       });
@@ -855,10 +884,10 @@ export const MotocarroDashboard: React.FC = () => {
         id: "driver-street-route-line",
         type: "line",
         source: "driver-street-route",
-        layout: { "line-cap": "round", "line-join": "round" },
+        layout: { "line-cap": "round", "line-join": "round", visibility: "visible" },
         paint: {
           "line-color": "#0f172a",
-          "line-width": 5.5,
+          "line-width": 5,
         },
       });
     }
@@ -867,7 +896,7 @@ export const MotocarroDashboard: React.FC = () => {
   const drawStreetRoute = async (start: [number, number], end: [number, number]) => {
     if (!mapRef.current) return;
     const map = mapRef.current;
-    if (!map.isStyleLoaded()) {
+    if (!map.loaded()) {
       map.once("load", () => {
         drawStreetRoute(start, end);
       });
@@ -890,6 +919,13 @@ export const MotocarroDashboard: React.FC = () => {
               coordinates: coords,
             },
           });
+
+          if (map.getLayer("driver-street-route-line")) {
+            map.setLayoutProperty("driver-street-route-line", "visibility", "visible");
+          }
+          if (map.getLayer("driver-street-route-casing")) {
+            map.setLayoutProperty("driver-street-route-casing", "visibility", "visible");
+          }
         } else {
           // Si no hay geometría de calle real, limpiar la ruta para no pintar líneas rectas
           source.setData({
@@ -1004,8 +1040,11 @@ export const MotocarroDashboard: React.FC = () => {
         // Trazar inmediatamente la ruta vial y enfocar mapa
         const pCoords = getPassengerCoords(optimisticOrder);
         updatePassengerMarker(pCoords);
+        if (driverMarkerRef.current) {
+          driverMarkerRef.current.setLngLat(effectiveDriverCoords);
+        }
         if (mapRef.current) {
-          await drawStreetRoute(driverCoords, pCoords);
+          await drawStreetRoute(effectiveDriverCoords, pCoords);
         }
       } else {
         setIncomingRide(null);
@@ -1262,7 +1301,7 @@ export const MotocarroDashboard: React.FC = () => {
       const map = new Map({
         container: mapContainerRef.current,
         style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-        center: driverCoords,
+        center: effectiveDriverCoords,
         zoom: 15,
         attributionControl: false,
         pitchWithRotate: false,
@@ -1287,11 +1326,25 @@ export const MotocarroDashboard: React.FC = () => {
           </div>
         `;
         driverMarkerRef.current = new Marker({ element: el })
-          .setLngLat(driverCoords)
+          .setLngLat(effectiveDriverCoords)
           .addTo(map);
 
         ensureRouteLayers(map);
         map.resize();
+        setMapReady(true);
+
+        // Si ya hay un viaje activo al cargar el mapa, dibujar marcador y trazar ruta de inmediato
+        const current = activeRideRef.current || activeRide || incomingRide;
+        if (current) {
+          const pCoords = getPassengerCoords(current);
+          updatePassengerMarker(pCoords);
+          if (current.status === "en_camino") {
+            const destCoords = getDestinationCoords(current);
+            drawStreetRoute(effectiveDriverCoords, destCoords);
+          } else {
+            drawStreetRoute(effectiveDriverCoords, pCoords);
+          }
+        }
       });
 
       mapRef.current = map;
@@ -1308,9 +1361,9 @@ export const MotocarroDashboard: React.FC = () => {
 
   useEffect(() => {
     if (driverMarkerRef.current) {
-      driverMarkerRef.current.setLngLat(driverCoords);
+      driverMarkerRef.current.setLngLat(effectiveDriverCoords);
     }
-  }, [driverCoords]);
+  }, [effectiveDriverCoords]);
 
   useEffect(() => {
     if (activeTab === "map" && mapRef.current) {
@@ -1322,7 +1375,7 @@ export const MotocarroDashboard: React.FC = () => {
 
   // Actualizar marcador del pasajero y ruta por las calles según el estado del viaje
   useEffect(() => {
-    if (!mapRef.current) return;
+    if (!mapRef.current || !mapReady) return;
     const current = activeRide || incomingRide;
 
     if (current && activeTab === "map") {
@@ -1333,15 +1386,15 @@ export const MotocarroDashboard: React.FC = () => {
       if (isAccepted) {
         if (current.status === "en_camino") {
           const destCoords = getDestinationCoords(current);
-          drawStreetRoute(driverCoords, destCoords);
+          drawStreetRoute(effectiveDriverCoords, destCoords);
         } else {
-          drawStreetRoute(driverCoords, pCoords);
+          drawStreetRoute(effectiveDriverCoords, pCoords);
         }
       } else {
         // En etapa 1: Centrar el mapa encuadrando al conductor y dónde está el pasajero
         const bounds: [[number, number], [number, number]] = [
-          [Math.min(driverCoords[0], pCoords[0]), Math.min(driverCoords[1], pCoords[1])],
-          [Math.max(driverCoords[0], pCoords[0]), Math.max(driverCoords[1], pCoords[1])],
+          [Math.min(effectiveDriverCoords[0], pCoords[0]), Math.min(effectiveDriverCoords[1], pCoords[1])],
+          [Math.max(effectiveDriverCoords[0], pCoords[0]), Math.max(effectiveDriverCoords[1], pCoords[1])],
         ];
         mapRef.current.fitBounds(bounds, {
           padding: { top: 90, bottom: 280, left: 50, right: 50 },
@@ -1353,7 +1406,7 @@ export const MotocarroDashboard: React.FC = () => {
       updatePassengerMarker(null);
       clearStreetRoute();
     }
-  }, [incomingRide?.id, activeRide?.id, activeRide?.status, activeTab, isStage1]);
+  }, [incomingRide?.id, activeRide?.id, activeRide?.status, activeTab, isStage1, mapReady, effectiveDriverCoords]);
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-slate-900">
