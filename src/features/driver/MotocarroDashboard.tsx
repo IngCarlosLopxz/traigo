@@ -1002,7 +1002,7 @@ export const MotocarroDashboard: React.FC = () => {
         </header>
 
         {/* ============================================================== */}
-        {/* BOTÓN RECENTRAR GPS SOBRE EL MAPA */}
+        {/* BOTÓN RECENTRAR GPS SOBRE EL MAPA (Z-30 POR ENCIMA DEL BOTTOM SHEET) */}
         {/* ============================================================== */}
         {activeTab === "map" && (
           <button
@@ -1013,14 +1013,14 @@ export const MotocarroDashboard: React.FC = () => {
               }
             }}
             title="Centrar en mi ubicación"
-            className="tap absolute right-3.5 z-20 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200 grid place-items-center cursor-pointer transition-all duration-300 active:scale-95"
+            className="tap absolute right-3.5 z-30 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200/90 grid place-items-center cursor-pointer transition-all duration-300 active:scale-95"
             style={{
               bottom: displayRide
                 ? driverSheetSnap === "peek"
-                  ? "120px"
+                  ? "125px"
                   : isStage1
-                  ? "320px"
-                  : "260px"
+                  ? "310px"
+                  : "250px"
                 : "24px",
             }}
           >
@@ -1259,13 +1259,12 @@ export const MotocarroDashboard: React.FC = () => {
               <div className="w-10 h-1 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
             </motion.div>
 
+            {/* ENCABEZADO MINIMALISTA DE ESTADO Y TARIFA */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
                 <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                  {activeRide.status === "confirmado" && "Viaje Aceptado • En camino al sitio de recogida"}
-                  {activeRide.status === "en_sitio" && "Etapa 2: Esperando al pasajero"}
-                  {activeRide.status === "en_camino" && "Etapa 3: En viaje hacia el destino"}
+                  {activeRide.status === "en_camino" ? "En viaje al destino" : "Viaje en camino"}
                 </span>
               </div>
               <span className="text-base font-black text-emerald-600">
@@ -1273,67 +1272,60 @@ export const MotocarroDashboard: React.FC = () => {
               </span>
             </div>
 
-            {/* Direcciones y pasajero */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs space-y-2.5">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-[10px] text-slate-400 font-bold uppercase">
-                    {activeRide.status === "en_camino" ? "Destino final:" : "Punto de recogida:"}
+            {/* CONTENEDOR UNIFICADO: FOTO, NOMBRE, DIRECCIÓN Y BOTONES DE LLAMADA/CHAT */}
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/90 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                {activeRide.client?.avatar_url ? (
+                  <img
+                    src={activeRide.client.avatar_url}
+                    alt="Foto Pasajero"
+                    className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                    {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-black text-slate-900 truncate">
+                    {activeRide.client?.full_name || "Pasajero Traigo"}
                   </p>
-                  <p className="font-extrabold text-slate-900 text-xs">
-                    {activeRide.status === "en_camino" ? activeRide.dropoff_address : activeRide.pickup_address}
+                  <p className="text-[11px] text-slate-500 font-medium truncate flex items-center gap-1 mt-0.5">
+                    <MapPin className="w-3 h-3 text-emerald-600 shrink-0 inline" />
+                    <span className="truncate">
+                      {activeRide.status === "en_camino"
+                        ? activeRide.dropoff_address
+                        : activeRide.pickup_address && !activeRide.pickup_address.toLowerCase().includes("ubicación gps del cliente")
+                        ? activeRide.pickup_address
+                        : "Punto de recogida"}
+                    </span>
                   </p>
                 </div>
               </div>
 
-              {/* Pasajero con botones de acción: Llamar y Mensaje IN-APP */}
-              <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  {activeRide.client?.avatar_url ? (
-                    <img
-                      src={activeRide.client.avatar_url}
-                      alt="Foto"
-                      className="w-9 h-9 rounded-full object-cover border border-slate-200"
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center">
-                      {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-[12px] font-black text-slate-900">
-                      {activeRide.client?.full_name || "Pasajero Traigo"}
-                    </p>
-                    <p className="text-[10px] text-slate-500 font-semibold">{activeRide.pickup_address}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* Cuadrito de Teléfono */}
-                  {activeRide.contact_phone && (
-                    <a
-                      href={`tel:${activeRide.contact_phone}`}
-                      className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-                      title="Llamar al pasajero"
-                    >
-                      <Phone className="w-4 h-4 text-slate-700" />
-                    </a>
-                  )}
-
-                  {/* Cuadrito de Mensaje (Abre el chat in-app directamente) */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveChatRide(activeRide);
-                      setActiveTab("messages");
-                    }}
-                    className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black text-white border border-slate-900 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-                    title="Abrir chat con el pasajero"
+              {/* Botones de acción directos a la derecha */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeRide.contact_phone && (
+                  <a
+                    href={`tel:${activeRide.contact_phone}`}
+                    className="tap h-9 w-9 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                    title="Llamar al pasajero"
                   >
-                    <MessageCircle className="w-4.5 h-4.5 text-white stroke-[2.2]" />
-                  </button>
-                </div>
+                    <Phone className="w-4 h-4 text-slate-700" />
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveChatRide(activeRide);
+                    setActiveTab("messages");
+                  }}
+                  className="tap h-9 w-9 rounded-xl bg-slate-900 hover:bg-black text-white border border-slate-900 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                  title="Abrir chat con el pasajero"
+                >
+                  <MessageCircle className="w-4 h-4 text-white stroke-[2.2]" />
+                </button>
               </div>
             </div>
 
