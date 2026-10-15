@@ -3056,18 +3056,18 @@ function CustomerView() {
               setViewingCart(true);
               setSheetSnap("full", true);
             }}
-            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),82px)] z-40 h-16 rounded-3xl bg-slate-900 hover:bg-black text-white shadow-float flex items-center justify-between px-5 transition-all duration-300"
+            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),82px)] z-50 h-16 rounded-3xl bg-slate-900 hover:bg-black text-white shadow-float flex items-center justify-between px-5 transition-all duration-300 cursor-pointer"
           >
             <span className="flex items-center gap-3">
               <span className="relative">
                 <ShoppingCart className="h-6 w-6" />
-                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-white text-slate-950 text-[11px] font-extrabold grid place-items-center shadow-xs">
+                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black grid place-items-center shadow-xs">
                   {cartCount}
                 </span>
               </span>
               <span className="font-bold text-[15px]">Ver carrito</span>
             </span>
-            <span id="cart-total" className="font-extrabold text-[15px] text-brand-400">{money(cartTotal)}</span>
+            <span id="cart-total" className="font-extrabold text-[15px] text-emerald-400">{money(cartTotal)}</span>
           </button>
         )}
 
@@ -4367,11 +4367,10 @@ function CustomerView() {
           />
         )}
 
-        {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA (ESTILO WHATSAPP SÓLIDO) */}
+        {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA */}
         <BottomNavBar
           activeTab={mode === "ride" ? "viajes" : "domicilios"}
           onTabChange={(tab) => handleModeChange(tab === "viajes" ? "ride" : "food")}
-          onOpenMenu={() => setDrawerOpen(true)}
           hasActiveRide={confirmState === "done"}
           hasActiveDelivery={!!activeFoodOrder}
         />

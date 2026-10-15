@@ -99,13 +99,17 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
       }`}
     >
-      {/* 1. ENCABEZADO Y BUSCADOR */}
-      <div className="flex items-center gap-2.5 mb-4">
+      {/* 1. ENCABEZADO Y BUSCADOR STICKY CON FONDO SÓLIDO */}
+      <div
+        className={`sticky top-0 z-20 flex items-center gap-2.5 pt-1 pb-3 mb-3 -mx-4 px-4 transition-colors ${
+          isDarkMode ? 'bg-slate-950' : 'bg-slate-50'
+        }`}
+      >
         <button
           type="button"
           onClick={onOpenMenu}
           className={`tap h-11 w-11 rounded-2xl grid place-items-center shadow-sm shrink-0 border cursor-pointer ${
-            isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-800'
+            isDarkMode ? 'bg-slate-900 border-slate-800 text-white hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'
           }`}
           aria-label="Abrir menú lateral"
         >
@@ -115,7 +119,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         </button>
 
         <div
-          className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border transition-all ${
+          className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border shadow-xs transition-all ${
             isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
           }`}
         >
