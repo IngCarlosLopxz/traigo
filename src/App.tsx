@@ -1698,6 +1698,7 @@ function CustomerView() {
       const rideFare = passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000;
 
       if (user) {
+        const activeCoords = userCoordsRef.current || userCoords;
         supabase.from("orders").insert({
           order_type: "motocarro",
           client_id: user.id,
@@ -1708,6 +1709,8 @@ function CustomerView() {
           status: "solicitado",
           amount: rideFare,
           payment_method: "efectivo",
+          pickup_lng: activeCoords ? activeCoords[0] : null,
+          pickup_lat: activeCoords ? activeCoords[1] : null,
         }).then(() => fetchOrders());
       }
 

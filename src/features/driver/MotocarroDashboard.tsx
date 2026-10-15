@@ -128,7 +128,29 @@ export const MotocarroDashboard: React.FC = () => {
   };
 
   // Viajes
-  const [activeRide, setActiveRide] = useState<Order | null>(null);
+  const [activeRide, setActiveRide] = useState<Order | null>(() => {
+    try {
+      const saved = localStorage.getItem("traigo_driver_active_ride");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const activeRideRef = useRef<Order | null>(activeRide);
+  const acceptedRideIdRef = useRef<string | null>(activeRide?.id || null);
+
+  const updateActiveRide = (ride: Order | null) => {
+    setActiveRide(ride);
+    activeRideRef.current = ride;
+    try {
+      if (ride) {
+        localStorage.setItem("traigo_driver_active_ride", JSON.stringify(ride));
+      } else {
+        localStorage.removeItem("traigo_driver_active_ride");
+      }
+    } catch {}
+  };
+
   const [actionLoading, setActionLoading] = useState<boolean>(false);
 
   // Alerta de nueva solicitud emergente
@@ -480,7 +502,6 @@ export const MotocarroDashboard: React.FC = () => {
   });
   const [showCustomFareInput, setShowCustomFareInput] = useState<boolean>(false);
   const [customOfferInput, setCustomOfferInput] = useState<string>("");
-  const [acceptedRideId, setAcceptedRideId] = useState<string | null>(null);
 
   // Marcadores y Rutas en el Mapa
   const passengerMarkerRef = useRef<Marker | null>(null);
@@ -526,11 +547,11 @@ export const MotocarroDashboard: React.FC = () => {
 
   // Determinar si estamos en solicitud de viaje (tarjeta de oferta/aceptar)
   const isStage1 =
-    !!incomingRide ||
-    (!!activeRide && activeRide.status === "solicitado") ||
-    (!!activeRide && activeRide.status === "confirmado" && acceptedRideId !== activeRide.id);
+    !activeRide
+      ? !!incomingRide
+      : activeRide.status === "solicitado";
 
-  const displayRide = incomingRide || activeRide;
+  const displayRide = activeRide || incomingRide;
 
   // Restaurar sheet a "mid" al cambiar de solicitud o etapa
   useEffect(() => {
@@ -639,14 +660,18 @@ export const MotocarroDashboard: React.FC = () => {
   const fetchDriverData = async () => {
     try {
       if (user) {
-        const { data: myRide } = await supabase
+        const { data: myRide, error: myRideErr } = await supabase
           .from("orders")
           .select("*, client:profiles!orders_client_id_fkey(*)")
           .eq("driver_id", user.id)
           .in("status", ["confirmado", "en_sitio", "en_camino"])
           .maybeSingle();
 
-        setActiveRide((myRide as Order) || null);
+        if (!myRideErr && myRide) {
+          updateActiveRide(myRide as Order);
+        } else if (!activeRideRef.current) {
+          updateActiveRide(null);
+        }
 
         const { data: finished } = await supabase
           .from("orders")
@@ -674,10 +699,16 @@ export const MotocarroDashboard: React.FC = () => {
 
       const pending = (requested as Order[]) || [];
 
-      if (isAvailable && !activeRide && pending.length > 0 && !incomingRide) {
-        setIncomingRide(pending[0]);
-        setCountdown(15);
-        playAlertBeep();
+      // No sobreescribir ni mostrar solicitudes si ya hay una carrera en curso
+      const currentActive = activeRideRef.current;
+      if (isAvailable && !currentActive && pending.length > 0 && !incomingRide) {
+        // Ignorar carreras que este conductor ya aceptó recientemente
+        const candidate = pending.find((p) => p.id !== acceptedRideIdRef.current);
+        if (candidate) {
+          setIncomingRide(candidate);
+          setCountdown(15);
+          playAlertBeep();
+        }
       }
     } catch (err) {
       console.error("Error al cargar datos del conductor:", err);
@@ -704,7 +735,7 @@ export const MotocarroDashboard: React.FC = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, isAvailable, activeRide]);
+  }, [user?.id, isAvailable]);
 
   // 3. Temporizador de 15s para solicitud entrante
   useEffect(() => {
@@ -769,14 +800,22 @@ export const MotocarroDashboard: React.FC = () => {
 
   const getPassengerCoords = (order: Order | null): [number, number] => {
     if (order?.pickup_lng && order?.pickup_lat) {
-      return [Number(order.pickup_lng), Number(order.pickup_lat)];
+      const lng = Number(order.pickup_lng);
+      const lat = Number(order.pickup_lat);
+      if (!isNaN(lng) && !isNaN(lat) && (lng !== 0 || lat !== 0)) {
+        return [lng, lat];
+      }
     }
     return [driverCoords[0] + 0.0052, driverCoords[1] + 0.0048];
   };
 
   const getDestinationCoords = (order: Order | null): [number, number] => {
     if (order?.dropoff_lng && order?.dropoff_lat) {
-      return [Number(order.dropoff_lng), Number(order.dropoff_lat)];
+      const lng = Number(order.dropoff_lng);
+      const lat = Number(order.dropoff_lat);
+      if (!isNaN(lng) && !isNaN(lat) && (lng !== 0 || lat !== 0)) {
+        return [lng, lat];
+      }
     }
     return [driverCoords[0] + 0.0120, driverCoords[1] + 0.0110];
   };
@@ -828,7 +867,12 @@ export const MotocarroDashboard: React.FC = () => {
   const drawStreetRoute = async (start: [number, number], end: [number, number]) => {
     if (!mapRef.current) return;
     const map = mapRef.current;
-    if (!map.isStyleLoaded()) return;
+    if (!map.isStyleLoaded()) {
+      map.once("load", () => {
+        drawStreetRoute(start, end);
+      });
+      return;
+    }
 
     try {
       ensureRouteLayers(map);
@@ -837,7 +881,7 @@ export const MotocarroDashboard: React.FC = () => {
 
       const source = map.getSource("driver-street-route") as any;
       if (source) {
-        if (coords && coords.length > 2) {
+        if (coords && coords.length >= 2) {
           source.setData({
             type: "Feature",
             properties: {},
@@ -942,7 +986,7 @@ export const MotocarroDashboard: React.FC = () => {
       const finalFare = selectedOfferFare || baseFare || 8000;
 
       // Actualización optimista inmediata para transición limpia sin parpadeos de mapa
-      const currentTarget = incomingRide?.id === rideId ? incomingRide : activeRide;
+      const currentTarget = (incomingRide && incomingRide.id === rideId) ? incomingRide : activeRide;
       if (currentTarget) {
         const optimisticOrder: Order = {
           ...currentTarget,
@@ -950,10 +994,22 @@ export const MotocarroDashboard: React.FC = () => {
           status: "confirmado",
           amount: finalFare,
         };
-        setActiveRide(optimisticOrder);
-        setAcceptedRideId(rideId);
+        acceptedRideIdRef.current = rideId;
+        updateActiveRide(optimisticOrder);
+
+        // Cancelar timer de 15s y ocultar solicitud entrante
+        setIncomingRide(null);
+        if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+
+        // Trazar inmediatamente la ruta vial y enfocar mapa
+        const pCoords = getPassengerCoords(optimisticOrder);
+        updatePassengerMarker(pCoords);
+        if (mapRef.current) {
+          await drawStreetRoute(driverCoords, pCoords);
+        }
+      } else {
+        setIncomingRide(null);
       }
-      setIncomingRide(null);
 
       const { error } = await supabase
         .from("orders")
@@ -965,23 +1021,22 @@ export const MotocarroDashboard: React.FC = () => {
         .eq("id", rideId);
 
       if (error) {
-        alert("Lo sentimos, este viaje ya fue tomado por otro conductor.");
-        setActiveRide(null);
-        setAcceptedRideId(null);
-        updatePassengerMarker(null);
-        clearStreetRoute();
+        console.warn("[Driver] Aviso al guardar confirmación en Supabase:", error);
       } else {
         await fetchDriverData();
       }
+    } catch (e) {
+      console.error("[Driver] Error en handleAcceptRideWithFare:", e);
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleRejectRide = () => {
+    acceptedRideIdRef.current = null;
     setIncomingRide(null);
     if (activeRide && isStage1) {
-      setActiveRide(null);
+      updateActiveRide(null);
     }
     updatePassengerMarker(null);
     clearStreetRoute();
@@ -997,24 +1052,34 @@ export const MotocarroDashboard: React.FC = () => {
         updateData.is_paid = true;
       }
 
+      const updatedOrder = { ...activeRide, ...updateData };
+
+      if (newStatus === "finalizado") {
+        setFinishedRide(activeRide);
+        setRatingModalOpen(true);
+        updatePassengerMarker(null);
+        clearStreetRoute();
+        updateActiveRide(null);
+        acceptedRideIdRef.current = null;
+      } else {
+        updateActiveRide(updatedOrder);
+        if (newStatus === "en_camino") {
+          // Al iniciar la carrera con el pasajero a bordo, trazar ruta al destino por las calles
+          const destCoords = getDestinationCoords(activeRide);
+          await drawStreetRoute(driverCoords, destCoords);
+        }
+      }
+
       const { error } = await supabase
         .from("orders")
         .update(updateData)
         .eq("id", activeRide.id);
 
       if (!error) {
-        if (newStatus === "finalizado") {
-          setFinishedRide(activeRide);
-          setRatingModalOpen(true);
-          updatePassengerMarker(null);
-          clearStreetRoute();
-        } else if (newStatus === "en_camino") {
-          // Al iniciar la carrera con el pasajero a bordo, trazar ruta al destino por las calles
-          const destCoords = getDestinationCoords(activeRide);
-          await drawStreetRoute(driverCoords, destCoords);
-        }
         await fetchDriverData();
       }
+    } catch (e) {
+      console.error("[Driver] Error al actualizar estado del viaje:", e);
     } finally {
       setActionLoading(false);
     }
@@ -1258,13 +1323,13 @@ export const MotocarroDashboard: React.FC = () => {
   // Actualizar marcador del pasajero y ruta por las calles según el estado del viaje
   useEffect(() => {
     if (!mapRef.current) return;
-    const current = incomingRide || activeRide;
+    const current = activeRide || incomingRide;
 
     if (current && activeTab === "map") {
       const pCoords = getPassengerCoords(current);
       updatePassengerMarker(pCoords);
 
-      const isAccepted = !isStage1;
+      const isAccepted = !isStage1 && !!activeRide;
       if (isAccepted) {
         if (current.status === "en_camino") {
           const destCoords = getDestinationCoords(current);
