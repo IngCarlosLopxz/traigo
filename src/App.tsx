@@ -1182,7 +1182,7 @@ function CustomerView() {
       return {
         full: 0,
         mid: 0,
-        peek: status === "done" ? 180 : 130,
+        peek: status === "done" ? 110 : 80,
       };
     } else {
       // En modo comida el catálogo se expande hasta el 85vh
@@ -1670,7 +1670,7 @@ function CustomerView() {
           order_type: "motocarro",
           client_id: user.id,
           description: `Viaje en Motocarro (${passengers === "more" ? "+2 personas" : `${passengers} persona`})`,
-          pickup_address: "Ubicación GPS del cliente",
+          pickup_address: "Punto de recogida",
           dropoff_address: "Destino solicitado",
           contact_phone: profile?.phone || "300 123 4567",
           status: "solicitado",

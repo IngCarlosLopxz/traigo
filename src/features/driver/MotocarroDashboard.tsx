@@ -174,7 +174,7 @@ export const MotocarroDashboard: React.FC = () => {
   const getDriverSheetSnaps = () => {
     return {
       mid: 0,
-      peek: 160,
+      peek: 110,
     };
   };
 
@@ -1091,10 +1091,12 @@ export const MotocarroDashboard: React.FC = () => {
             </div>
 
             {/* UBICACIÓN: ÚNICAMENTE PUNTO DE RECOGIDA (ORIGEN) */}
-            <div className="flex items-start gap-2.5 py-1">
+            <div className="flex items-start gap-2.5 py-0.5">
               <MapPin className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
               <p className="font-extrabold text-slate-900 text-sm leading-snug">
-                {displayRide.pickup_address}
+                {displayRide.pickup_address && !displayRide.pickup_address.toLowerCase().includes("ubicación gps del cliente")
+                  ? displayRide.pickup_address
+                  : "Punto de recogida del pasajero"}
               </p>
             </div>
 
