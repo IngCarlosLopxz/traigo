@@ -44,7 +44,6 @@ import {
   ShoppingCart,
   CircleCheck,
   Sparkles,
-  Menu,
   Users,
   Phone,
   MessageSquare,
@@ -1901,20 +1900,84 @@ function CustomerView() {
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
-        {/* ENCABEZADO FLOTANTE */}
+        {/* ENCABEZADO FLOTANTE: DIV DE PEDIR VIAJE COMPACTO ARRIBA */}
         <header className="absolute top-0 inset-x-0 z-30 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          <div className="flex items-center gap-2.5 pointer-events-auto">
-            {/* Botón Menú Usuario (Tres rayas a la izquierda) */}
-            <button
-              id="btn-menu"
-              onClick={() => setDrawerOpen(true)}
-              className={`tap shrink-0 h-12 w-12 rounded-full shadow-float grid place-items-center cursor-pointer transition-colors ${
-                isDarkMode ? "bg-slate-800 text-white border border-slate-700" : "bg-white text-slate-800 border border-slate-200/80"
-              }`}
-              aria-label="Menú de navegación"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+          <div className="flex flex-col gap-2 pointer-events-auto">
+            {/* Tarjeta flotante compacta de Pedir Viaje en la parte de arriba */}
+            {mode === "ride" && confirmState !== "done" && (
+              <div
+                className={`w-full p-2.5 rounded-3xl shadow-float border transition-colors ${
+                  isDarkMode
+                    ? "bg-slate-900/95 border-slate-800 text-white shadow-[0_12px_36px_rgba(0,0,0,0.5)]"
+                    : "bg-white/95 border-slate-200/90 text-slate-900 shadow-[0_12px_36px_rgba(15,23,42,0.14)]"
+                }`}
+              >
+                {/* Selector de personas compacto */}
+                <div className="flex gap-1.5 mb-2">
+                  {[
+                    { id: "1", label: "1 persona" },
+                    { id: "2", label: "2 personas" },
+                    { id: "more", label: "+2 personas" },
+                  ].map((tab) => {
+                    const on = passengers === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        disabled={confirmState === "loading"}
+                        onClick={() => {
+                          setPassengers(tab.id as any);
+                          showToast(`Pasajeros: ${tab.label}`);
+                        }}
+                        className={`tap flex-1 flex items-center justify-center gap-1 h-8 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                          on
+                            ? isDarkMode
+                              ? "bg-emerald-500 text-slate-950 shadow-xs"
+                              : "bg-slate-950 text-white shadow-xs"
+                            : isDarkMode
+                            ? "bg-slate-800/80 text-slate-300 hover:bg-slate-800"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        <Users className="h-3 w-3" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Botón Pedir Viaje Compacto */}
+                <button
+                  id="btn-confirm"
+                  type="button"
+                  onClick={handleConfirmClick}
+                  disabled={confirmState === "loading"}
+                  className={`tap w-full h-11 rounded-2xl text-[13px] font-black shadow-md flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] cursor-pointer ${
+                    confirmState === "loading"
+                      ? isDarkMode
+                        ? "bg-slate-800 text-slate-400"
+                        : "bg-slate-800 text-white"
+                      : isDarkMode
+                      ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20"
+                      : "bg-slate-950 hover:bg-black text-white"
+                  }`}
+                >
+                  {confirmState === "loading" ? (
+                    <>
+                      <svg className="h-4 w-4 animate-spin text-brand-400" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".3" strokeWidth="3" />
+                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                      </svg>
+                      <span>Buscando conductor cercano…</span>
+                    </>
+                  ) : (
+                    <span>
+                      Pedir viaje · {money(passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000)}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
@@ -1934,7 +1997,7 @@ function CustomerView() {
               : "bg-white text-slate-800 hover:bg-slate-50"
           }`}
           style={{
-            bottom: confirmState === "done" && mode === "ride" ? "265px" : mode === "ride" ? "170px" : "54%"
+            bottom: confirmState === "done" && mode === "ride" ? "265px" : "88px"
           }}
           aria-label="Mi ubicación real"
           title={
@@ -1956,16 +2019,17 @@ function CustomerView() {
         )}
 
         {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
-        <motion.div
-          ref={sheetRef}
-          id="sheet"
-          style={{
-            y: sheetY,
-          }}
-          className={`absolute inset-x-0 bottom-0 z-20 rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden transition-colors ${
-            isDarkMode ? "bg-slate-900 text-slate-100 border-t border-slate-800" : "bg-white text-slate-900"
-          }`}
-        >
+        {(mode === "food" || (mode === "ride" && confirmState === "done")) && (
+          <motion.div
+            ref={sheetRef}
+            id="sheet"
+            style={{
+              y: sheetY,
+            }}
+            className={`absolute inset-x-0 bottom-0 z-20 rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden transition-colors ${
+              isDarkMode ? "bg-slate-900 text-slate-100 border-t border-slate-800" : "bg-white text-slate-900"
+            }`}
+          >
           {/* DRAG HANDLE: DENTRO del contenedor principal con flexbox centrado y padding superior */}
           <motion.div
             id="sheet-handle"
@@ -2007,74 +2071,6 @@ function CustomerView() {
             {/* ============================================================== */}
             {mode === "ride" && (
               <div className="fade-in">
-                
-                {/* ESTADO A: ANTES DE ENCONTRAR CONDUCTOR (SOLO PERSONAS Y PEDIR VIAJE) */}
-                {confirmState !== "done" && (
-                  <div className="space-y-2.5">
-                    {/* Pestañas de personas */}
-                    <div className="flex gap-2">
-                      {[
-                        { id: "1", label: "1 persona" },
-                        { id: "2", label: "2 personas" },
-                        { id: "more", label: "Más de 2" },
-                      ].map((tab) => {
-                        const on = passengers === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            disabled={confirmState === "loading"}
-                            onClick={() => {
-                              setPassengers(tab.id as any);
-                              showToast(`Pasajeros: ${tab.label}`);
-                            }}
-                            className={`tap flex-1 flex items-center justify-center gap-1.5 h-11 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
-                              on
-                                ? isDarkMode
-                                  ? "bg-emerald-500 text-slate-950 font-black shadow-soft"
-                                  : "bg-slate-900 text-white shadow-soft"
-                                : isDarkMode
-                                ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                            }`}
-                          >
-                            <Users className="h-3.5 w-3.5" />
-                            <span>{tab.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* BOTÓN PEDIR VIAJE CON TARIFA */}
-                    <button
-                      id="btn-confirm"
-                      onClick={handleConfirmClick}
-                      disabled={confirmState === "loading"}
-                      className={`tap w-full h-14 rounded-2xl text-[16px] font-extrabold shadow-float flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] cursor-pointer ${
-                        confirmState === "loading"
-                          ? isDarkMode
-                            ? "bg-slate-800 text-slate-400"
-                            : "bg-slate-800 text-white"
-                          : isDarkMode
-                          ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow-lg shadow-emerald-500/25"
-                          : "bg-slate-900 hover:bg-slate-800 text-white"
-                      }`}
-                    >
-                      {confirmState === "loading" ? (
-                        <>
-                          <svg className="h-5 w-5 animate-spin text-brand-400" viewBox="0 0 24 24" fill="none">
-                            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".3" strokeWidth="3" />
-                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                          </svg>
-                          <span>Buscando conductor cercano…</span>
-                        </>
-                      ) : (
-                        <span>
-                          Pedir viaje · {money(passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000)}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                )}
 
                 {/* ESTADO B: CONDUCTOR ACEPTÓ EL VIAJE (EL PANEL SUBE Y MUESTRA SUS DATOS) */}
                 {confirmState === "done" && (
@@ -3047,6 +3043,7 @@ function CustomerView() {
 
           </div>
         </motion.div>
+        )}
 
         {/* PILL / BARRA DEL CARRITO (CARGA EL CARRITO DENTRO DEL PANEL) */}
         {cartCount > 0 && mode === "food" && !viewingCart && (
@@ -4371,6 +4368,7 @@ function CustomerView() {
         <BottomNavBar
           activeTab={mode === "ride" ? "viajes" : "domicilios"}
           onTabChange={(tab) => handleModeChange(tab === "viajes" ? "ride" : "food")}
+          onOpenMenu={() => setDrawerOpen(true)}
           hasActiveRide={confirmState === "done"}
           hasActiveDelivery={!!activeFoodOrder}
         />

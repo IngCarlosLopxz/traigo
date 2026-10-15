@@ -47,7 +47,7 @@ interface DomiciliosViewProps {
   cartItems: { [id: string]: number };
   likedDishes: { [id: string]: boolean };
   onToggleLike: (dishId: string, e: React.MouseEvent) => void;
-  onOpenMenu: () => void;
+  onOpenMenu?: () => void;
 }
 
 export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
@@ -64,7 +64,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   cartItems,
   likedDishes,
   onToggleLike,
-  onOpenMenu,
 }) => {
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
 
@@ -105,18 +104,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
           isDarkMode ? 'bg-slate-950' : 'bg-slate-50'
         }`}
       >
-        <button
-          type="button"
-          onClick={onOpenMenu}
-          className={`tap h-11 w-11 rounded-2xl grid place-items-center shadow-sm shrink-0 border cursor-pointer ${
-            isDarkMode ? 'bg-slate-900 border-slate-800 text-white hover:bg-slate-800' : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'
-          }`}
-          aria-label="Abrir menú lateral"
-        >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
 
         <div
           className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border shadow-xs transition-all ${
