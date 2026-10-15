@@ -299,14 +299,6 @@ export const MotocarroDashboard: React.FC = () => {
     }
   };
 
-  const handleRequestAllPermissions = async () => {
-    await requestLocationPermission();
-    await requestNotificationPermission();
-    await requestCameraPermission();
-    await requestMicPermission();
-    await requestBackgroundPermission();
-  };
-
   // ==============================================================
   // ESTADOS DEL CHAT NATIVO IN-APP (SIN REDIRIGIR A OTRA PANTALLA)
   // ==============================================================
@@ -2362,15 +2354,6 @@ export const MotocarroDashboard: React.FC = () => {
                       </p>
                     </div>
 
-                    {/* Botón para solicitar todos los permisos al celular en un solo toque */}
-                    <button
-                      type="button"
-                      onClick={handleRequestAllPermissions}
-                      className="tap w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft transition-all cursor-pointer"
-                    >
-                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                      <span>Activar y Solicitar Todos los Permisos al Celular</span>
-                    </button>
 
                     <div className="space-y-2.5">
                       {/* Permiso de Sonido y Alertas */}
