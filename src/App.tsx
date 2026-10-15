@@ -871,6 +871,16 @@ function CustomerView() {
   ]);
   const [chatInput, setChatInput] = useState<string>("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollCustomerChatToBottom = (smooth = true) => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      });
+    }
+  };
 
   // Estado del Bottom Sheet y arrastre fluido con framer-motion y Snap Points reales
   const [snap, setSnap] = useState<SheetSnap>("mid");
@@ -1244,12 +1254,14 @@ function CustomerView() {
     return () => window.removeEventListener("resize", onResize);
   }, [mode, confirmState, pendingFoodOrder]);
 
-  // Auto-scroll del chat al nuevo mensaje
+  // Auto-scroll del chat al nuevo mensaje sin bloquear el scroll hacia arriba
   useEffect(() => {
-    if (chatOpen && chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
+    if (chatOpen) {
+      setTimeout(() => {
+        scrollCustomerChatToBottom(false);
+      }, 40);
     }
-  }, [chatMessages, chatOpen]);
+  }, [chatOpen]);
 
   // Actualizar fuentes de rutas en el mapa cuando cambie la posición del usuario
   const updateMapRoutes = async (map: Map, coords: [number, number]) => {
@@ -1788,20 +1800,24 @@ function CustomerView() {
     setSheetSnap("mid", true);
   };
 
-  // Enviar mensaje en el chat
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
+  // Enviar mensaje en el chat (formulario o chips rápidos)
+  const handleSendMessage = (e?: React.FormEvent, textToSend?: string) => {
+    if (e) e.preventDefault();
+    const text = (textToSend || chatInput).trim();
+    if (!text) return;
 
     const newMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: "user",
-      text: chatInput.trim(),
+      text,
       time: "Ahora",
     };
 
     setChatMessages((prev) => [...prev, newMsg]);
     setChatInput("");
+    setTimeout(() => {
+      scrollCustomerChatToBottom(true);
+    }, 40);
 
     setTimeout(() => {
       setChatMessages((prev) => [
@@ -1813,6 +1829,9 @@ function CustomerView() {
           time: "Ahora",
         },
       ]);
+      setTimeout(() => {
+        scrollCustomerChatToBottom(true);
+      }, 40);
     }, 1800);
   };
 
@@ -3094,10 +3113,14 @@ function CustomerView() {
               </button>
             </div>
 
-            {/* Mensajes del Chat */}
-            <div className={`flex-1 overflow-y-auto p-4 space-y-3 ${
-              isDarkMode ? "bg-slate-950" : "bg-[#f8fafc]"
-            }`}>
+            {/* Mensajes del Chat con scroll nativo bidireccional y min-h-0 */}
+            <div
+              ref={chatContainerRef}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y p-4 space-y-3 select-text ${
+                isDarkMode ? "bg-slate-950" : "bg-[#f8fafc]"
+              }`}
+              style={{ WebkitOverflowScrolling: "touch" }}
+            >
               <div className="text-center my-2">
                 <span className={`text-[11px] font-bold px-3 py-1 rounded-full shadow-2xs ${
                   isDarkMode ? "bg-slate-900 text-slate-400" : "bg-white text-slate-400"
@@ -3114,7 +3137,7 @@ function CustomerView() {
                     className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-[13px] font-medium leading-relaxed ${
+                      className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-[13px] font-medium leading-relaxed select-text ${
                         isUser
                           ? isDarkMode
                             ? "bg-emerald-600 text-white rounded-br-xs shadow-soft"
@@ -3133,10 +3156,38 @@ function CustomerView() {
               <div ref={chatEndRef} />
             </div>
 
+            {/* Chips de Respuestas Rápidas para el Pasajero (diseño compacto, sin cortarse) */}
+            <div className={`shrink-0 w-full py-2.5 px-3 border-t overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain ${
+              isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
+            }`}>
+              <div className="flex items-center gap-1.5 whitespace-nowrap min-w-max pr-6">
+                {[
+                  "¡Ya salgo!",
+                  "Estoy afuera",
+                  "¿Cuánto tardas?",
+                  "Voy bajando",
+                  "Listo, gracias",
+                ].map((chip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSendMessage(undefined, chip)}
+                    className={`tap inline-flex items-center shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer shadow-2xs ${
+                      isDarkMode
+                        ? "bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 border-slate-700"
+                        : "bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 border-slate-200/80"
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Input para responder */}
             <form
-              onSubmit={handleSendMessage}
-              className={`p-3 border-t flex items-center gap-2 pb-[max(env(safe-area-inset-bottom),12px)] ${
+              onSubmit={(e) => handleSendMessage(e)}
+              className={`shrink-0 p-3 border-t flex items-center gap-2 pb-[max(env(safe-area-inset-bottom),12px)] ${
                 isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
               }`}
             >
@@ -3145,7 +3196,7 @@ function CustomerView() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Escribe un mensaje…"
-                className={`flex-1 h-12 rounded-2xl px-4 text-sm font-semibold outline-none ${
+                className={`flex-1 h-12 rounded-2xl px-4 text-sm font-semibold outline-none select-text ${
                   isDarkMode
                     ? "bg-slate-800 text-white placeholder:text-slate-400 border border-slate-700"
                     : "bg-slate-100 text-slate-900 placeholder:text-slate-400"

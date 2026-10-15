@@ -406,6 +406,25 @@ export const MotocarroDashboard: React.FC = () => {
     ],
   });
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollChatToBottom = (smooth = true) => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (activeChatRide) {
+      setTimeout(() => {
+        scrollChatToBottom(false);
+      }, 40);
+    }
+  }, [activeChatRide?.id]);
+
   const [hasUnreadMessages, setHasUnreadMessages] = useState<boolean>(false);
 
   // Registrar llamada saliente con el pasajero
@@ -518,8 +537,8 @@ export const MotocarroDashboard: React.FC = () => {
     }));
     setChatInput("");
     setTimeout(() => {
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 50);
+      scrollChatToBottom(true);
+    }, 40);
   };
 
   // ==============================================================
@@ -2053,154 +2072,13 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ============================================================== */}
         {/* VISTA SUPERIOR: LISTA DE CHATS NATIVA Y CONVERSACIÓN IN-APP   */}
         {/* ============================================================== */}
-        {activeTab === "messages" && (
+        {/* ============================================================== */}
+        {/* PESTAÑA DE MENSAJES (LISTA DE CHATS Y REGISTRO DE LLAMADAS)    */}
+        {/* ============================================================== */}
+        {activeTab === "messages" && !activeChatRide && (
           <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 animate-in fade-in duration-150">
-            {activeChatRide ? (
-              /* VISTA DE CONVERSACIÓN DE CHAT IN-APP (SIN REDIRIGIR A OTRA APP) */
-              <div className="flex-1 flex flex-col bg-slate-50">
-                {/* Cabecera del chat con botón de retroceso a la lista */}
-                <div className="bg-white px-4 py-3 border-b border-gray-100 flex items-center justify-between shadow-2xs">
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveChatRide(null)}
-                      className="tap p-2 -ml-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors cursor-pointer"
-                      aria-label="Volver a los mensajes"
-                    >
-                      <ArrowLeft className="w-5 h-5" />
-                    </button>
-
-                    <div className="relative">
-                      {activeChatRide.client?.avatar_url ? (
-                        <img
-                          src={activeChatRide.client.avatar_url}
-                          alt="Avatar"
-                          className="w-10 h-10 rounded-full object-cover border border-gray-200"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm shadow-2xs">
-                          {(activeChatRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
-                    </div>
-
-                    <div>
-                      <h4 className="font-extrabold text-sm text-gray-900 leading-tight">
-                        {activeChatRide.client?.full_name || "Pasajero Traigo"}
-                      </h4>
-                      <p className="text-[11px] text-emerald-600 font-bold truncate max-w-[170px] flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
-                        <span className="truncate">{activeChatRide.pickup_address}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {activeChatRide.contact_phone && (
-                      <a
-                        href={`tel:${activeChatRide.contact_phone}`}
-                        onClick={() => handleLogPhoneCall(activeChatRide)}
-                        className="tap h-9 w-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
-                        title="Llamar al pasajero"
-                      >
-                        <Phone className="w-4 h-4 text-emerald-600" />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => confirmDeleteChatPermanently(activeChatRide)}
-                      className="tap h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 grid place-items-center transition-colors cursor-pointer"
-                      title="Eliminar chat permanentemente"
-                      aria-label="Eliminar chat permanentemente"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Área de mensajes con burbujas */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                  <div className="text-center my-1">
-                    <span className="text-[10px] font-bold text-gray-400 bg-white border border-gray-200 px-3 py-1 rounded-full shadow-2xs">
-                      Chat directo de carrera • Traigo
-                    </span>
-                  </div>
-
-                  {(conversationMessages[activeChatRide.id] || conversationMessages.default || []).map((msg) => {
-                    const isDriver = msg.sender === "driver";
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${isDriver ? "items-end" : "items-start"}`}
-                      >
-                        <div
-                          className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xs ${
-                            isDriver
-                              ? "bg-slate-900 text-white rounded-br-xs"
-                              : "bg-white text-gray-800 border border-gray-200 rounded-bl-xs"
-                          }`}
-                        >
-                          <p>{msg.text}</p>
-                        </div>
-                        <span className="text-[9px] text-gray-400 mt-1 px-1 font-bold">
-                          {msg.time}
-                        </span>
-                      </div>
-                    );
-                  })}
-                  <div ref={chatEndRef} />
-                </div>
-
-                {/* Chips de Respuestas Rápidas para el Conductor */}
-                <div className="px-3 py-2 border-t border-gray-100 bg-white flex gap-1.5 overflow-x-auto no-scrollbar">
-                  {[
-                    "¡Ya llegué al punto!",
-                    "Voy en camino, llego en 2 min",
-                    "¿Dónde estás exactamente?",
-                    "Hay tráfico, llego en breve",
-                  ].map((chip, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleSendDriverMessage(chip)}
-                      className="tap shrink-0 px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold border border-gray-200 cursor-pointer transition-colors"
-                    >
-                      {chip}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Input de Texto y Botón Enviar */}
-                <div className="p-3 border-t border-gray-100 bg-white flex items-center gap-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleSendDriverMessage();
-                    }}
-                    className="flex items-center gap-2 w-full"
-                  >
-                    <input
-                      type="text"
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      placeholder="Escribe un mensaje al pasajero..."
-                      className="flex-1 bg-gray-100 border border-transparent focus:border-gray-300 text-xs text-gray-900 rounded-2xl px-4 py-2.5 outline-none font-medium placeholder-gray-400 focus:bg-white transition-all"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!chatInput.trim()}
-                      className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-40 text-white grid place-items-center shadow-soft cursor-pointer transition-all shrink-0"
-                      aria-label="Enviar mensaje"
-                    >
-                      <Send className="h-4 w-4 text-white" />
-                    </button>
-                  </form>
-                </div>
-              </div>
-            ) : (
-              /* LISTA CON SUB-PESTAÑAS: CHATS Y REGISTRO DE LLAMADAS */
-              <div className="flex-1 flex flex-col overflow-hidden">
+            {/* LISTA CON SUB-PESTAÑAS: CHATS Y REGISTRO DE LLAMADAS */}
+            <div className="flex-1 flex flex-col overflow-hidden">
                 {/* SELECTOR DE SUB-PESTAÑAS TIPO PÍLDORAS / CHIPS (WHATSAPP STYLE) */}
                 <div className="bg-white border-b border-gray-100 shrink-0">
                   <div className="flex items-center overflow-x-auto no-scrollbar gap-2 py-2 px-4">
@@ -2524,7 +2402,161 @@ export const MotocarroDashboard: React.FC = () => {
                   </div>
                 )}
               </div>
-            )}
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* VISTA DEL CHAT INDIVIDUAL (PANTALLA COMPLETA CON SCROLL FLUIDO)*/}
+        {/* ============================================================== */}
+        {activeChatRide && (
+          <div className="absolute inset-0 z-50 bg-slate-50 flex flex-col overflow-hidden select-text animate-in fade-in duration-150">
+            {/* Cabecera del chat con botón de retroceso a la lista */}
+            <div className="bg-white px-4 py-3 pt-[max(env(safe-area-inset-top),14px)] border-b border-gray-100 flex items-center justify-between shadow-2xs shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveChatRide(null)}
+                  className="tap p-2 -ml-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors cursor-pointer shrink-0"
+                  aria-label="Volver a los mensajes"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+
+                <div className="relative shrink-0">
+                  {activeChatRide.client?.avatar_url ? (
+                    <img
+                      src={activeChatRide.client.avatar_url}
+                      alt="Avatar"
+                      className="w-10 h-10 rounded-full object-cover border border-gray-200"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm shadow-2xs">
+                      {(activeChatRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-extrabold text-sm text-gray-900 leading-tight truncate">
+                    {activeChatRide.client?.full_name || "Pasajero Traigo"}
+                  </h4>
+                  <p className="text-[11px] text-emerald-600 font-bold truncate flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span className="truncate">{activeChatRide.pickup_address}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                {activeChatRide.contact_phone && (
+                  <a
+                    href={`tel:${activeChatRide.contact_phone}`}
+                    onClick={() => handleLogPhoneCall(activeChatRide)}
+                    className="tap h-9 w-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
+                    title="Llamar al pasajero"
+                  >
+                    <Phone className="w-4 h-4 text-emerald-600" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => confirmDeleteChatPermanently(activeChatRide)}
+                  className="tap h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 grid place-items-center transition-colors cursor-pointer"
+                  title="Eliminar chat permanentemente"
+                  aria-label="Eliminar chat permanentemente"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Área de mensajes con scroll nativo fluido y libre hacia arriba y abajo */}
+            <div
+              ref={chatContainerRef}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y p-4 space-y-3"
+              style={{ WebkitOverflowScrolling: "touch" }}
+            >
+              <div className="text-center my-1">
+                <span className="text-[10px] font-bold text-gray-400 bg-white border border-gray-200 px-3 py-1 rounded-full shadow-2xs">
+                  Chat directo de carrera • Traigo
+                </span>
+              </div>
+
+              {(conversationMessages[activeChatRide.id] || conversationMessages.default || []).map((msg) => {
+                const isDriver = msg.sender === "driver";
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${isDriver ? "items-end" : "items-start"}`}
+                  >
+                    <div
+                      className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xs select-text ${
+                        isDriver
+                          ? "bg-slate-900 text-white rounded-br-xs"
+                          : "bg-white text-gray-800 border border-gray-200 rounded-bl-xs"
+                      }`}
+                    >
+                      <p>{msg.text}</p>
+                    </div>
+                    <span className="text-[9px] text-gray-400 mt-1 px-1 font-bold">
+                      {msg.time}
+                    </span>
+                  </div>
+                );
+              })}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Chips de Respuestas Rápidas para el Conductor (diseño compacto, sin cortarse) */}
+            <div className="shrink-0 w-full bg-white border-t border-gray-100 py-2.5 px-3 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain">
+              <div className="flex items-center gap-1.5 whitespace-nowrap min-w-max pr-6">
+                {[
+                  "¡Ya llegué!",
+                  "Voy en camino",
+                  "Llego en 2 min",
+                  "¿Dónde estás?",
+                  "Hay tráfico",
+                  "Listo, gracias",
+                ].map((chip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSendDriverMessage(chip)}
+                    className="tap inline-flex items-center shrink-0 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 text-[11px] font-bold border border-slate-200/80 cursor-pointer transition-colors shadow-2xs"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Input de Texto y Botón Enviar */}
+            <div className="shrink-0 p-3 border-t border-gray-100 bg-white flex items-center gap-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSendDriverMessage();
+                }}
+                className="flex items-center gap-2 w-full"
+              >
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Escribe un mensaje al pasajero..."
+                  className="flex-1 bg-gray-100 border border-transparent focus:border-gray-300 text-xs text-gray-900 rounded-2xl px-4 py-2.5 outline-none font-medium placeholder-gray-400 focus:bg-white transition-all select-text"
+                />
+                <button
+                  type="submit"
+                  disabled={!chatInput.trim()}
+                  className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-40 text-white grid place-items-center shadow-soft cursor-pointer transition-all shrink-0"
+                  aria-label="Enviar mensaje"
+                >
+                  <Send className="h-4 w-4 text-white" />
+                </button>
+              </form>
+            </div>
           </div>
         )}
 
