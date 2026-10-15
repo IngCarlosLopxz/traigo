@@ -1560,10 +1560,8 @@ export const MotocarroDashboard: React.FC = () => {
                 onClick={() => handleAcceptRideWithFare(displayRide.id)}
                 className="tap h-12 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                {actionLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
-                ) : (
-                  <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
+                {actionLoading && (
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
                 )}
                 <span>Aceptar Viaje</span>
               </button>
@@ -1588,15 +1586,29 @@ export const MotocarroDashboard: React.FC = () => {
             {/* Botón flotante de ubicación: anclado directamente justo encima del Bottom Sheet */}
             <button
               type="button"
-              onClick={() => {
-                if (mapRef.current) {
-                  mapRef.current.flyTo({ center: driverCoords, zoom: 16 });
-                }
-              }}
-              title="Centrar en mi ubicación"
-              className="tap absolute -top-14 right-3.5 z-30 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200/90 grid place-items-center cursor-pointer transition-transform active:scale-95"
+              id="driver-btn-gps-active"
+              onClick={handleRecenter}
+              disabled={locateState === "loading"}
+              className={`tap absolute -top-14 right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+                locateState === "success"
+                  ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
+                  : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
+              }`}
+              title={
+                locateState === "loading"
+                  ? "Detectando ubicación..."
+                  : locateState === "success"
+                  ? "Ubicación enfocada"
+                  : "Centrar en mi ubicación"
+              }
             >
-              <Navigation className="w-5 h-5 text-emerald-600" />
+              {locateState === "loading" ? (
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+              ) : locateState === "success" ? (
+                <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
+              ) : (
+                <LocateFixed className="h-5 w-5 text-emerald-600" />
+              )}
             </button>
 
             {/* Contenedor de la tarjeta con scroll interno */}
