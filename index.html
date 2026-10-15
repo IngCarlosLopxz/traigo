@@ -14,6 +14,9 @@
       try {
         if (localStorage.getItem("traigo_theme") === "dark") {
           document.documentElement.classList.add("dark");
+        } else {
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", "#ffffff");
         }
       } catch (e) {}
     </script>
