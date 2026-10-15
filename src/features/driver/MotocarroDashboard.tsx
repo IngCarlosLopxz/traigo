@@ -44,6 +44,8 @@ import {
   BatteryCharging,
   Banknote,
   CreditCard,
+  Trash2,
+  PhoneOutgoing,
 } from "lucide-react";
 
 type DriverTab = "map" | "history" | "wallet" | "messages";
@@ -302,6 +304,43 @@ export const MotocarroDashboard: React.FC = () => {
   // ==============================================================
   // ESTADOS DEL CHAT NATIVO IN-APP (SIN REDIRIGIR A OTRA PANTALLA)
   // ==============================================================
+  type MessagesSubTab = "chats" | "calls";
+  const [messagesSubTab, setMessagesSubTab] = useState<MessagesSubTab>("chats");
+
+  interface DriverCallLog {
+    id: string;
+    rideId?: string;
+    passengerName: string;
+    passengerAvatar?: string;
+    phone: string;
+    type: "outgoing" | "incoming";
+    dateFormatted: string;
+    pickupAddress?: string;
+  }
+
+  // Chats eliminados permanentemente por el conductor (IDs de carreras)
+  const [deletedChatRideIds, setDeletedChatRideIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("traigo_deleted_chat_ids");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Modal para confirmar eliminación permanente de chat
+  const [chatToDelete, setChatToDelete] = useState<Order | null>(null);
+
+  // Registro de llamadas telefónicas
+  const [callLogs, setCallLogs] = useState<DriverCallLog[]>(() => {
+    try {
+      const saved = localStorage.getItem("traigo_driver_call_logs");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [chatSearch, setChatSearch] = useState<string>("");
   const [activeChatRide, setActiveChatRide] = useState<Order | null>(null);
   const [chatInput, setChatInput] = useState<string>("");
@@ -317,6 +356,88 @@ export const MotocarroDashboard: React.FC = () => {
   });
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [hasUnreadMessages, setHasUnreadMessages] = useState<boolean>(false);
+
+  // Registrar llamada saliente con el pasajero
+  const handleLogPhoneCall = (ride: {
+    id?: string;
+    client?: { full_name?: string; avatar_url?: string };
+    contact_phone?: string;
+    pickup_address?: string;
+  }) => {
+    if (!ride.contact_phone) return;
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+    const newLog: DriverCallLog = {
+      id: Date.now().toString(),
+      rideId: ride.id,
+      passengerName: ride.client?.full_name || "Pasajero Traigo",
+      passengerAvatar: ride.client?.avatar_url || "",
+      phone: ride.contact_phone,
+      type: "outgoing",
+      dateFormatted: `Hoy, ${timeStr}`,
+      pickupAddress: ride.pickup_address,
+    };
+    setCallLogs((prev) => {
+      const updated = [newLog, ...prev.filter((l) => l.id !== newLog.id)];
+      try {
+        localStorage.setItem("traigo_driver_call_logs", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
+
+  // Confirmar y ejecutar eliminación permanente de un chat
+  const confirmDeleteChatPermanently = (ride: Order) => {
+    setChatToDelete(ride);
+  };
+
+  const handleExecuteDeleteChat = () => {
+    if (!chatToDelete) return;
+    const rideId = chatToDelete.id;
+
+    setDeletedChatRideIds((prev) => {
+      const updated = Array.from(new Set([...prev, rideId]));
+      try {
+        localStorage.setItem("traigo_deleted_chat_ids", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    setConversationMessages((prev) => {
+      const copy = { ...prev };
+      delete copy[rideId];
+      return copy;
+    });
+
+    if (activeChatRide?.id === rideId) {
+      setActiveChatRide(null);
+    }
+
+    setChatToDelete(null);
+    setSaveSuccessMsg("✅ Chat eliminado permanentemente");
+    setTimeout(() => setSaveSuccessMsg(null), 3000);
+  };
+
+  // Eliminar un registro de llamada individual
+  const handleDeleteCallLog = (logId: string) => {
+    setCallLogs((prev) => {
+      const updated = prev.filter((l) => l.id !== logId);
+      try {
+        localStorage.setItem("traigo_driver_call_logs", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
+
+  // Vaciar todo el historial de llamadas
+  const handleClearAllCallLogs = () => {
+    if (window.confirm("¿Deseas vaciar todo el registro de llamadas?")) {
+      setCallLogs([]);
+      try {
+        localStorage.removeItem("traigo_driver_call_logs");
+      } catch {}
+    }
+  };
 
   useEffect(() => {
     if (incomingRide || activeRide) {
@@ -700,7 +821,7 @@ export const MotocarroDashboard: React.FC = () => {
       const coords = await fetchStreetRoute(start, end);
 
       const source = map.getSource("driver-street-route") as any;
-      if (source) {
+      if (source && coords && coords.length > 0) {
         source.setData({
           type: "Feature",
           properties: {},
@@ -1176,83 +1297,48 @@ export const MotocarroDashboard: React.FC = () => {
 
             {/* SEGMENTED CONTROL TABS (Mapa, Viajes, Ganancias, Mensajes) */}
             <div
-              className="relative flex-1 h-11 rounded-full bg-white/95 backdrop-blur-md shadow-float p-1 grid grid-cols-4 border border-slate-200/80"
+              className="relative flex-1 h-11 rounded-full bg-white/95 backdrop-blur-md shadow-float p-1 grid grid-cols-4 items-center border border-slate-200/80"
               role="tablist"
             >
-              {/* Pastilla deslizante animada */}
-              <div
-                className={`absolute top-1 bottom-1 w-[calc(25%-3px)] rounded-full bg-slate-900 shadow-md transition-transform duration-300 ease-out pointer-events-none ${
-                  activeTab === "map"
-                    ? "translate-x-0 left-1"
-                    : activeTab === "history"
-                    ? "translate-x-full left-1"
-                    : activeTab === "wallet"
-                    ? "translate-x-[200%] left-1"
-                    : "translate-x-[300%] left-1"
-                }`}
-              />
-
-              <button
-                type="button"
-                role="tab"
-                onClick={() => {
-                  setActiveChatRide(null);
-                  setActiveTab("map");
-                }}
-                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
-                  activeTab === "map" ? "text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <span>Mapa</span>
-                {!!displayRide && (
-                  <span className="absolute top-0.5 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse ring-1 ring-white" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                onClick={() => {
-                  setActiveChatRide(null);
-                  setActiveTab("history");
-                }}
-                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
-                  activeTab === "history" ? "text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Viajes
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                onClick={() => {
-                  setActiveChatRide(null);
-                  setActiveTab("wallet");
-                }}
-                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
-                  activeTab === "wallet" ? "text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Ganancias
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                onClick={() => {
-                  setActiveTab("messages");
-                  setHasUnreadMessages(false);
-                }}
-                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer relative ${
-                  activeTab === "messages" ? "text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <span>Mensajes</span>
-                {hasUnreadMessages && activeTab !== "messages" && (
-                  <span className="absolute top-0.5 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse ring-1 ring-white" />
-                )}
-              </button>
+              {[
+                { id: "map" as const, label: "Mapa" },
+                { id: "history" as const, label: "Viajes" },
+                { id: "wallet" as const, label: "Ganancias" },
+                { id: "messages" as const, label: "Mensajes" },
+              ].map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      if (tab.id !== "messages") setActiveChatRide(null);
+                      if (tab.id === "messages") setHasUnreadMessages(false);
+                      setActiveTab(tab.id);
+                    }}
+                    className={`relative z-10 w-full h-full flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer select-none text-center ${
+                      isActive ? "text-white" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeTopTabIndicator"
+                        transition={{ type: "spring", stiffness: 450, damping: 35 }}
+                        className="absolute inset-0 bg-slate-900 rounded-full shadow-md -z-10"
+                      />
+                    )}
+                    <span className="truncate">{tab.label}</span>
+                    {tab.id === "map" && !!displayRide && !isActive && (
+                      <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse ring-1 ring-white" />
+                    )}
+                    {tab.id === "messages" && hasUnreadMessages && !isActive && (
+                      <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse ring-1 ring-white" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* BOTÓN ON / OFF (Subido directamente arriba) */}
@@ -1654,6 +1740,7 @@ export const MotocarroDashboard: React.FC = () => {
                 {activeRide.contact_phone && (
                   <a
                     href={`tel:${activeRide.contact_phone}`}
+                    onClick={() => handleLogPhoneCall(activeRide)}
                     className="tap h-9 w-9 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                     title="Llamar al pasajero"
                   >
@@ -1854,15 +1941,27 @@ export const MotocarroDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {activeChatRide.contact_phone && (
-                    <a
-                      href={`tel:${activeChatRide.contact_phone}`}
-                      className="tap h-9 w-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
-                      title="Llamar al pasajero"
+                  <div className="flex items-center gap-1.5">
+                    {activeChatRide.contact_phone && (
+                      <a
+                        href={`tel:${activeChatRide.contact_phone}`}
+                        onClick={() => handleLogPhoneCall(activeChatRide)}
+                        className="tap h-9 w-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
+                        title="Llamar al pasajero"
+                      >
+                        <Phone className="w-4 h-4 text-emerald-600" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => confirmDeleteChatPermanently(activeChatRide)}
+                      className="tap h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 grid place-items-center transition-colors cursor-pointer"
+                      title="Eliminar chat permanentemente"
+                      aria-label="Eliminar chat permanentemente"
                     >
-                      <Phone className="w-4 h-4 text-emerald-600" />
-                    </a>
-                  )}
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Área de mensajes con burbujas */}
@@ -1945,156 +2044,376 @@ export const MotocarroDashboard: React.FC = () => {
                 </div>
               </div>
             ) : (
-              /* LISTA DE CONVERSACIONES (SIN FILTROS NI NÚMEROS TELEFÓNICOS) */
-              <div className="flex-1 overflow-y-auto">
-                {/* Buscador limpio sin pestañas de Todos, No leídos o Favoritos */}
-                <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-2.5 border-b border-gray-100 shadow-2xs">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={chatSearch}
-                      onChange={(e) => setChatSearch(e.target.value)}
-                      placeholder="Buscar por nombre o lugar..."
-                      className="w-full bg-gray-100 focus:bg-gray-50 border border-transparent focus:border-gray-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-gray-800 placeholder-gray-400 outline-none transition-all"
-                    />
-                    {chatSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setChatSearch("")}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+              /* LISTA CON SUB-PESTAÑAS: CHATS Y REGISTRO DE LLAMADAS */
+              <div className="flex-1 flex flex-col overflow-hidden">
+                {/* SELECTOR DE SUB-PESTAÑA (CHATS / LLAMADAS) */}
+                <div className="bg-white px-4 pt-3 pb-2 border-b border-gray-100 shrink-0">
+                  <div className="flex bg-slate-100 p-1 rounded-full w-full max-w-xs mx-auto">
+                    <button
+                      type="button"
+                      onClick={() => setMessagesSubTab("chats")}
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                        messagesSubTab === "chats"
+                          ? "bg-slate-900 text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Chats</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMessagesSubTab("calls")}
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                        messagesSubTab === "calls"
+                          ? "bg-slate-900 text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Llamadas</span>
+                      {callLogs.length > 0 && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                            messagesSubTab === "calls"
+                              ? "bg-slate-800 text-slate-200"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {callLogs.length}
+                        </span>
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                {/* Lista continua de chats con foto y nombre de la persona */}
-                <div className="divide-y divide-gray-100">
-                  {/* Carrera Activa */}
-                  {activeRide && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveChatRide(activeRide)}
-                      className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer group"
-                    >
-                      <div className="relative shrink-0">
-                        {activeRide.client?.avatar_url ? (
-                          <img
-                            src={activeRide.client.avatar_url}
-                            alt="Foto"
-                            className="w-12 h-12 rounded-full object-cover border border-slate-200"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-2xs">
-                            {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
+                {/* CONTENIDO SEGÚN LA SUB-PESTAÑA SELECCIONADA */}
+                {messagesSubTab === "chats" ? (
+                  <div className="flex-1 overflow-y-auto">
+                    {/* Buscador limpio de chats */}
+                    <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-2.5 border-b border-gray-100 shadow-2xs">
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={chatSearch}
+                          onChange={(e) => setChatSearch(e.target.value)}
+                          placeholder="Buscar por nombre o lugar..."
+                          className="w-full bg-gray-100 focus:bg-gray-50 border border-transparent focus:border-gray-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-gray-800 placeholder-gray-400 outline-none transition-all"
+                        />
+                        {chatSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setChatSearch("")}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Lista continua de chats (excluyendo eliminados permanentemente) */}
+                    <div className="divide-y divide-gray-100">
+                      {/* Carrera Activa (si no fue eliminada) */}
+                      {activeRide && !deletedChatRideIds.includes(activeRide.id) && (
+                        <div className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors group">
+                          <button
+                            type="button"
+                            onClick={() => setActiveChatRide(activeRide)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <div className="relative shrink-0">
+                              {activeRide.client?.avatar_url ? (
+                                <img
+                                  src={activeRide.client.avatar_url}
+                                  alt="Foto"
+                                  className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-2xs">
+                                  {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-baseline justify-between mb-0.5">
+                                <h4 className="font-extrabold text-sm text-gray-900 truncate">
+                                  {activeRide.client?.full_name || "Pasajero Traigo"}
+                                </h4>
+                                <span className="text-xs text-emerald-600 font-bold shrink-0 ml-2">
+                                  Ahora
+                                </span>
+                              </div>
+
+                              <div className="flex items-center justify-between">
+                                <p className="text-xs text-gray-600 truncate flex items-center gap-1">
+                                  <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                    <MapPin className="w-3 h-3 shrink-0" /> Recogida:
+                                  </span>
+                                  <span className="truncate">{activeRide.pickup_address}</span>
+                                </p>
+                                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full shrink-0 ml-2">
+                                  En curso
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              confirmDeleteChatPermanently(activeRide);
+                            }}
+                            className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 ml-2 cursor-pointer"
+                            title="Eliminar chat permanentemente"
+                            aria-label="Eliminar chat permanentemente"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Historial de chats de carreras terminadas */}
+                      {completedRides
+                        .filter((ride) => {
+                          if (deletedChatRideIds.includes(ride.id)) return false;
+                          if (!chatSearch) return true;
+                          const q = chatSearch.toLowerCase();
+                          const name = (ride.client?.full_name || "").toLowerCase();
+                          const addr = (ride.pickup_address || "").toLowerCase();
+                          return name.includes(q) || addr.includes(q);
+                        })
+                        .map((ride) => {
+                          const passengerName = ride.client?.full_name || "Pasajero Traigo";
+                          const dateObj = new Date(ride.created_at);
+                          const isToday = new Date().toDateString() === dateObj.toDateString();
+                          const timeFormatted = isToday
+                            ? dateObj.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
+                            : dateObj.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
+
+                          return (
+                            <div
+                              key={ride.id}
+                              className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors group"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setActiveChatRide(ride)}
+                                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                              >
+                                <div className="relative shrink-0">
+                                  {ride.client?.avatar_url ? (
+                                    <img
+                                      src={ride.client.avatar_url}
+                                      alt="Foto"
+                                      className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                                    />
+                                  ) : (
+                                    <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center font-bold text-sm border border-gray-200">
+                                      {passengerName.slice(0, 2).toUpperCase()}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-baseline justify-between mb-0.5">
+                                    <h4 className="font-extrabold text-sm text-gray-900 truncate">
+                                      {passengerName}
+                                    </h4>
+                                    <span className="text-xs text-gray-400 shrink-0 ml-2">
+                                      {timeFormatted}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-xs text-gray-500 truncate flex items-center gap-1.5">
+                                      <CheckCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                                      <span className="truncate">Viaje finalizado • ${Number(ride.amount).toLocaleString("es-CO")} COP</span>
+                                    </p>
+                                    <span className="text-[10px] text-gray-400 font-medium shrink-0 ml-2">
+                                      {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}
+                                    </span>
+                                  </div>
+                                </div>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  confirmDeleteChatPermanently(ride);
+                                }}
+                                className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 ml-2 cursor-pointer"
+                                title="Eliminar chat permanentemente"
+                                aria-label="Eliminar chat permanentemente"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          );
+                        })}
+
+                      {(!activeRide || deletedChatRideIds.includes(activeRide.id)) &&
+                        completedRides.filter((r) => !deletedChatRideIds.includes(r.id)).length === 0 && (
+                          <div className="py-14 px-4 text-center">
+                            <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">
+                              <MessageCircle className="w-6 h-6" />
+                            </div>
+                            <p className="text-sm font-semibold text-gray-800">No hay chats activos</p>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              Tus conversaciones con pasajeros se mostrarán aquí durante y después de tus carreras.
+                            </p>
                           </div>
                         )}
-                        <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between mb-0.5">
-                          <h4 className="font-extrabold text-sm text-gray-900 truncate">
-                            {activeRide.client?.full_name || "Pasajero Traigo"}
-                          </h4>
-                          <span className="text-xs text-emerald-600 font-bold shrink-0 ml-2">
-                            Ahora
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs text-gray-600 truncate flex items-center gap-1">
-                            <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                              <MapPin className="w-3 h-3 shrink-0" /> Recogida:
-                            </span>
-                            <span className="truncate">{activeRide.pickup_address}</span>
-                          </p>
-                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full shrink-0 ml-2">
-                            En curso
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-                  )}
-
-                  {/* Historial de pasajeros */}
-                  {completedRides
-                    .filter((ride) => {
-                      if (!chatSearch) return true;
-                      const q = chatSearch.toLowerCase();
-                      const name = (ride.client?.full_name || "").toLowerCase();
-                      const addr = (ride.pickup_address || "").toLowerCase();
-                      return name.includes(q) || addr.includes(q);
-                    })
-                    .map((ride) => {
-                      const passengerName = ride.client?.full_name || "Pasajero Traigo";
-                      const dateObj = new Date(ride.created_at);
-                      const isToday = new Date().toDateString() === dateObj.toDateString();
-                      const timeFormatted = isToday
-                        ? dateObj.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
-                        : dateObj.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
-
-                      return (
-                        <button
-                          key={ride.id}
-                          type="button"
-                          onClick={() => setActiveChatRide(ride)}
-                          className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer group"
-                        >
-                          <div className="relative shrink-0">
-                            {ride.client?.avatar_url ? (
-                              <img
-                                src={ride.client.avatar_url}
-                                alt="Foto"
-                                className="w-12 h-12 rounded-full object-cover border border-slate-200"
-                              />
-                            ) : (
-                              <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center font-bold text-sm border border-gray-200">
-                                {passengerName.slice(0, 2).toUpperCase()}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-baseline justify-between mb-0.5">
-                              <h4 className="font-extrabold text-sm text-gray-900 truncate">
-                                {passengerName}
-                              </h4>
-                              <span className="text-xs text-gray-400 shrink-0 ml-2">
-                                {timeFormatted}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                              <p className="text-xs text-gray-500 truncate flex items-center gap-1.5">
-                                <CheckCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                                <span className="truncate">Viaje finalizado • ${Number(ride.amount).toLocaleString("es-CO")} COP</span>
-                              </p>
-                              <span className="text-[10px] text-gray-400 font-medium shrink-0 ml-2">
-                                {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}
-                              </span>
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-
-                  {!activeRide && completedRides.length === 0 && (
-                    <div className="py-14 px-4 text-center">
-                      <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">
-                        <MessageCircle className="w-6 h-6" />
-                      </div>
-                      <p className="text-sm font-semibold text-gray-800">No hay chats aún</p>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        Tus conversaciones con pasajeros se mostrarán aquí al realizar carreras.
-                      </p>
                     </div>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  /* SUB-PESTAÑA: REGISTRO DE LLAMADAS */
+                  <div className="flex-1 overflow-y-auto">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-100 flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        Historial de Llamadas ({callLogs.length})
+                      </span>
+                      {callLogs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearAllCallLogs}
+                          className="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer transition-colors"
+                        >
+                          Vaciar registro
+                        </button>
+                      )}
+                    </div>
+
+                    {callLogs.length > 0 ? (
+                      <div className="divide-y divide-gray-100">
+                        {callLogs.map((log) => (
+                          <div
+                            key={log.id}
+                            className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div className="relative shrink-0">
+                                {log.passengerAvatar ? (
+                                  <img
+                                    src={log.passengerAvatar}
+                                    alt={log.passengerName}
+                                    className="w-11 h-11 rounded-full object-cover border border-slate-200"
+                                  />
+                                ) : (
+                                  <div className="w-11 h-11 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm border border-slate-200">
+                                    {log.passengerName.slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <h4 className="font-extrabold text-sm text-gray-900 truncate">
+                                  {log.passengerName}
+                                </h4>
+                                <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
+                                  <PhoneOutgoing className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                  <span className="font-mono font-medium">{log.phone}</span>
+                                  <span>•</span>
+                                  <span className="text-[11px] text-gray-400">{log.dateFormatted}</span>
+                                </div>
+                                {log.pickupAddress && (
+                                  <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                                    {log.pickupAddress}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                              <a
+                                href={`tel:${log.phone}`}
+                                onClick={() =>
+                                  handleLogPhoneCall({
+                                    client: { full_name: log.passengerName, avatar_url: log.passengerAvatar },
+                                    contact_phone: log.phone,
+                                    pickup_address: log.pickupAddress,
+                                  })
+                                }
+                                className="tap h-9 w-9 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 grid place-items-center transition-colors cursor-pointer"
+                                title="Volver a llamar"
+                              >
+                                <Phone className="w-4 h-4 text-emerald-600" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCallLog(log.id)}
+                                className="tap p-2 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Eliminar del registro"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="py-16 px-4 text-center">
+                        <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">
+                          <Phone className="w-6 h-6" />
+                        </div>
+                        <p className="text-sm font-semibold text-gray-800">No hay llamadas registradas</p>
+                        <p className="text-xs text-gray-500 mt-0.5 max-w-xs mx-auto">
+                          Las llamadas que realices a pasajeros desde los chats o carreras aparecerán en este registro.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL DE CONFIRMACIÓN: ELIMINAR CHAT PERMANENTEMENTE          */}
+        {/* ============================================================== */}
+        {chatToDelete && (
+          <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl animate-in zoom-in-95">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+
+              <div className="text-center space-y-1">
+                <h3 className="text-base font-black text-slate-900">
+                  ¿Eliminar chat permanentemente?
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Se borrará toda la conversación y mensajes con{" "}
+                  <strong className="text-slate-800">
+                    {chatToDelete.client?.full_name || "el pasajero"}
+                  </strong>
+                  . Esta acción no se puede deshacer.
+                </p>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setChatToDelete(null)}
+                  className="tap flex-1 py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExecuteDeleteChat}
+                  className="tap flex-1 py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-soft"
+                >
+                  Eliminar
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

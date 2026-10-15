@@ -608,23 +608,9 @@ const getNearbyLocations = (center: [number, number]) => {
   // Domiciliario en moto (a mitad de camino entre el restaurante y el usuario)
   const courierCoords: [number, number] = [lng + 0.0048, lat + 0.0035];
 
-  // Ruta del conductor hacia el usuario
-  const driverRoute: [number, number][] = [
-    driverCoords,
-    [lng + 0.0055, lat + 0.0065],
-    [lng + 0.0035, lat + 0.0042],
-    [lng + 0.0018, lat + 0.0022],
-    center,
-  ];
-
-  // Ruta del domiciliario (desde el restaurante pasando por donde está el mensajero hasta la casa)
-  const foodRoute: [number, number][] = [
-    restaurantCoords,
-    [lng + 0.0070, lat + 0.0050],
-    courierCoords,
-    [lng + 0.0025, lat + 0.0020],
-    center,
-  ];
+  // Rutas iniciales vacías para esperar la geometría vial real de OSRM sin trazar líneas rectas
+  const driverRoute: [number, number][] = [];
+  const foodRoute: [number, number][] = [];
 
   return { driverCoords, restaurantCoords, courierCoords, driverRoute, foodRoute };
 };
@@ -1269,35 +1255,37 @@ function CustomerView() {
   const updateMapRoutes = async (map: Map, coords: [number, number]) => {
     const nearby = getNearbyLocations(coords);
 
-    // Obtener ruta vial real para el viaje (conductor -> usuario)
-    getStreetRoute(nearby.driverCoords, coords).then((streetCoords) => {
-      const routeSource = map.getSource("route") as any;
-      if (routeSource && streetCoords.length > 0) {
-        routeSource.setData({
-          type: "Feature",
-          properties: {},
-          geometry: {
-            type: "LineString",
-            coordinates: streetCoords,
-          },
-        });
-      }
-    });
+    await Promise.all([
+      // Obtener ruta vial real para el viaje (conductor -> usuario)
+      getStreetRoute(nearby.driverCoords, coords).then((streetCoords) => {
+        const routeSource = map.getSource("route") as any;
+        if (routeSource && streetCoords && streetCoords.length > 0) {
+          routeSource.setData({
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: streetCoords,
+            },
+          });
+        }
+      }),
 
-    // Obtener ruta vial real para domicilios (restaurante -> usuario)
-    getStreetRoute(nearby.restaurantCoords, coords).then((foodStreetCoords) => {
-      const foodRouteSource = map.getSource("food-route") as any;
-      if (foodRouteSource && foodStreetCoords.length > 0) {
-        foodRouteSource.setData({
-          type: "Feature",
-          properties: {},
-          geometry: {
-            type: "LineString",
-            coordinates: foodStreetCoords,
-          },
-        });
-      }
-    });
+      // Obtener ruta vial real para domicilios (restaurante -> usuario)
+      getStreetRoute(nearby.restaurantCoords, coords).then((foodStreetCoords) => {
+        const foodRouteSource = map.getSource("food-route") as any;
+        if (foodRouteSource && foodStreetCoords && foodStreetCoords.length > 0) {
+          foodRouteSource.setData({
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: foodStreetCoords,
+            },
+          });
+        }
+      }),
+    ]);
   };
 
   // Inicialización del Mapa (Carto Voyager en modo claro / Carto Dark Matter en modo oscuro)
@@ -1706,7 +1694,10 @@ function CustomerView() {
           const nearby = getNearbyLocations(currentActiveCoords);
           renderUserMarker(map, false, currentActiveCoords);
           toggleDriverMarker(map, true, currentActiveCoords);
-          toggleRouteLine(map, true);
+          // Actualizar reactivamente la ruta vial de OSRM en el mapa
+          updateMapRoutes(map, currentActiveCoords).finally(() => {
+            toggleRouteLine(map, true);
+          });
           map.fitBounds([currentActiveCoords, nearby.driverCoords], {
             padding: { top: 130, bottom: 270, left: 60, right: 60 },
             duration: 1000,

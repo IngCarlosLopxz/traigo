@@ -24,7 +24,7 @@ $targets = @(
 
 # Usamos [char]0x00A9 para el símbolo © sin problemas de codificación UTF-8
 $copyrightChar = [char]0x00A9
-$text = "Creado por LeapCol $copyrightChar 2026. Todos los derechos reservados."
+$text = "Creado por Leapcol $copyrightChar · 2026 Todos los derechos reservados."
 
 foreach ($t in $targets) {
     $fullPath = Join-Path "C:\Users\Carlos Lopez\traigo" $t.Path
