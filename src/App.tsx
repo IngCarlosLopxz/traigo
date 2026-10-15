@@ -18,6 +18,8 @@ import logoImg from "./assets/traigo-logo-transparent.png";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { useAppPermissions } from "./hooks/useAppPermissions";
+import { BottomNavBar } from "./components/BottomNavBar";
+import { DomiciliosView } from "./components/DomiciliosView";
 
 import {
   CarFront,
@@ -1913,71 +1915,16 @@ function CustomerView() {
             >
               <Menu className="h-5 w-5" />
             </button>
-
-            {/* Segmented control con puntos verdes parpadeantes si hay servicio activo */}
-            <div
-              id="seg"
-              className={`relative flex-1 h-12 rounded-full backdrop-blur shadow-float p-1 grid grid-cols-2 transition-colors ${
-                isDarkMode ? "bg-slate-800/95 border border-slate-700" : "bg-white/95 border border-slate-200/60"
-              }`}
-              role="tablist"
-            >
-              <div
-                id="seg-thumb"
-                className={`seg-thumb absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out ${
-                  mode === "ride" ? "translate-x-0 left-1" : "translate-x-full left-1"
-                } bg-slate-900 shadow-md`}
-              />
-              
-              {/* Tab Viajes */}
-              <button
-                role="tab"
-                data-mode="ride"
-                onClick={() => handleModeChange("ride")}
-                className={`seg-btn relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-bold rounded-full transition-colors ${
-                  mode === "ride" ? "text-white font-black" : isDarkMode ? "text-slate-400" : "text-slate-600"
-                }`}
-              >
-                <CarFront className="h-4 w-4" /> 
-                <span>Viajes</span>
-                {/* Puntico verde parpadeando arriba a la derecha si hay viaje activo */}
-                {confirmState === "done" && (
-                  <span className="absolute top-2 right-2 flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-500 ring-2 ring-white"></span>
-                  </span>
-                )}
-              </button>
-
-              {/* Tab Domicilios */}
-              <button
-                role="tab"
-                data-mode="food"
-                onClick={() => handleModeChange("food")}
-                className={`seg-btn relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-bold rounded-full transition-colors ${
-                  mode === "food" ? "text-white font-black" : isDarkMode ? "text-slate-400" : "text-slate-600"
-                }`}
-              >
-                <UtensilsCrossed className="h-4 w-4" /> 
-                <span>Domicilios</span>
-                {/* Puntico verde parpadeando si hay pedido activo de comida */}
-                {activeFoodOrder && (
-                  <span className="absolute top-2 right-2 flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand-500 ring-2 ring-white"></span>
-                  </span>
-                )}
-              </button>
-            </div>
           </div>
         </header>
 
         {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR Y ANIMACIÓN DE CARGA / CHECKMARK */}
-        <button
-          id="btn-gps"
-          onClick={handleRecenter}
-          disabled={locateState === "loading"}
-          className={`tap absolute right-4 z-20 h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
+        {mode === "ride" && (
+          <button
+            id="btn-gps"
+            onClick={handleRecenter}
+            disabled={locateState === "loading"}
+            className={`tap absolute right-4 z-20 h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
             locateState === "success"
               ? isDarkMode
                 ? "bg-slate-800 text-emerald-400 ring-2 ring-emerald-500/50 border border-emerald-500/40"
@@ -2006,6 +1953,7 @@ function CustomerView() {
             <LocateFixed className="h-5 w-5 text-brand-500" />
           )}
         </button>
+        )}
 
         {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
         <motion.div
@@ -3108,7 +3056,7 @@ function CustomerView() {
               setViewingCart(true);
               setSheetSnap("full", true);
             }}
-            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),16px)] z-40 h-16 rounded-3xl bg-slate-900 hover:bg-black text-white shadow-float flex items-center justify-between px-5 transition-all duration-300"
+            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),82px)] z-40 h-16 rounded-3xl bg-slate-900 hover:bg-black text-white shadow-float flex items-center justify-between px-5 transition-all duration-300"
           >
             <span className="flex items-center gap-3">
               <span className="relative">
@@ -4394,6 +4342,38 @@ function CustomerView() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* VISTA INDEPENDIENTE DE DOMICILIOS CON BANNERS DESLIZABLES */}
+        {mode === "food" && (
+          <DomiciliosView
+            isDarkMode={isDarkMode}
+            dishes={dishes}
+            merchants={merchants}
+            foodSearch={foodSearch}
+            onSearchChange={setFoodSearch}
+            selectedCategory={selectedFoodType}
+            onSelectCategory={(catId) => setSelectedFoodType(catId as any)}
+            onSelectDish={(dish) => setViewingDish(dish)}
+            onSelectMerchant={(merchant) => {
+              setSelectedMerchant(merchant);
+              setViewingCart(false);
+              setSheetSnap("full", true);
+            }}
+            onAddToCart={(dishId, dishName, e) => addToCart(dishId, dishName, e)}
+            cartItems={cartItems}
+            likedDishes={likedDishes}
+            onToggleLike={(dishId, e) => handleToggleLike(dishId, e)}
+            onOpenMenu={() => setDrawerOpen(true)}
+          />
+        )}
+
+        {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA (ESTILO WHATSAPP SÓLIDO) */}
+        <BottomNavBar
+          activeTab={mode === "ride" ? "viajes" : "domicilios"}
+          onTabChange={(tab) => handleModeChange(tab === "viajes" ? "ride" : "food")}
+          hasActiveRide={confirmState === "done"}
+          hasActiveDelivery={!!activeFoodOrder}
+        />
 
       </div>
     </div>
