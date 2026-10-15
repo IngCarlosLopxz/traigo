@@ -4120,21 +4120,18 @@ function CustomerView() {
                     alt={viewingDish.name}
                     className="w-full h-full object-cover"
                   />
-                  {/* Sutil capa base para enriquecer contraste */}
-                  <div className="absolute inset-0 bg-black/10 pointer-events-none z-[1]" />
-
-                  {/* Difuminado superior suave que fusiona la imagen con la parte alta de la card */}
-                  <div className={`absolute top-0 inset-x-0 h-24 bg-gradient-to-b pointer-events-none z-[2] ${
+                  {/* Difuminado superior muy sutil y estrecho (solo en el borde superior) */}
+                  <div className={`absolute top-0 inset-x-0 h-10 sm:h-12 bg-gradient-to-b pointer-events-none z-[2] ${
                     isDarkMode
-                      ? "from-slate-900 via-slate-900/60 to-transparent"
-                      : "from-white via-white/60 to-transparent"
+                      ? "from-slate-900/70 to-transparent"
+                      : "from-white/70 to-transparent"
                   }`} />
 
-                  {/* Difuminado inferior suave que fusiona la imagen con el contenido de la card */}
-                  <div className={`absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t pointer-events-none z-[2] ${
+                  {/* Difuminado inferior sutil y reducido (solo en el borde inferior) */}
+                  <div className={`absolute bottom-0 inset-x-0 h-14 sm:h-16 bg-gradient-to-t pointer-events-none z-[2] ${
                     isDarkMode
-                      ? "from-slate-900 via-slate-900/85 to-transparent"
-                      : "from-white via-white/85 to-transparent"
+                      ? "from-slate-900/90 via-slate-900/30 to-transparent"
+                      : "from-white/90 via-white/30 to-transparent"
                   }`} />
 
                   {/* Botón Cerrar */}
