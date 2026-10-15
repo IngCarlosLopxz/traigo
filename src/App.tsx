@@ -1254,35 +1254,59 @@ function CustomerView() {
   // Actualizar fuentes de rutas en el mapa cuando cambie la posición del usuario
   const updateMapRoutes = async (map: Map, coords: [number, number]) => {
     const nearby = getNearbyLocations(coords);
+    console.log(`[Customer Map] Actualizando rutas viales para usuario en: [${coords}]`);
 
     await Promise.all([
       // Obtener ruta vial real para el viaje (conductor -> usuario)
       getStreetRoute(nearby.driverCoords, coords).then((streetCoords) => {
         const routeSource = map.getSource("route") as any;
-        if (routeSource && streetCoords && streetCoords.length > 0) {
-          routeSource.setData({
-            type: "Feature",
-            properties: {},
-            geometry: {
-              type: "LineString",
-              coordinates: streetCoords,
-            },
-          });
+        if (routeSource) {
+          if (streetCoords && streetCoords.length > 2) {
+            routeSource.setData({
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: streetCoords,
+              },
+            });
+          } else {
+            // Limpiar si no hay coordenadas de calle reales para no pintar líneas rectas
+            routeSource.setData({
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: [],
+              },
+            });
+          }
         }
       }),
 
       // Obtener ruta vial real para domicilios (restaurante -> usuario)
       getStreetRoute(nearby.restaurantCoords, coords).then((foodStreetCoords) => {
         const foodRouteSource = map.getSource("food-route") as any;
-        if (foodRouteSource && foodStreetCoords && foodStreetCoords.length > 0) {
-          foodRouteSource.setData({
-            type: "Feature",
-            properties: {},
-            geometry: {
-              type: "LineString",
-              coordinates: foodStreetCoords,
-            },
-          });
+        if (foodRouteSource) {
+          if (foodStreetCoords && foodStreetCoords.length > 2) {
+            foodRouteSource.setData({
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: foodStreetCoords,
+              },
+            });
+          } else {
+            foodRouteSource.setData({
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: [],
+              },
+            });
+          }
         }
       }),
     ]);

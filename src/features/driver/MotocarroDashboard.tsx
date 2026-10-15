@@ -818,18 +818,31 @@ export const MotocarroDashboard: React.FC = () => {
 
     try {
       ensureRouteLayers(map);
+      console.log(`[Driver Map] Calculando ruta vial entre: [${start}] -> [${end}]`);
       const coords = await fetchStreetRoute(start, end);
 
       const source = map.getSource("driver-street-route") as any;
-      if (source && coords && coords.length > 0) {
-        source.setData({
-          type: "Feature",
-          properties: {},
-          geometry: {
-            type: "LineString",
-            coordinates: coords,
-          },
-        });
+      if (source) {
+        if (coords && coords.length > 2) {
+          source.setData({
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: coords,
+            },
+          });
+        } else {
+          // Si no hay geometría de calle real, limpiar la ruta para no pintar líneas rectas
+          source.setData({
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: [],
+            },
+          });
+        }
       }
 
       if (coords.length >= 2) {
