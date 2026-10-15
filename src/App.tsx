@@ -4111,28 +4111,19 @@ function CustomerView() {
                   }`} />
                 </div>
 
-                {/* Contenedor de la Imagen Grande con difuminado suave superior e inferior */}
+                {/* Contenedor de la Imagen Grande con difuminado propio de la imagen hacia afuera */}
                 <div className={`relative w-full h-72 sm:h-80 md:h-84 overflow-hidden shrink-0 ${
                   isDarkMode ? "bg-slate-900" : "bg-white"
                 }`}>
                   <img
                     src={viewingDish.img}
                     alt={viewingDish.name}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover select-none"
+                    style={{
+                      maskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                      WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                    }}
                   />
-                  {/* Difuminado superior muy sutil y estrecho (solo en el borde superior) */}
-                  <div className={`absolute top-0 inset-x-0 h-10 sm:h-12 bg-gradient-to-b pointer-events-none z-[2] ${
-                    isDarkMode
-                      ? "from-slate-900/70 to-transparent"
-                      : "from-white/70 to-transparent"
-                  }`} />
-
-                  {/* Difuminado inferior sutil y reducido (solo en el borde inferior) */}
-                  <div className={`absolute bottom-0 inset-x-0 h-14 sm:h-16 bg-gradient-to-t pointer-events-none z-[2] ${
-                    isDarkMode
-                      ? "from-slate-900/90 via-slate-900/30 to-transparent"
-                      : "from-white/90 via-white/30 to-transparent"
-                  }`} />
 
                   {/* Botón Cerrar */}
                   <button
@@ -4160,8 +4151,8 @@ function CustomerView() {
                     <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : isDarkMode ? "text-white" : "text-slate-700"}`} />
                   </button>
 
-                  {/* Info sobrepuesta en la parte inferior difuminada */}
-                  <div className="absolute bottom-3.5 left-4 right-4 z-[3]">
+                  {/* Info sobrepuesta en la parte inferior */}
+                  <div className="absolute bottom-2.5 left-4 right-4 z-10">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-sm mb-1.5">
                       {viewingDish.restaurant_name}
                     </span>
