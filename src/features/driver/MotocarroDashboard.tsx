@@ -12,6 +12,7 @@ import {
   CarFront,
   MapPin,
   Navigation,
+  LocateFixed,
   Phone,
   MessageCircle,
   CheckCircle2,
@@ -79,6 +80,49 @@ export const MotocarroDashboard: React.FC = () => {
     }
     return [-74.8068, 10.9878];
   });
+
+  // Estado del botón GPS con animación de recarga igual a la vista principal
+  const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
+
+  const handleRecenter = () => {
+    if (locateState === "loading") return;
+    if ("geolocation" in navigator) {
+      setLocateState("loading");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (!isNaN(latitude) && !isNaN(longitude)) {
+            const coords: [number, number] = [longitude, latitude];
+            setDriverCoords(coords);
+            if (mapRef.current) {
+              mapRef.current.flyTo({ center: coords, zoom: 16, duration: 800, essential: true });
+            }
+          } else {
+            if (mapRef.current) {
+              mapRef.current.flyTo({ center: driverCoords, zoom: 16, duration: 800 });
+            }
+          }
+          setLocateState("success");
+          setTimeout(() => {
+            setLocateState("idle");
+          }, 2000);
+        },
+        (err) => {
+          console.warn("Aviso GPS conductor:", err);
+          setLocateState("idle");
+          if (mapRef.current) {
+            mapRef.current.flyTo({ center: driverCoords, zoom: 16, duration: 800 });
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      );
+    } else {
+      setLocateState("idle");
+      if (mapRef.current) {
+        mapRef.current.flyTo({ center: driverCoords, zoom: 16 });
+      }
+    }
+  };
 
   // Viajes
   const [activeRide, setActiveRide] = useState<Order | null>(null);
@@ -153,6 +197,114 @@ export const MotocarroDashboard: React.FC = () => {
   const [vehicleModel, setVehicleModel] = useState<string>(profile?.vehicle_model || "Bajaj RE Torito");
   const [vehicleColor, setVehicleColor] = useState<string>(profile?.vehicle_color || "Amarillo / Azul");
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+
+  // Solicitudes reales de permisos al sistema operativo / teléfono
+  const requestLocationPermission = async () => {
+    if (!navigator.geolocation) {
+      alert("La geolocalización no está soportada en este dispositivo.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+        setDriverCoords(coords);
+        setLocationPerm(true);
+        setSaveSuccessMsg("✅ Permiso de GPS concedido por el teléfono");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+      },
+      (err) => {
+        console.warn("Permiso de GPS denegado:", err);
+        setLocationPerm(false);
+        alert("El teléfono o navegador rechazó el permiso de GPS. Por favor actívalo en los ajustes de tu celular.");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const requestNotificationPermission = async () => {
+    if (!("Notification" in window)) {
+      setPushPerm(true);
+      return;
+    }
+    try {
+      const res = await Notification.requestPermission();
+      if (res === "granted") {
+        setPushPerm(true);
+        setSaveSuccessMsg("✅ Permiso de notificaciones concedido");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+        try {
+          new Notification("Traigo Conductor", {
+            body: "¡Notificaciones activas! Te avisaremos de cada viaje.",
+            icon: "/favicon.ico",
+          });
+        } catch {}
+      } else {
+        setPushPerm(false);
+        alert("El teléfono denegó el permiso de notificaciones.");
+      }
+    } catch {
+      setPushPerm(true);
+    }
+  };
+
+  const requestCameraPermission = async () => {
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((t) => t.stop());
+        setCameraPerm(true);
+        setSaveSuccessMsg("✅ Permiso de cámara concedido por el teléfono");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+      } else {
+        setCameraPerm(true);
+      }
+    } catch (err) {
+      console.warn("Cámara denegada:", err);
+      setCameraPerm(false);
+      alert("El teléfono rechazó el acceso a la cámara o cancelaste la solicitud.");
+    }
+  };
+
+  const requestMicPermission = async () => {
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        setMicPerm(true);
+        setSaveSuccessMsg("✅ Permiso de micrófono concedido por el teléfono");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+      } else {
+        setMicPerm(true);
+      }
+    } catch (err) {
+      console.warn("Micrófono denegado:", err);
+      setMicPerm(false);
+      alert("El teléfono rechazó el acceso al micrófono o cancelaste la solicitud.");
+    }
+  };
+
+  const requestBackgroundPermission = async () => {
+    try {
+      if ("wakeLock" in navigator) {
+        try {
+          await (navigator as any).wakeLock.request("screen");
+        } catch {}
+      }
+      setBackgroundPerm(true);
+      setSaveSuccessMsg("✅ Modo de segundo plano y vigilia activado");
+      setTimeout(() => setSaveSuccessMsg(null), 3000);
+    } catch {
+      setBackgroundPerm(true);
+    }
+  };
+
+  const handleRequestAllPermissions = async () => {
+    await requestLocationPermission();
+    await requestNotificationPermission();
+    await requestCameraPermission();
+    await requestMicPermission();
+    await requestBackgroundPermission();
+  };
 
   // ==============================================================
   // ESTADOS DEL CHAT NATIVO IN-APP (SIN REDIRIGIR A OTRA PANTALLA)
@@ -918,16 +1070,14 @@ export const MotocarroDashboard: React.FC = () => {
         el.style.width = "38px";
         el.style.height = "38px";
         el.innerHTML = `
-          <div style="position: relative; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 2px solid #ffffff; box-shadow: 0 4px 14px -1px rgba(15, 23, 42, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M4 16.5V9.5C4 8.1 5.1 7 6.5 7H14.2C15.1 7 15.9 7.5 16.3 8.3L19.2 13.5V16.5H4Z" fill="#10B981" fill-opacity="0.3" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round"/>
-              <path d="M13.2 8.5L16.2 13H13.2V8.5Z" fill="#38BDF8" fill-opacity="0.85"/>
-              <rect x="6" y="8.8" width="5.5" height="4.2" rx="0.8" fill="#FFFFFF" fill-opacity="0.25"/>
-              <circle cx="7" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
-              <circle cx="7" cy="17" r="0.8" fill="#10B981"/>
-              <circle cx="16.5" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
-              <circle cx="16.5" cy="17" r="0.8" fill="#10B981"/>
-              <circle cx="19.4" cy="14.2" r="0.9" fill="#FACC15"/>
+          <div style="position: relative; width: 38px; height: 38px; border-radius: 50%; background: #0f172a; border: 2px solid #ffffff; box-shadow: 0 4px 14px -1px rgba(15, 23, 42, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.6 5H8.4a2 2 0 0 0-1.9 1.3L5 10l-2-2"/>
+              <path d="M7 14h.01"/>
+              <path d="M17 14h.01"/>
+              <rect width="18" height="8" x="3" y="10" rx="2"/>
+              <path d="M5 18v2"/>
+              <path d="M19 18v2"/>
             </svg>
             <span style="position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: #10b981; border: 1.8px solid #ffffff; box-shadow: 0 0 4px rgba(16, 185, 129, 0.8);"></span>
           </div>
@@ -1156,15 +1306,29 @@ export const MotocarroDashboard: React.FC = () => {
         {activeTab === "map" && !displayRide && (
           <button
             type="button"
-            onClick={() => {
-              if (mapRef.current) {
-                mapRef.current.flyTo({ center: driverCoords, zoom: 16 });
-              }
-            }}
-            title="Centrar en mi ubicación"
-            className="tap absolute bottom-6 right-3.5 z-30 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200/90 grid place-items-center cursor-pointer transition-all active:scale-95"
+            id="driver-btn-gps-main"
+            onClick={handleRecenter}
+            disabled={locateState === "loading"}
+            className={`tap absolute bottom-6 right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+              locateState === "success"
+                ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
+                : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
+            }`}
+            title={
+              locateState === "loading"
+                ? "Detectando ubicación..."
+                : locateState === "success"
+                ? "Ubicación enfocada"
+                : "Centrar en mi ubicación"
+            }
           >
-            <Navigation className="w-5 h-5 text-emerald-600" />
+            {locateState === "loading" ? (
+              <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+            ) : locateState === "success" ? (
+              <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
+            ) : (
+              <LocateFixed className="h-5 w-5 text-emerald-600" />
+            )}
           </button>
         )}
 
@@ -1207,15 +1371,29 @@ export const MotocarroDashboard: React.FC = () => {
             {/* Botón flotante de ubicación: anclado directamente justo encima del Bottom Sheet */}
             <button
               type="button"
-              onClick={() => {
-                if (mapRef.current) {
-                  mapRef.current.flyTo({ center: driverCoords, zoom: 16 });
-                }
-              }}
-              title="Centrar en mi ubicación"
-              className="tap absolute -top-14 right-3.5 z-30 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200/90 grid place-items-center cursor-pointer transition-transform active:scale-95"
+              id="driver-btn-gps-stage1"
+              onClick={handleRecenter}
+              disabled={locateState === "loading"}
+              className={`tap absolute -top-14 right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+                locateState === "success"
+                  ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
+                  : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
+              }`}
+              title={
+                locateState === "loading"
+                  ? "Detectando ubicación..."
+                  : locateState === "success"
+                  ? "Ubicación enfocada"
+                  : "Centrar en mi ubicación"
+              }
             >
-              <Navigation className="w-5 h-5 text-emerald-600" />
+              {locateState === "loading" ? (
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+              ) : locateState === "success" ? (
+                <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
+              ) : (
+                <LocateFixed className="h-5 w-5 text-emerald-600" />
+              )}
             </button>
 
             {/* Contenedor de la tarjeta con scroll interno */}
@@ -2179,9 +2357,19 @@ export const MotocarroDashboard: React.FC = () => {
                         </h5>
                       </div>
                       <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
-                        Gestiona y verifica todos los accesos que necesita la aplicación para enviar solicitudes, navegar y operar en segundo plano.
+                        Gestiona y verifica todos los accesos que necesita la aplicación para enviar solicitudes, navegar y operar en segundo plano. Al activarlos, tu teléfono te solicitará la confirmación del sistema.
                       </p>
                     </div>
+
+                    {/* Botón para solicitar todos los permisos al celular en un solo toque */}
+                    <button
+                      type="button"
+                      onClick={handleRequestAllPermissions}
+                      className="tap w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft transition-all cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <span>Activar y Solicitar Todos los Permisos al Celular</span>
+                    </button>
 
                     <div className="space-y-2.5">
                       {/* Permiso de Sonido y Alertas */}
@@ -2229,7 +2417,7 @@ export const MotocarroDashboard: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setLocationPerm(!locationPerm)}
+                          onClick={() => locationPerm ? setLocationPerm(false) : requestLocationPermission()}
                           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
                             locationPerm ? "bg-slate-900" : "bg-slate-300"
                           }`}
@@ -2259,7 +2447,7 @@ export const MotocarroDashboard: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setPushPerm(!pushPerm)}
+                          onClick={() => pushPerm ? setPushPerm(false) : requestNotificationPermission()}
                           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
                             pushPerm ? "bg-slate-900" : "bg-slate-300"
                           }`}
@@ -2289,7 +2477,7 @@ export const MotocarroDashboard: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setCameraPerm(!cameraPerm)}
+                          onClick={() => cameraPerm ? setCameraPerm(false) : requestCameraPermission()}
                           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
                             cameraPerm ? "bg-slate-900" : "bg-slate-300"
                           }`}
@@ -2319,7 +2507,7 @@ export const MotocarroDashboard: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setMicPerm(!micPerm)}
+                          onClick={() => micPerm ? setMicPerm(false) : requestMicPermission()}
                           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
                             micPerm ? "bg-slate-900" : "bg-slate-300"
                           }`}
@@ -2349,7 +2537,7 @@ export const MotocarroDashboard: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setBackgroundPerm(!backgroundPerm)}
+                          onClick={() => backgroundPerm ? setBackgroundPerm(false) : requestBackgroundPermission()}
                           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
                             backgroundPerm ? "bg-emerald-600" : "bg-slate-300"
                           }`}

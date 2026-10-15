@@ -1446,16 +1446,14 @@ function CustomerView() {
       dEl.style.width = "38px";
       dEl.style.height = "38px";
       dEl.innerHTML = `
-        <div style="position: relative; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 2px solid #ffffff; box-shadow: 0 4px 14px -1px rgba(15, 23, 42, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M4 16.5V9.5C4 8.1 5.1 7 6.5 7H14.2C15.1 7 15.9 7.5 16.3 8.3L19.2 13.5V16.5H4Z" fill="#10B981" fill-opacity="0.3" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round"/>
-            <path d="M13.2 8.5L16.2 13H13.2V8.5Z" fill="#38BDF8" fill-opacity="0.85"/>
-            <rect x="6" y="8.8" width="5.5" height="4.2" rx="0.8" fill="#FFFFFF" fill-opacity="0.25"/>
-            <circle cx="7" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
-            <circle cx="7" cy="17" r="0.8" fill="#10B981"/>
-            <circle cx="16.5" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
-            <circle cx="16.5" cy="17" r="0.8" fill="#10B981"/>
-            <circle cx="19.4" cy="14.2" r="0.9" fill="#FACC15"/>
+        <div style="position: relative; width: 38px; height: 38px; border-radius: 50%; background: #0f172a; border: 2px solid #ffffff; box-shadow: 0 4px 14px -1px rgba(15, 23, 42, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.6 5H8.4a2 2 0 0 0-1.9 1.3L5 10l-2-2"/>
+            <path d="M7 14h.01"/>
+            <path d="M17 14h.01"/>
+            <rect width="18" height="8" x="3" y="10" rx="2"/>
+            <path d="M5 18v2"/>
+            <path d="M19 18v2"/>
           </svg>
           <span style="position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: #10b981; border: 1.8px solid #ffffff; box-shadow: 0 0 4px rgba(16, 185, 129, 0.8);"></span>
         </div>
@@ -4833,7 +4831,7 @@ export default function App() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center text-slate-900 select-none px-6">
+      <div className="relative min-h-screen bg-white flex flex-col items-center justify-center text-slate-900 select-none px-6">
         <div className="flex flex-col items-center max-w-[280px] w-full text-center">
           <img
             src={logoImg}
@@ -4844,6 +4842,11 @@ export default function App() {
           <p className="text-xs text-slate-400 font-semibold tracking-wide">
             Cargando Traigo...
           </p>
+        </div>
+
+        {/* Footer: Creado por Leapcol · Copyright */}
+        <div className="absolute bottom-6 inset-x-0 text-center text-[11px] text-slate-400 font-medium px-4">
+          <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong> · © 2026 Todos los derechos reservados</span>
         </div>
       </div>
     );
