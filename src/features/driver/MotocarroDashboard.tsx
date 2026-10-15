@@ -2046,38 +2046,37 @@ export const MotocarroDashboard: React.FC = () => {
             ) : (
               /* LISTA CON SUB-PESTAÑAS: CHATS Y REGISTRO DE LLAMADAS */
               <div className="flex-1 flex flex-col overflow-hidden">
-                {/* SELECTOR DE SUB-PESTAÑA (CHATS / LLAMADAS) */}
-                <div className="bg-white px-4 pt-3 pb-2 border-b border-gray-100 shrink-0">
-                  <div className="flex bg-slate-100 p-1 rounded-full w-full max-w-xs mx-auto">
+                {/* SELECTOR DE SUB-PESTAÑAS TIPO PÍLDORAS / CHIPS (WHATSAPP STYLE) */}
+                <div className="bg-white border-b border-gray-100 shrink-0">
+                  <div className="flex items-center overflow-x-auto no-scrollbar gap-2 py-2 px-4">
                     <button
                       type="button"
                       onClick={() => setMessagesSubTab("chats")}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`tap rounded-full px-4 py-1.5 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer ${
                         messagesSubTab === "chats"
-                          ? "bg-slate-900 text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-slate-900 text-white"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                       }`}
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
                       <span>Chats</span>
                     </button>
+
                     <button
                       type="button"
                       onClick={() => setMessagesSubTab("calls")}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`tap rounded-full px-4 py-1.5 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer ${
                         messagesSubTab === "calls"
-                          ? "bg-slate-900 text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-slate-900 text-white"
+                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                       }`}
                     >
-                      <Phone className="w-3.5 h-3.5" />
                       <span>Llamadas</span>
                       {callLogs.length > 0 && (
                         <span
-                          className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                          className={`text-xs px-1.5 py-0.5 rounded-full font-bold font-mono ${
                             messagesSubTab === "calls"
-                              ? "bg-slate-800 text-slate-200"
-                              : "bg-slate-200 text-slate-700"
+                              ? "bg-white/20 text-white"
+                              : "bg-gray-200 text-gray-700"
                           }`}
                         >
                           {callLogs.length}
