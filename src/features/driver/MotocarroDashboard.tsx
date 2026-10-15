@@ -102,6 +102,28 @@ export const MotocarroDashboard: React.FC = () => {
   const [vehicleColor, setVehicleColor] = useState<string>(profile?.vehicle_color || "Amarillo / Azul");
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
+  // ==============================================================
+  // ESTADOS DE TARIFA Y ACEPTACIÓN DE VIAJE (ETAPA 1)
+  // ==============================================================
+  const [selectedOfferFare, setSelectedOfferFare] = useState<number>(() => {
+    const saved = localStorage.getItem("traigo_motocarro_fare");
+    return saved ? Number(saved) : 8000;
+  });
+  const [showCustomFareInput, setShowCustomFareInput] = useState<boolean>(false);
+  const [customOfferInput, setCustomOfferInput] = useState<string>("");
+  const [acceptedRideId, setAcceptedRideId] = useState<string | null>(null);
+
+  // Marcadores y Rutas en el Mapa
+  const passengerMarkerRef = useRef<Marker | null>(null);
+
+  // Determinar si estamos en Etapa 1 (Pendiente de Aceptar con selector de tarifa)
+  const isStage1 =
+    !!incomingRide ||
+    (!!activeRide && activeRide.status === "solicitado") ||
+    (!!activeRide && activeRide.status === "confirmado" && acceptedRideId !== activeRide.id);
+
+  const displayRide = incomingRide || activeRide;
+
   // Sincronizar estado cuando se actualiza el perfil
   useEffect(() => {
     if (profile?.avatar_url) {
@@ -111,6 +133,16 @@ export const MotocarroDashboard: React.FC = () => {
       setPlate(profile.vehicle_plate);
     }
   }, [profile]);
+
+  // Al recibir o abrir una carrera, dejar seleccionada la tarifa común por defecto
+  useEffect(() => {
+    const current = incomingRide || activeRide;
+    if (current) {
+      setSelectedOfferFare(baseFare || 8000);
+      setShowCustomFareInput(false);
+      setCustomOfferInput("");
+    }
+  }, [incomingRide, activeRide?.id, baseFare]);
 
   // Soporte WhatsApp
   const openSupportWhatsApp = () => {
@@ -139,8 +171,6 @@ export const MotocarroDashboard: React.FC = () => {
       osc.frequency.setValueAtTime(880, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.15);
       gain.gain.setValueAtTime(0.3, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-      osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.3);
@@ -288,33 +318,220 @@ export const MotocarroDashboard: React.FC = () => {
     }
   };
 
-  // 5. Aceptar / Rechazar solicitud
-  const handleAcceptIncomingRide = async (rideId: string) => {
+  // ==============================================================
+  // OSRM: CONSULTA DE RUTAS EXACTAS POR TODAS LAS CALLES (SIN CRUZAR CASAS)
+  // ==============================================================
+  const fetchStreetRoute = async (
+    start: [number, number],
+    end: [number, number]
+  ): Promise<[number, number][]> => {
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("OSRM status " + res.status);
+      const data = await res.json();
+      if (data.code === "Ok" && data.routes?.[0]?.geometry?.coordinates) {
+        return data.routes[0].geometry.coordinates as [number, number][];
+      }
+    } catch (err) {
+      console.warn("OSRM routing fallback:", err);
+    }
+    // Fallback respetando cuadrícula de esquinas sin atravesar manzanas
+    return [start, [start[0], end[1]], end];
+  };
+
+  const getPassengerCoords = (order: Order | null): [number, number] => {
+    if (order?.pickup_lng && order?.pickup_lat) {
+      return [Number(order.pickup_lng), Number(order.pickup_lat)];
+    }
+    return [driverCoords[0] + 0.0052, driverCoords[1] + 0.0048];
+  };
+
+  const getDestinationCoords = (order: Order | null): [number, number] => {
+    if (order?.dropoff_lng && order?.dropoff_lat) {
+      return [Number(order.dropoff_lng), Number(order.dropoff_lat)];
+    }
+    return [driverCoords[0] + 0.0120, driverCoords[1] + 0.0110];
+  };
+
+  const ensureRouteLayers = (map: Map) => {
+    if (!map.getSource("driver-street-route")) {
+      map.addSource("driver-street-route", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: [],
+          },
+        },
+      });
+    }
+
+    if (!map.getLayer("driver-street-route-casing")) {
+      map.addLayer({
+        id: "driver-street-route-casing",
+        type: "line",
+        source: "driver-street-route",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": 9,
+          "line-opacity": 0.95,
+        },
+      });
+    }
+
+    if (!map.getLayer("driver-street-route-line")) {
+      map.addLayer({
+        id: "driver-street-route-line",
+        type: "line",
+        source: "driver-street-route",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": "#0f172a",
+          "line-width": 5.5,
+        },
+      });
+    }
+  };
+
+  const drawStreetRoute = async (start: [number, number], end: [number, number]) => {
+    if (!mapRef.current) return;
+    const map = mapRef.current;
+
+    try {
+      ensureRouteLayers(map);
+      const coords = await fetchStreetRoute(start, end);
+
+      const source = map.getSource("driver-street-route") as any;
+      if (source) {
+        source.setData({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: coords,
+          },
+        });
+      }
+
+      if (coords.length >= 2) {
+        const lats = coords.map((c) => c[1]);
+        const lngs = coords.map((c) => c[0]);
+        const minLat = Math.min(...lats);
+        const maxLat = Math.max(...lats);
+        const minLng = Math.min(...lngs);
+        const maxLng = Math.max(...lngs);
+
+        map.fitBounds(
+          [
+            [minLng, minLat],
+            [maxLng, maxLat],
+          ],
+          {
+            padding: { top: 90, bottom: 270, left: 50, right: 50 },
+            maxZoom: 16.5,
+            duration: 900,
+          }
+        );
+      }
+    } catch (e) {
+      console.error("Error al trazar ruta callejera:", e);
+    }
+  };
+
+  const clearStreetRoute = () => {
+    if (!mapRef.current) return;
+    const source = mapRef.current.getSource("driver-street-route") as any;
+    if (source) {
+      source.setData({
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "LineString",
+          coordinates: [],
+        },
+      });
+    }
+  };
+
+  const updatePassengerMarker = (coords: [number, number] | null) => {
+    if (!mapRef.current) return;
+    const map = mapRef.current;
+
+    if (!coords) {
+      if (passengerMarkerRef.current) {
+        passengerMarkerRef.current.remove();
+        passengerMarkerRef.current = null;
+      }
+      return;
+    }
+
+    if (passengerMarkerRef.current) {
+      passengerMarkerRef.current.setLngLat(coords);
+    } else {
+      const el = document.createElement("div");
+      el.className = "flex flex-col items-center cursor-pointer select-none";
+      el.innerHTML = `
+        <div style="background:#0f172a; color:#ffffff; font-size:10px; font-weight:900; padding:2.5px 8px; border-radius:999px; margin-bottom:4px; box-shadow:0 4px 12px rgba(0,0,0,0.3); border:1.5px solid #334155; white-space:nowrap; letter-spacing:0.3px;">
+          📍 Pasajero
+        </div>
+        <div style="position:relative; width:38px; height:38px;">
+          <span style="position:absolute; inset:0; border-radius:50%; background:#10b981; opacity:0.6; animation:ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>
+          <div style="position:relative; width:38px; height:38px; border-radius:50%; background:#10b981; border:2.5px solid #ffffff; box-shadow:0 4px 14px rgba(16,185,129,0.5); display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:16px;">
+            👤
+          </div>
+        </div>
+      `;
+      passengerMarkerRef.current = new Marker({ element: el })
+        .setLngLat(coords)
+        .addTo(map);
+    }
+  };
+
+  // 5. Aceptar viaje con la tarifa seleccionada (ETAPA 1)
+  const handleAcceptRideWithFare = async (rideId: string) => {
     if (!user) return;
     setActionLoading(true);
     try {
+      const finalFare = selectedOfferFare || baseFare || 8000;
       const { error } = await supabase
         .from("orders")
         .update({
           driver_id: user.id,
           status: "confirmado",
+          amount: finalFare,
         })
-        .eq("id", rideId)
-        .eq("status", "solicitado");
+        .eq("id", rideId);
 
       if (error) {
         alert("Lo sentimos, este viaje ya fue tomado por otro conductor.");
+        setIncomingRide(null);
       } else {
+        setAcceptedRideId(rideId);
         setIncomingRide(null);
         await fetchDriverData();
+
+        // Mostrar al pasajero y trazar la ruta de calles inmediatamente
+        const target = incomingRide?.id === rideId ? incomingRide : activeRide;
+        const pCoords = getPassengerCoords(target);
+        updatePassengerMarker(pCoords);
+        await drawStreetRoute(driverCoords, pCoords);
       }
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleRejectIncomingRide = () => {
+  const handleRejectRide = () => {
     setIncomingRide(null);
+    if (activeRide && isStage1) {
+      setActiveRide(null);
+    }
+    updatePassengerMarker(null);
+    clearStreetRoute();
   };
 
   // 6. Flujo de etapas del viaje activo
@@ -336,6 +553,12 @@ export const MotocarroDashboard: React.FC = () => {
         if (newStatus === "finalizado") {
           setFinishedRide(activeRide);
           setRatingModalOpen(true);
+          updatePassengerMarker(null);
+          clearStreetRoute();
+        } else if (newStatus === "en_camino") {
+          // Al iniciar la carrera con el pasajero a bordo, trazar ruta al destino por las calles
+          const destCoords = getDestinationCoords(activeRide);
+          await drawStreetRoute(driverCoords, destCoords);
         }
         await fetchDriverData();
       }
@@ -477,6 +700,7 @@ export const MotocarroDashboard: React.FC = () => {
           .setLngLat(driverCoords)
           .addTo(map);
 
+        ensureRouteLayers(map);
         map.resize();
       });
 
@@ -505,6 +729,41 @@ export const MotocarroDashboard: React.FC = () => {
       }, 50);
     }
   }, [activeTab]);
+
+  // Actualizar marcador del pasajero y ruta por las calles según el estado del viaje
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const current = incomingRide || activeRide;
+
+    if (current && activeTab === "map") {
+      const pCoords = getPassengerCoords(current);
+      updatePassengerMarker(pCoords);
+
+      const isAccepted = !isStage1;
+      if (isAccepted) {
+        if (current.status === "en_camino") {
+          const destCoords = getDestinationCoords(current);
+          drawStreetRoute(driverCoords, destCoords);
+        } else {
+          drawStreetRoute(driverCoords, pCoords);
+        }
+      } else {
+        // En etapa 1: Centrar el mapa encuadrando al conductor y dónde está el pasajero
+        const bounds: [[number, number], [number, number]] = [
+          [Math.min(driverCoords[0], pCoords[0]), Math.min(driverCoords[1], pCoords[1])],
+          [Math.max(driverCoords[0], pCoords[0]), Math.max(driverCoords[1], pCoords[1])],
+        ];
+        mapRef.current.fitBounds(bounds, {
+          padding: { top: 90, bottom: 280, left: 50, right: 50 },
+          maxZoom: 16,
+          duration: 800,
+        });
+      }
+    } else {
+      updatePassengerMarker(null);
+      clearStreetRoute();
+    }
+  }, [incomingRide, activeRide?.id, activeRide?.status, activeTab, isStage1]);
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-slate-900">
@@ -538,7 +797,6 @@ export const MotocarroDashboard: React.FC = () => {
             {/* BOTÓN TRES RAYAS (Igual a la vista principal) */}
             <button
               type="button"
-              id="btn-menu"
               onClick={() => {
                 setDrawerOpen(true);
                 setActiveDrawerView(null);
@@ -609,11 +867,8 @@ export const MotocarroDashboard: React.FC = () => {
                 }`}
               >
                 <span>Mensajes</span>
-                {activeRide?.contact_phone && activeTab !== "messages" && (
-                  <span className="absolute top-1 right-1 flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
+                {activeRide?.contact_phone && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse ring-1 ring-white" />
                 )}
               </button>
             </div>
@@ -669,53 +924,161 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* NUEVA SOLICITUD ENTRANTE (Pegadito abajo como la vista principal) */}
+        {/* ETAPA 1: ACEPTAR VIAJE (CON SELECTOR DE TARIFA COMÚN Y AGREGAR OTRA) */}
         {/* ============================================================== */}
-        {incomingRide && !activeRide && (
+        {isStage1 && displayRide && (
           <div className="absolute inset-x-0 bottom-0 z-40 animate-in slide-in-from-bottom duration-300">
-            <div className="bg-white border-t-2 border-emerald-500 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-3" />
+            <div className="bg-white border-t-2 border-slate-900 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-1" />
 
-              <div
-                className="absolute top-0 left-0 bottom-0 bg-emerald-50/60 -z-10 transition-all duration-1000 ease-linear"
-                style={{ width: `${(countdown / 15) * 100}%` }}
-              />
-
-              <div className="flex items-center justify-between mb-2">
-                <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
-                  <span>Nueva Solicitud ({countdown}s)</span>
+              {/* Cabecera de Etapa 1 */}
+              <div className="flex items-center justify-between">
+                <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span>Etapa 1: Aceptar Viaje</span>
                 </span>
-                <span className="text-xl font-black text-slate-900">
-                  ${incomingRide.amount.toLocaleString("es-CO")}
-                </span>
+                <div className="flex items-center gap-2">
+                  {incomingRide && (
+                    <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      <Clock className="w-3 h-3 text-emerald-600 animate-spin" />
+                      <span>{countdown}s</span>
+                    </span>
+                  )}
+                  <span className="text-xs font-mono font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                    Tarifa: ${selectedOfferFare.toLocaleString("es-CO")}
+                  </span>
+                </div>
               </div>
 
-              <div className="space-y-2 my-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-700">
+              {/* Direcciones y Pasajero */}
+              <div className="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs text-slate-700">
                 <div className="flex items-start gap-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0 ring-4 ring-emerald-100" />
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">Recogida:</p>
-                    <p className="font-extrabold text-slate-900 text-[13px]">{incomingRide.pickup_address}</p>
+                  <MapPin className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-[10px] text-slate-400 font-bold uppercase">Punto de Recogida (Pasajero):</p>
+                    <p className="font-extrabold text-slate-900 text-[13px] line-clamp-1">{displayRide.pickup_address}</p>
                   </div>
                 </div>
+
                 <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/80">
-                  <div className="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0 ring-4 ring-rose-100" />
-                  <div>
+                  <Navigation className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                  <div className="flex-1">
                     <p className="text-[10px] text-slate-400 font-bold uppercase">Destino:</p>
-                    <p className="font-extrabold text-slate-900 text-[13px]">{incomingRide.dropoff_address}</p>
+                    <p className="font-extrabold text-slate-900 text-[13px] line-clamp-1">{displayRide.dropoff_address}</p>
                   </div>
                 </div>
+
                 <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-[11px] font-bold text-slate-500">
-                  <span>Distancia aprox: 2.1 km</span>
-                  <span>Pago: {incomingRide.payment_method === "efectivo" ? "💵 Efectivo" : "💳 Transferencia"}</span>
+                  <span>Pago: {displayRide.payment_method === "efectivo" ? "💵 Efectivo" : "💳 Transferencia"}</span>
+                  <span className="text-emerald-700 font-extrabold">Ubicación visible en el mapa</span>
                 </div>
               </div>
 
+              {/* SELECTOR DE TARIFA: La tarifa común preseleccionada, opciones rápidas y botón "+ Agregar otra tarifa" */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                    Tarifa para esta Carrera
+                  </span>
+                  <span className="text-xs font-bold text-slate-500">
+                    Común: ${baseFare.toLocaleString("es-CO")}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 items-center">
+                  {/* Tarifa Común / Normal (DEJADA SELECCIONADA POR DEFECTO) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedOfferFare(baseFare);
+                      setShowCustomFareInput(false);
+                    }}
+                    className={`tap px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                      selectedOfferFare === baseFare && !showCustomFareInput
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                    }`}
+                  >
+                    <span>Normal: ${baseFare.toLocaleString("es-CO")}</span>
+                    <span className="ml-1 text-[10px] text-emerald-400 font-extrabold">★ Común</span>
+                  </button>
+
+                  {/* Tarifas alternativas frecuentes */}
+                  {[10000, 12000]
+                    .filter((f) => f !== baseFare)
+                    .map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => {
+                          setSelectedOfferFare(f);
+                          setShowCustomFareInput(false);
+                        }}
+                        className={`tap px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                          selectedOfferFare === f && !showCustomFareInput
+                            ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        ${f.toLocaleString("es-CO")}
+                      </button>
+                    ))}
+
+                  {/* Botón para agregar otra tarifa */}
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomFareInput(!showCustomFareInput)}
+                    className={`tap px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer border ${
+                      showCustomFareInput
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-slate-700 border-dashed border-slate-300 hover:border-slate-400"
+                    }`}
+                  >
+                    + Agregar otra tarifa
+                  </button>
+                </div>
+
+                {/* Input si decide agregar otra tarifa personalizada */}
+                {showCustomFareInput && (
+                  <div className="flex items-center gap-2 pt-1 animate-in fade-in">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-black text-xs">$</span>
+                      <input
+                        type="text"
+                        value={customOfferInput}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "");
+                          setCustomOfferInput(val);
+                          if (Number(val) > 0) {
+                            setSelectedOfferFare(Number(val));
+                          }
+                        }}
+                        placeholder="Ej: 14000"
+                        className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-7 pr-3 py-2 text-xs font-black outline-none focus:border-slate-900 focus:bg-white"
+                        autoFocus
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const val = Number(customOfferInput);
+                        if (val >= 2000) {
+                          setSelectedOfferFare(val);
+                        }
+                      }}
+                      className="tap px-3.5 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl cursor-pointer"
+                    >
+                      Fijar
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Botones de Acción de Etapa 1: Rechazar y ACEPTAR VIAJE */}
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={handleRejectIncomingRide}
+                  onClick={handleRejectRide}
                   className="py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-extrabold text-xs transition-colors cursor-pointer"
                 >
                   Rechazar
@@ -723,10 +1086,14 @@ export const MotocarroDashboard: React.FC = () => {
                 <button
                   type="button"
                   disabled={actionLoading}
-                  onClick={() => handleAcceptIncomingRide(incomingRide.id)}
-                  className="tap py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  onClick={() => handleAcceptRideWithFare(displayRide.id)}
+                  className="tap py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 stroke-[3]" />}
+                  {actionLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                  ) : (
+                    <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
+                  )}
                   <span>Aceptar Viaje</span>
                 </button>
               </div>
@@ -735,9 +1102,9 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* ETAPAS DEL VIAJE EN CURSO (Cuadrito de teléfono y cuadrito de mensaje GRIS) */}
+        {/* ETAPAS DEL VIAJE YA ACEPTADO EN CURSO                         */}
         {/* ============================================================== */}
-        {activeRide && (
+        {!isStage1 && activeRide && (
           <div className="absolute inset-x-0 bottom-0 z-40 animate-in slide-in-from-bottom duration-300">
             <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] space-y-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-2" />
@@ -746,7 +1113,7 @@ export const MotocarroDashboard: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
                   <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                    {activeRide.status === "confirmado" && "Etapa 1: En camino por el pasajero"}
+                    {activeRide.status === "confirmado" && "Viaje Aceptado • En camino al sitio de recogida"}
                     {activeRide.status === "en_sitio" && "Etapa 2: Esperando al pasajero"}
                     {activeRide.status === "en_camino" && "Etapa 3: En viaje hacia el destino"}
                   </span>
@@ -770,7 +1137,7 @@ export const MotocarroDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Pasajero con cuadritos: teléfono y mensaje GRISECITO (no verde) */}
+                {/* Pasajero con botones de acción: Llamar y Mensaje */}
                 <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center">
@@ -784,7 +1151,7 @@ export const MotocarroDashboard: React.FC = () => {
 
                   {activeRide.contact_phone && (
                     <div className="flex items-center gap-2">
-                      {/* Cuadrito de Teléfono (Grisecito) */}
+                      {/* Cuadrito de Teléfono */}
                       <a
                         href={`tel:${activeRide.contact_phone}`}
                         className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
@@ -793,7 +1160,7 @@ export const MotocarroDashboard: React.FC = () => {
                         <Phone className="w-4 h-4 text-slate-700" />
                       </a>
 
-                      {/* Cuadrito de Mensaje (Grisecito, NO verde) */}
+                      {/* Cuadrito de Mensaje */}
                       <a
                         href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino.")}`}
                         target="_blank"
@@ -808,7 +1175,7 @@ export const MotocarroDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Botones de cambio de etapa (EL BOTÓN DE YA LLEGUÉ EN NEGRO) */}
+              {/* Botones de cambio de etapa */}
               <div className="pt-1">
                 {activeRide.status === "confirmado" && (
                   <button
@@ -949,185 +1316,131 @@ export const MotocarroDashboard: React.FC = () => {
             {/* Header del centro de mensajes */}
             <div className="flex items-center justify-between px-1">
               <div>
-                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <MessageCircle className="w-5 h-5 text-emerald-600" />
-                  <span>Chats y Pasajeros</span>
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                  <MessageCircle className="w-4 h-4 text-emerald-600" />
+                  <span>Mensajes y Llamadas</span>
                 </h3>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Comunícate por WhatsApp o llamada con tus pasajeros
-                </p>
+                <p className="text-[11px] text-slate-500 font-medium">Comunicación con tus pasajeros</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
-                {activeRide ? "1 activo" : "En línea"}
+              <span className="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                WhatsApp Directo
               </span>
             </div>
 
-            {/* Pasajero en curso (chat destacado superior estilo WhatsApp) */}
+            {/* Si hay carrera activa: tarjeta destacada de contacto */}
             {activeRide ? (
-              <div className="bg-white rounded-3xl p-4 shadow-sm border-2 border-emerald-500/80 space-y-3 relative overflow-hidden">
-                <div className="absolute top-0 right-0 px-3 py-1 bg-emerald-500 text-white text-[10px] font-black rounded-bl-2xl">
-                  VIAJE ACTIVO
+              <div className="bg-white rounded-3xl p-4 border-2 border-emerald-500 shadow-md space-y-3 animate-in zoom-in-95">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
+                    Carrera en curso
+                  </span>
+                  <span className="text-xs font-black text-slate-900">
+                    ${activeRide.amount.toLocaleString("es-CO")}
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="relative">
-                    <div className="w-13 h-13 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-xl shadow-xs">
-                      👤
-                    </div>
-                    <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 font-black text-base flex items-center justify-center shrink-0">
+                    👤
                   </div>
-
-                  <div className="flex-1 min-w-0 pr-12">
-                    <h4 className="text-sm font-black text-slate-900 truncate">
-                      Pasajero en carrera
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-extrabold text-sm text-slate-900 truncate">
+                      Pasajero de Motocarro
                     </h4>
-                    <p className="text-xs text-slate-500 font-mono font-semibold">
-                      {activeRide.contact_phone || "Número no visible"}
+                    <p className="text-xs text-slate-500 font-mono font-bold truncate">
+                      {activeRide.contact_phone || "Número no disponible"}
                     </p>
-                    <p className="text-[11px] text-emerald-600 font-bold truncate">
-                      {activeRide.pickup_address}
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">
+                      📍 {activeRide.pickup_address}
                     </p>
                   </div>
                 </div>
 
-                {/* Mensaje sugerido */}
-                <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 text-xs text-slate-700 flex items-start gap-2">
-                  <span className="text-slate-400">💬</span>
-                  <div className="flex-1">
-                    <p className="italic text-[11px] text-slate-600">
-                      "¡Hola! Ya voy en camino en el motocarro hacia el punto de recogida."
-                    </p>
-                    <span className="text-[10px] text-slate-400 font-semibold block text-right mt-1">
-                      Mensaje rápido de WhatsApp
-                    </span>
-                  </div>
-                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+                  <a
+                    href={activeRide.contact_phone ? `tel:${activeRide.contact_phone}` : "#"}
+                    className="tap py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Phone className="w-4 h-4 text-emerald-600" />
+                    <span>Llamar</span>
+                  </a>
 
-                {/* Acciones de WhatsApp y Llamada */}
-                {activeRide.contact_phone && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <a
-                      href={`tel:${activeRide.contact_phone}`}
-                      className="tap py-3 px-3 rounded-2xl bg-slate-900 hover:bg-black text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft transition-all"
-                    >
-                      <Phone className="w-4 h-4" />
-                      <span>Llamar</span>
-                    </a>
-                    <a
-                      href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino a recogerte.")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="tap py-3 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft transition-all"
-                    >
-                      <MessageCircle className="w-4.5 h-4.5 stroke-[2.2]" />
-                      <span>Abrir Chat</span>
-                    </a>
-                  </div>
-                )}
+                  <a
+                    href={`https://wa.me/57${(activeRide.contact_phone || "").replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de motocarro en Traigo. Estoy pendiente de tu viaje.")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="tap py-3 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
               </div>
             ) : (
-              <div className="bg-white rounded-3xl p-4 text-center border border-slate-200/80 space-y-1 shadow-xs">
-                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-500">
-                  <MessageCircle className="w-5 h-5 text-slate-400" />
+              <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs text-center space-y-2">
+                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
+                  💬
                 </div>
-                <p className="text-xs font-black text-slate-800">No hay pasajero activo en este momento</p>
-                <p className="text-[11px] text-slate-400 font-medium">
-                  Al aceptar un viaje se activará el chat prioritario aquí.
+                <h4 className="text-xs font-black text-slate-800">No tienes viajes activos ahora</h4>
+                <p className="text-[11px] text-slate-500">
+                  Cuando aceptes una carrera, aquí podrás llamar o escribirle por WhatsApp al pasajero de forma inmediata.
                 </p>
               </div>
             )}
 
-            {/* Listado de Últimos Chats y Llamadas con Pasajeros (Estilo WhatsApp) */}
-            <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs space-y-3">
-              <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-                <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                  Últimos Chats y Llamadas
-                </span>
-                <span className="text-[11px] font-bold text-slate-400">
-                  {completedRides.length} contactos
-                </span>
-              </div>
+            {/* Historial o contactos recientes */}
+            <div className="space-y-2 pt-2">
+              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider px-1">
+                Pasajeros de viajes recientes
+              </span>
 
-              {completedRides.length === 0 ? (
-                <div className="py-8 text-center space-y-2">
-                  <Clock className="w-8 h-8 text-slate-300 mx-auto" />
-                  <p className="text-xs font-bold text-slate-600">No tienes conversaciones previas</p>
-                  <p className="text-[11px] text-slate-400">
-                    Tus viajes completados aparecerán aquí con acceso a chat y llamada directa.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {completedRides.slice(0, 15).map((ride) => (
-                    <div
-                      key={ride.id}
-                      className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors rounded-xl px-1"
-                    >
-                      {/* Avatar tipo WhatsApp */}
-                      <div className="relative shrink-0">
-                        <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-base border border-slate-200/60">
-                          👤
-                        </div>
-                      </div>
-
-                      {/* Info del chat */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-black text-slate-900 truncate">
-                            {ride.dropoff_address || "Pasajero Traigo"}
-                          </p>
-                          <span className="text-[10px] font-bold text-slate-400 shrink-0">
-                            {new Date(ride.created_at).toLocaleTimeString("es-CO", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 truncate font-medium">
-                          Desde: {ride.pickup_address}
-                        </p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-[10px] font-bold text-emerald-600">
-                            ${ride.amount.toLocaleString("es-CO")}
-                          </span>
-                          <span className="text-[10px] text-slate-400">•</span>
-                          <span className="text-[10px] font-mono text-slate-500">
-                            {ride.contact_phone || "Sin tel"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Cuadritos de contacto rápido */}
-                      {ride.contact_phone && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <a
-                            href={`tel:${ride.contact_phone}`}
-                            className="tap w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 grid place-items-center transition-colors"
-                            title="Llamar"
-                          >
-                            <Phone className="w-3.5 h-3.5 text-slate-700" />
-                          </a>
-                          <a
-                            href={`https://wa.me/57${ride.contact_phone.replace(/\D/g, "")}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="tap w-9 h-9 rounded-xl bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 border border-slate-200/80 grid place-items-center transition-colors"
-                            title="WhatsApp"
-                          >
-                            <MessageCircle className="w-4 h-4 stroke-[2.2]" />
-                          </a>
-                        </div>
-                      )}
+              {completedRides.slice(0, 5).map((ride) => (
+                <div
+                  key={ride.id}
+                  className="bg-white rounded-2xl p-3 border border-slate-200 flex items-center justify-between shadow-2xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">
+                      👤
                     </div>
-                  ))}
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 leading-tight">
+                        {ride.contact_phone ? `+57 ${ride.contact_phone}` : "Pasajero"}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate max-w-[170px]">
+                        {ride.pickup_address}
+                      </p>
+                    </div>
+                  </div>
+
+                  {ride.contact_phone && (
+                    <div className="flex items-center gap-1.5">
+                      <a
+                        href={`tel:${ride.contact_phone}`}
+                        className="tap p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                        title="Llamar"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                      </a>
+                      <a
+                        href={`https://wa.me/57${ride.contact_phone.replace(/\D/g, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="tap p-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        title="Chat WhatsApp"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  )}
                 </div>
-              )}
+              ))}
             </div>
           </div>
         )}
 
         {/* ============================================================== */}
-        {/* DRAWER A PANTALLA COMPLETA (Igual que en la vista principal) */}
+        {/* DRAWER A PANTALLA COMPLETA (Menú de tres rayas) */}
         {/* ============================================================== */}
         <aside
           id="driver-drawer"
@@ -1319,6 +1632,23 @@ export const MotocarroDashboard: React.FC = () => {
                         Actualizar Vehículo
                       </button>
                     </form>
+
+                    {/* Documentación del Conductor */}
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                        Documentación
+                      </span>
+                      <div className="space-y-1.5">
+                        <div className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-800">Licencia de Conducción</span>
+                          <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Vigente</span>
+                        </div>
+                        <div className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-800">SOAT del Motocarro</span>
+                          <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Vigente</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -1369,7 +1699,7 @@ export const MotocarroDashboard: React.FC = () => {
             /* MENÚ PRINCIPAL DEL DRAWER (FOTO Y NOMBRE ARRIBA, OCUPA TODA LA PANTALLA) */
             <div className="flex-1 flex flex-col justify-between">
               <div>
-                {/* CABECERA: FOTO Y NOMBRE SUBIDOS ARRIBA (SIN LOGO DE PANEL CONDUCTOR) */}
+                {/* CABECERA: FOTO Y NOMBRE SUBIDOS ARRIBA */}
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                   <div className="flex items-center gap-3">
                     <div
