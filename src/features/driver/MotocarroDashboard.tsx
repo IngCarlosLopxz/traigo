@@ -40,6 +40,8 @@ import {
   Bell,
   Mic,
   BatteryCharging,
+  Banknote,
+  CreditCard,
 } from "lucide-react";
 
 type DriverTab = "map" | "history" | "wallet" | "messages";
@@ -1388,6 +1390,7 @@ export const MotocarroDashboard: React.FC = () => {
                 <span>Aceptar Viaje</span>
               </button>
             </div>
+            </div>
           </motion.div>
         )}
 
@@ -1398,39 +1401,51 @@ export const MotocarroDashboard: React.FC = () => {
           <motion.div
             id="driver-sheet-active"
             style={{ y: driverSheetY }}
-            className="absolute bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(1rem,env(safe-area-inset-bottom,1.25rem))] will-change-transform select-none"
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 120 }}
+            dragElastic={{ top: 0.05, bottom: 0.2 }}
+            onDragEnd={handleDriverSheetDragEnd}
+            className="absolute bottom-0 left-0 right-0 z-20 will-change-transform select-none"
           >
-            {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo con gestos fluidos */}
-            <motion.div
-              id="driver-sheet-handle-2"
-              onPan={(_, info) => {
-                const current = driverSheetY.get();
-                const snaps = getDriverSheetSnaps();
-                const maxY = snaps.peek + 30;
-                driverSheetY.set(Math.max(0, Math.min(maxY, current + info.delta.y)));
-              }}
-              onPanEnd={handleDriverSheetDragEnd}
+            {/* Botón flotante de ubicación: anclado directamente justo encima del Bottom Sheet */}
+            <button
+              type="button"
               onClick={() => {
-                setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
+                if (mapRef.current) {
+                  mapRef.current.flyTo({ center: driverCoords, zoom: 16 });
+                }
               }}
-              className="w-full pt-0 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
-              aria-label="Subir o bajar panel"
+              title="Centrar en mi ubicación"
+              className="tap absolute -top-14 right-3.5 z-30 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200/90 grid place-items-center cursor-pointer transition-transform active:scale-95"
             >
-              <div className="w-10 h-1 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
-            </motion.div>
+              <Navigation className="w-5 h-5 text-emerald-600" />
+            </button>
 
-            {/* ENCABEZADO MINIMALISTA DE ESTADO Y TARIFA */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-                <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                  {activeRide.status === "en_camino" ? "En viaje al destino" : "Viaje en camino"}
+            {/* Contenedor de la tarjeta con scroll interno */}
+            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(1rem,env(safe-area-inset-bottom,1.25rem))]">
+              {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo en tiempo real */}
+              <div
+                onClick={() => {
+                  setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
+                }}
+                className="w-full pt-0 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+                aria-label="Subir o bajar panel"
+              >
+                <div className="w-10 h-1 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
+              </div>
+
+              {/* ENCABEZADO MINIMALISTA DE ESTADO Y TARIFA */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+                  <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                    {activeRide.status === "en_camino" ? "En viaje al destino" : "Viaje en camino"}
+                  </span>
+                </div>
+                <span className="text-base font-black text-emerald-600">
+                  ${activeRide.amount.toLocaleString("es-CO")}
                 </span>
               </div>
-              <span className="text-base font-black text-emerald-600">
-                ${activeRide.amount.toLocaleString("es-CO")}
-              </span>
-            </div>
 
             {/* CONTENEDOR UNIFICADO: FOTO, NOMBRE, DIRECCIÓN Y BOTONES DE LLAMADA/CHAT */}
             <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/90 flex items-center justify-between gap-3">
@@ -1526,6 +1541,7 @@ export const MotocarroDashboard: React.FC = () => {
                   <span>Llegamos al destino (Finalizar y cobrar)</span>
                 </button>
               )}
+            </div>
             </div>
           </motion.div>
         )}
@@ -1660,8 +1676,9 @@ export const MotocarroDashboard: React.FC = () => {
                       <h4 className="font-extrabold text-sm text-gray-900 leading-tight">
                         {activeChatRide.client?.full_name || "Pasajero Traigo"}
                       </h4>
-                      <p className="text-[11px] text-emerald-600 font-bold truncate max-w-[170px]">
-                        📍 {activeChatRide.pickup_address}
+                      <p className="text-[11px] text-emerald-600 font-bold truncate max-w-[170px] flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span className="truncate">{activeChatRide.pickup_address}</span>
                       </p>
                     </div>
                   </div>
@@ -1818,7 +1835,9 @@ export const MotocarroDashboard: React.FC = () => {
 
                         <div className="flex items-center justify-between">
                           <p className="text-xs text-gray-600 truncate flex items-center gap-1">
-                            <span className="text-emerald-600 font-semibold">📍 Recogida:</span>
+                            <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                              <MapPin className="w-3 h-3 shrink-0" /> Recogida:
+                            </span>
                             <span className="truncate">{activeRide.pickup_address}</span>
                           </p>
                           <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full shrink-0 ml-2">

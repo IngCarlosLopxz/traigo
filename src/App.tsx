@@ -1442,11 +1442,23 @@ function CustomerView() {
     if (show) {
       const nearby = getNearbyLocations(coords);
       const dEl = document.createElement("div");
-      dEl.className = "h-10 w-10 rounded-full bg-slate-900 border-2 border-white shadow-float grid place-items-center text-white scale-110 transition-transform";
+      dEl.className = "relative flex items-center justify-center select-none cursor-pointer";
+      dEl.style.width = "38px";
+      dEl.style.height = "38px";
       dEl.innerHTML = `
-        <svg class="h-5 w-5 text-brand-500" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/>
-        </svg>
+        <div style="position: relative; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 2px solid #ffffff; box-shadow: 0 4px 14px -1px rgba(15, 23, 42, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 16.5V9.5C4 8.1 5.1 7 6.5 7H14.2C15.1 7 15.9 7.5 16.3 8.3L19.2 13.5V16.5H4Z" fill="#10B981" fill-opacity="0.3" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M13.2 8.5L16.2 13H13.2V8.5Z" fill="#38BDF8" fill-opacity="0.85"/>
+            <rect x="6" y="8.8" width="5.5" height="4.2" rx="0.8" fill="#FFFFFF" fill-opacity="0.25"/>
+            <circle cx="7" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
+            <circle cx="7" cy="17" r="0.8" fill="#10B981"/>
+            <circle cx="16.5" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
+            <circle cx="16.5" cy="17" r="0.8" fill="#10B981"/>
+            <circle cx="19.4" cy="14.2" r="0.9" fill="#FACC15"/>
+          </svg>
+          <span style="position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: #10b981; border: 1.8px solid #ffffff; box-shadow: 0 0 4px rgba(16, 185, 129, 0.8);"></span>
+        </div>
       `;
       driverMarkerRef.current = new Marker({ element: dEl }).setLngLat(nearby.driverCoords).addTo(map);
     }
@@ -1660,7 +1672,7 @@ function CustomerView() {
 
     setTimeout(() => {
       setConfirmState("done");
-      showToast("🚗 ¡Conductor aceptó tu viaje! Juan P. está en camino");
+      showToast("¡Conductor aceptó tu viaje! Juan P. está en camino");
       setUserPoints((p) => p + 150);
 
       const rideFare = passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000;
