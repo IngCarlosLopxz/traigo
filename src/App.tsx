@@ -14,6 +14,8 @@ import type { Order, UserRole } from "./types/database.types";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 import logoImg from "./assets/traigo-logo-transparent.png";
+import { Capacitor } from "@capacitor/core";
+import { SplashScreen } from "@capacitor/splash-screen";
 
 import {
   CarFront,
@@ -4797,11 +4799,28 @@ function CompleteProfileModal() {
 export default function App() {
   const { user, profile, role, isLoading } = useAuth();
 
+  useEffect(() => {
+    if (!isLoading) {
+      if (Capacitor.isNativePlatform()) {
+        SplashScreen.hide().catch(() => {});
+      }
+    }
+  }, [isLoading]);
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100">
-        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-xs text-slate-400 font-medium">Cargando Traigo...</p>
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center text-slate-900 select-none px-6">
+        <div className="flex flex-col items-center max-w-[280px] w-full text-center">
+          <img
+            src={logoImg}
+            alt="Traigo"
+            className="h-12 w-auto max-w-[200px] object-contain mb-6 animate-pulse"
+          />
+          <div className="w-8 h-8 border-3 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-3" />
+          <p className="text-xs text-slate-400 font-semibold tracking-wide">
+            Cargando Traigo...
+          </p>
+        </div>
       </div>
     );
   }

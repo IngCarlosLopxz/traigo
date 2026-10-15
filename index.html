@@ -19,7 +19,56 @@
     </script>
   </head>
   <body class="bg-slate-900 antialiased overflow-hidden select-none font-sans">
-    <div id="root"></div>
+    <div id="root">
+      <style>
+        .traigo-initial-loader {
+          position: fixed;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          background-color: #ffffff;
+          font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          z-index: 99999;
+          user-select: none;
+        }
+        .traigo-logo-bounce {
+          max-width: 200px;
+          height: 48px;
+          object-fit: contain;
+          margin-bottom: 24px;
+          animation: traigoPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        .traigo-spinner {
+          width: 32px;
+          height: 32px;
+          border: 3px solid rgba(16, 185, 129, 0.15);
+          border-top-color: #10b981;
+          border-radius: 50%;
+          animation: traigoSpin 0.8s linear infinite;
+          margin-bottom: 12px;
+        }
+        .traigo-text {
+          font-size: 12px;
+          font-weight: 600;
+          color: #94a3b8;
+          letter-spacing: 0.025em;
+        }
+        @keyframes traigoSpin {
+          to { transform: rotate(360deg); }
+        }
+        @keyframes traigoPulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.75; transform: scale(0.97); }
+        }
+      </style>
+      <div class="traigo-initial-loader">
+        <img src="/traigo-logo-transparent.png" alt="Traigo" class="traigo-logo-bounce" />
+        <div class="traigo-spinner"></div>
+        <p class="traigo-text">Cargando Traigo...</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
