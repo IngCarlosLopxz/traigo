@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import { motion, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import type { Order } from "../../types/database.types";
@@ -123,6 +124,45 @@ export const MotocarroDashboard: React.FC = () => {
   // Marcadores y Rutas en el Mapa
   const passengerMarkerRef = useRef<Marker | null>(null);
 
+  // Bottom Sheet gestual deslizable idéntico a la vista principal
+  type DriverSheetSnap = "mid" | "peek";
+  const [driverSheetSnap, setDriverSheetSnap] = useState<DriverSheetSnap>("mid");
+  const driverSheetY = useMotionValue(0);
+
+  const getDriverSheetSnaps = () => {
+    // peekY: colapsado abajo dejando visible la cabecera
+    // midY: posición normal 0 (completamente desplegado)
+    return {
+      mid: 0,
+      peek: 160,
+    };
+  };
+
+  const setSheetPosition = (targetSnap: DriverSheetSnap, withAnimation = true) => {
+    setDriverSheetSnap(targetSnap);
+    const snaps = getDriverSheetSnaps();
+    const targetY = snaps[targetSnap] ?? 0;
+
+    if (withAnimation) {
+      animate(driverSheetY, targetY, {
+        type: "spring",
+        damping: 32,
+        stiffness: 300,
+        mass: 0.8,
+      });
+    } else {
+      driverSheetY.set(targetY);
+    }
+  };
+
+  const handleDriverSheetDragEnd = (_: any, info: PanInfo) => {
+    const curY = driverSheetY.get();
+    const vy = info.velocity.y;
+    // Si se desliza hacia abajo rápido o pasa de 50px de arrastre, colapsar a peek
+    const targetSnap: DriverSheetSnap = curY > 50 || vy > 300 ? "peek" : "mid";
+    setSheetPosition(targetSnap, true);
+  };
+
   // Determinar si estamos en Etapa 1 (Pendiente de Aceptar con selector de tarifa)
   const isStage1 =
     !!incomingRide ||
@@ -130,6 +170,13 @@ export const MotocarroDashboard: React.FC = () => {
     (!!activeRide && activeRide.status === "confirmado" && acceptedRideId !== activeRide.id);
 
   const displayRide = incomingRide || activeRide;
+
+  // Restaurar sheet a "mid" al cambiar de solicitud o etapa
+  useEffect(() => {
+    if (displayRide) {
+      setSheetPosition("mid", true);
+    }
+  }, [displayRide?.id, isStage1]);
 
   // Sincronizar estado cuando se actualiza el perfil
   useEffect(() => {
@@ -914,7 +961,16 @@ export const MotocarroDashboard: React.FC = () => {
               }
             }}
             title="Centrar en mi ubicación"
-            className="tap absolute right-3.5 bottom-6 z-20 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200 grid place-items-center cursor-pointer transition-transform active:scale-95"
+            className="tap absolute right-3.5 z-20 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200 grid place-items-center cursor-pointer transition-all duration-300 active:scale-95"
+            style={{
+              bottom: displayRide
+                ? driverSheetSnap === "peek"
+                  ? "120px"
+                  : isStage1
+                  ? "360px"
+                  : "260px"
+                : "24px",
+            }}
           >
             <Navigation className="w-5 h-5 text-emerald-600" />
           </button>
@@ -934,28 +990,48 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ETAPA 1: ACEPTAR VIAJE (CON SELECTOR DE TARIFA COMÚN Y AGREGAR OTRA) */}
         {/* ============================================================== */}
         {isStage1 && displayRide && (
-          <div className="absolute inset-x-0 bottom-0 z-40 animate-in slide-in-from-bottom duration-300">
-            <div className="bg-white border-t-2 border-slate-900 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3">
-              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-1" />
+          <motion.div
+            id="driver-sheet-stage1"
+            style={{ y: driverSheetY }}
+            className="absolute inset-x-0 bottom-0 z-40 bg-white border-t-2 border-slate-900 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3 will-change-transform select-none"
+          >
+            {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo con gestos fluidos */}
+            <motion.div
+              id="driver-sheet-handle-1"
+              onPan={(_, info) => {
+                const current = driverSheetY.get();
+                const snaps = getDriverSheetSnaps();
+                const maxY = snaps.peek + 30;
+                driverSheetY.set(Math.max(0, Math.min(maxY, current + info.delta.y)));
+              }}
+              onPanEnd={handleDriverSheetDragEnd}
+              onClick={() => {
+                setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
+              }}
+              className="w-full pt-1 pb-2 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+              aria-label="Subir o bajar panel"
+            >
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
+            </motion.div>
 
-              {/* Cabecera de Etapa 1 */}
-              <div className="flex items-center justify-between">
-                <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span>Etapa 1: Aceptar Viaje</span>
-                </span>
-                <div className="flex items-center gap-2">
-                  {incomingRide && (
-                    <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                      <Clock className="w-3 h-3 text-emerald-600 animate-spin" />
-                      <span>{countdown}s</span>
-                    </span>
-                  )}
-                  <span className="text-xs font-mono font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                    Tarifa: ${selectedOfferFare.toLocaleString("es-CO")}
+            {/* Cabecera de Etapa 1 */}
+            <div className="flex items-center justify-between">
+              <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span>Etapa 1: Aceptar Viaje</span>
+              </span>
+              <div className="flex items-center gap-2">
+                {incomingRide && (
+                  <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                    <Clock className="w-3 h-3 text-emerald-600 animate-spin" />
+                    <span>{countdown}s</span>
                   </span>
-                </div>
+                )}
+                <span className="text-xs font-mono font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                  Tarifa: ${selectedOfferFare.toLocaleString("es-CO")}
+                </span>
               </div>
+            </div>
 
               {/* Direcciones y Pasajero */}
               <div className="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs text-slate-700">
@@ -1104,24 +1180,43 @@ export const MotocarroDashboard: React.FC = () => {
                   <span>Aceptar Viaje</span>
                 </button>
               </div>
-            </div>
-          </div>
+          </motion.div>
         )}
 
         {/* ============================================================== */}
         {/* ETAPAS DEL VIAJE YA ACEPTADO EN CURSO                         */}
         {/* ============================================================== */}
         {!isStage1 && activeRide && (
-          <div className="absolute inset-x-0 bottom-0 z-40 animate-in slide-in-from-bottom duration-300">
-            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] space-y-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-2" />
+          <motion.div
+            id="driver-sheet-active"
+            style={{ y: driverSheetY }}
+            className="absolute inset-x-0 bottom-0 z-40 bg-white border-t border-slate-200 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] space-y-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] will-change-transform select-none"
+          >
+            {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo con gestos fluidos */}
+            <motion.div
+              id="driver-sheet-handle-2"
+              onPan={(_, info) => {
+                const current = driverSheetY.get();
+                const snaps = getDriverSheetSnaps();
+                const maxY = snaps.peek + 30;
+                driverSheetY.set(Math.max(0, Math.min(maxY, current + info.delta.y)));
+              }}
+              onPanEnd={handleDriverSheetDragEnd}
+              onClick={() => {
+                setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
+              }}
+              className="w-full pt-1 pb-2 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+              aria-label="Subir o bajar panel"
+            >
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
+            </motion.div>
 
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
-                  <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                    {activeRide.status === "confirmado" && "Viaje Aceptado • En camino al sitio de recogida"}
-                    {activeRide.status === "en_sitio" && "Etapa 2: Esperando al pasajero"}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
+                <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                  {activeRide.status === "confirmado" && "Viaje Aceptado • En camino al sitio de recogida"}
+                  {activeRide.status === "en_sitio" && "Etapa 2: Esperando al pasajero"}
                     {activeRide.status === "en_camino" && "Etapa 3: En viaje hacia el destino"}
                   </span>
                 </div>
@@ -1220,8 +1315,7 @@ export const MotocarroDashboard: React.FC = () => {
                   </button>
                 )}
               </div>
-            </div>
-          </div>
+          </motion.div>
         )}
 
         {/* ============================================================== */}
