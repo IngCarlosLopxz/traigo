@@ -4104,29 +4104,48 @@ function CustomerView() {
               >
                 {/* Zona de agarre táctil para deslizar hacia abajo en teléfono */}
                 <div className={`w-full flex justify-center pt-2.5 pb-2 sm:hidden cursor-grab active:cursor-grabbing transition-colors ${
-                  isDarkMode ? "bg-slate-950" : "bg-white"
+                  isDarkMode ? "bg-slate-900" : "bg-white"
                 }`}>
                   <div className={`w-12 h-1.5 rounded-full transition-colors ${
-                    isDarkMode ? "bg-white/40" : "bg-slate-300"
+                    isDarkMode ? "bg-white/30" : "bg-slate-300"
                   }`} />
                 </div>
 
-                {/* Contenedor de la Imagen Grande */}
+                {/* Contenedor de la Imagen Grande con difuminado suave superior e inferior */}
                 <div className={`relative w-full h-72 sm:h-80 md:h-84 overflow-hidden shrink-0 ${
-                  isDarkMode ? "bg-slate-950" : "bg-slate-100"
+                  isDarkMode ? "bg-slate-900" : "bg-white"
                 }`}>
                   <img
                     src={viewingDish.img}
                     alt={viewingDish.name}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-black/30" />
+                  {/* Sutil capa base para enriquecer contraste */}
+                  <div className="absolute inset-0 bg-black/10 pointer-events-none z-[1]" />
+
+                  {/* Difuminado superior suave que fusiona la imagen con la parte alta de la card */}
+                  <div className={`absolute top-0 inset-x-0 h-24 bg-gradient-to-b pointer-events-none z-[2] ${
+                    isDarkMode
+                      ? "from-slate-900 via-slate-900/60 to-transparent"
+                      : "from-white via-white/60 to-transparent"
+                  }`} />
+
+                  {/* Difuminado inferior suave que fusiona la imagen con el contenido de la card */}
+                  <div className={`absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t pointer-events-none z-[2] ${
+                    isDarkMode
+                      ? "from-slate-900 via-slate-900/85 to-transparent"
+                      : "from-white via-white/85 to-transparent"
+                  }`} />
 
                   {/* Botón Cerrar */}
                   <button
                     type="button"
                     onClick={() => setViewingDish(null)}
-                    className="tap absolute top-3 right-4 h-9 w-9 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                    className={`tap absolute top-3 right-4 h-9 w-9 rounded-full backdrop-blur-md grid place-items-center shadow-md transition-transform active:scale-95 cursor-pointer z-10 ${
+                      isDarkMode
+                        ? "bg-slate-900/80 hover:bg-slate-900 text-white border border-white/10"
+                        : "bg-white/85 hover:bg-white text-slate-800 border border-slate-200/60 shadow-sm"
+                    }`}
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -4135,17 +4154,23 @@ function CustomerView() {
                   <button
                     type="button"
                     onClick={(e) => handleToggleLike(viewingDish.id, e)}
-                    className="tap absolute top-3 left-4 h-9 w-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white backdrop-blur-md grid place-items-center shadow-lg transition-transform active:scale-95 cursor-pointer z-10"
+                    className={`tap absolute top-3 left-4 h-9 w-9 rounded-full backdrop-blur-md grid place-items-center shadow-md transition-transform active:scale-95 cursor-pointer z-10 ${
+                      isDarkMode
+                        ? "bg-slate-900/80 hover:bg-slate-900 text-white border border-white/10"
+                        : "bg-white/85 hover:bg-white text-slate-800 border border-slate-200/60 shadow-sm"
+                    }`}
                   >
-                    <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : "text-white"}`} />
+                    <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : isDarkMode ? "text-white" : "text-slate-700"}`} />
                   </button>
 
-                  {/* Info sobrepuesta en la imagen con máximo contraste */}
-                  <div className="absolute bottom-3.5 left-4 right-4">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-md mb-1.5">
+                  {/* Info sobrepuesta en la parte inferior difuminada */}
+                  <div className="absolute bottom-3.5 left-4 right-4 z-[3]">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-sm mb-1.5">
                       {viewingDish.restaurant_name}
                     </span>
-                    <h3 className="text-xl sm:text-2xl font-black text-white leading-tight drop-shadow-md">
+                    <h3 className={`text-xl sm:text-2xl font-black leading-tight drop-shadow-sm ${
+                      isDarkMode ? "text-white" : "text-slate-900"
+                    }`}>
                       {viewingDish.name}
                     </h3>
                   </div>
