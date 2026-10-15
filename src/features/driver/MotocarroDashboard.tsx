@@ -8,46 +8,50 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 setWorkerUrl(workerUrl);
 
 import {
-  Compass,
-  History,
-  Settings,
+  CarFront,
   MapPin,
   Navigation,
   Phone,
-  MessageSquare,
+  MessageCircle,
   CheckCircle2,
   LogOut,
   DollarSign,
+  History,
+  Settings,
   Star,
   Volume2,
-  VolumeX,
+  Check,
+  Clock,
   HelpCircle,
   Loader2,
   Camera,
   User,
-  ArrowLeft,
-  Send,
-  CarFront,
-  Shield,
-  FileText,
+  Menu,
+  X,
+  ChevronLeft,
 } from "lucide-react";
 
-type DriverTab = "map" | "history" | "config";
-
-interface ChatMessage {
-  id: string;
-  sender: "driver" | "passenger";
-  text: string;
-  time: string;
-}
+type DriverTab = "map" | "history" | "wallet";
+type DriverDrawerView =
+  | "Configuración"
+  | "Mensajes y Llamadas"
+  | "Mis viajes"
+  | "Ganancias"
+  | "Sonido de alertas"
+  | "Ayuda y Soporte"
+  | null;
 
 export const MotocarroDashboard: React.FC = () => {
   const { user, profile, updateProfile, signOut } = useAuth();
 
-  // Tab activo del HUD inferior (Exactamente las 3 selecciones: Mapa, Mis Viajes, Configuración)
+  // Tab activo superior tipo app principal
   const [activeTab, setActiveTab] = useState<DriverTab>("map");
 
-  // Estado de disponibilidad del conductor
+  // Menú lateral de tres rayas a pantalla completa (igual a la vista principal)
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [activeDrawerView, setActiveDrawerView] = useState<DriverDrawerView>(null);
+
+  // Estado de disponibilidad
   const [isAvailable, setIsAvailable] = useState<boolean>(profile?.is_available ?? true);
   const [toggleLoading, setToggleLoading] = useState<boolean>(false);
 
@@ -63,7 +67,7 @@ export const MotocarroDashboard: React.FC = () => {
   const [activeRide, setActiveRide] = useState<Order | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
 
-  // Alerta de nueva solicitud entrante
+  // Alerta de nueva solicitud emergente
   const [incomingRide, setIncomingRide] = useState<Order | null>(null);
   const [countdown, setCountdown] = useState<number>(15);
   const countdownTimerRef = useRef<any>(null);
@@ -72,7 +76,7 @@ export const MotocarroDashboard: React.FC = () => {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const audioContextRef = useRef<AudioContext | null>(null);
 
-  // Historial y Ganancias unificadas
+  // Historial y Ganancias
   const [completedRides, setCompletedRides] = useState<Order[]>([]);
   const [earningsToday, setEarningsToday] = useState<number>(0);
   const [ridesCountToday, setRidesCountToday] = useState<number>(0);
@@ -101,19 +105,6 @@ export const MotocarroDashboard: React.FC = () => {
   const [vehicleColor, setVehicleColor] = useState<string>(profile?.vehicle_color || "Amarillo / Azul");
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
-  // Chat con el Pasajero
-  const [chatOpen, setChatOpen] = useState<boolean>(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      id: "1",
-      sender: "passenger",
-      text: "¡Hola! Ya estoy esperando afuera en el punto de recogida.",
-      time: "Ahora",
-    },
-  ]);
-  const [chatInput, setChatInput] = useState<string>("");
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
-
   // Sincronizar estado cuando se actualiza el perfil
   useEffect(() => {
     if (profile?.avatar_url) {
@@ -123,23 +114,6 @@ export const MotocarroDashboard: React.FC = () => {
       setPlate(profile.vehicle_plate);
     }
   }, [profile]);
-
-  // Mensaje rápido o manual al pasajero
-  const handleSendDriverMessage = (textToSend?: string) => {
-    const text = (textToSend || chatInput).trim();
-    if (!text) return;
-    const newMsg: ChatMessage = {
-      id: Date.now().toString(),
-      sender: "driver",
-      text,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    };
-    setChatMessages((prev) => [...prev, newMsg]);
-    setChatInput("");
-    setTimeout(() => {
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 60);
-  };
 
   // Soporte WhatsApp
   const openSupportWhatsApp = () => {
@@ -168,6 +142,8 @@ export const MotocarroDashboard: React.FC = () => {
       osc.frequency.setValueAtTime(880, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.15);
       gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+      osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.3);
@@ -297,7 +273,7 @@ export const MotocarroDashboard: React.FC = () => {
     };
   }, [incomingRide]);
 
-  // 4. Cambiar disponibilidad (En línea / Fuera de servicio)
+  // 4. Cambiar disponibilidad
   const handleToggleOnline = async () => {
     if (!user) return;
     setToggleLoading(true);
@@ -540,7 +516,7 @@ export const MotocarroDashboard: React.FC = () => {
         className="relative w-full max-w-[430px] h-full overflow-hidden flex flex-col justify-between shadow-2xl md:my-auto md:h-[840px] md:rounded-[40px] border border-slate-800/10 bg-slate-100"
       >
         {/* ============================================================== */}
-        {/* MAPA DE FONDO A PANTALLA COMPLETA                              */}
+        {/* MAPA DE FONDO A PANTALLA COMPLETA */}
         {/* ============================================================== */}
         <div
           ref={mapContainerRef}
@@ -558,84 +534,117 @@ export const MotocarroDashboard: React.FC = () => {
         />
 
         {/* ============================================================== */}
-        {/* CABECERA SUPERIOR: PERFIL, GANANCIAS Y BOTÓN DISPONIBLE NEGRO */}
+        {/* TOP BAR / CABECERA TIPO CLIENTE (Menú 3 rayas, Tabs y En Línea arriba) */}
         {/* ============================================================== */}
-        <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),12px)] pb-2 pointer-events-none">
-          <div className="flex items-center justify-between gap-2 pointer-events-auto">
-            {/* Perfil Conductor Rápido */}
-            <div className="flex items-center gap-2.5 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200/90 shadow-float">
+        <header className="absolute top-0 inset-x-0 z-30 px-3 pt-[max(env(safe-area-inset-top),12px)] pb-2 pointer-events-none">
+          <div className="flex items-center gap-2 pointer-events-auto">
+            {/* BOTÓN TRES RAYAS (Igual a la vista principal) */}
+            <button
+              type="button"
+              id="btn-menu"
+              onClick={() => {
+                setDrawerOpen(true);
+                setActiveDrawerView(null);
+              }}
+              className="tap shrink-0 h-11 w-11 rounded-full shadow-float grid place-items-center bg-white text-slate-800 border border-slate-200/80 cursor-pointer hover:bg-slate-50 transition-colors"
+              aria-label="Menú principal"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            {/* SEGMENTED CONTROL TABS (Igual a la vista principal del cliente) */}
+            <div
+              className="relative flex-1 h-11 rounded-full bg-white/95 backdrop-blur-md shadow-float p-1 grid grid-cols-3 border border-slate-200/80"
+              role="tablist"
+            >
+              {/* Pastilla deslizante animada */}
               <div
-                className="w-8 h-8 rounded-full overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center cursor-pointer shrink-0"
-                onClick={() => setActiveTab("config")}
-                title="Ir a Configuración"
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <User className="w-4 h-4 text-slate-500" />
-                )}
-              </div>
-              <div className="text-left pr-1">
-                <p className="text-xs font-black text-slate-900 leading-tight truncate max-w-[100px]">
-                  {profile?.full_name?.split(" ")[0] || "Conductor"}
-                </p>
-                <div className="flex items-center gap-1 text-[10px] text-slate-500 font-bold">
-                  <span className="font-mono">{plate || "S/P"}</span>
-                  <span>•</span>
-                  <span className="flex items-center gap-0.5 text-amber-500 font-black">
-                    <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                    {profile?.driver_rating ? Number(profile.driver_rating).toFixed(1) : "5.0"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Acciones Derecha: Ganancias hoy + Sonido + Botón DISPONIBLE en Negro */}
-            <div className="flex items-center gap-1.5">
-              {/* Botón Silenciar / Sonido */}
-              <button
-                type="button"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                className="tap h-9 w-9 rounded-full bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-float grid place-items-center text-slate-700 hover:text-slate-900 cursor-pointer"
-                title={soundEnabled ? "Silenciar alertas" : "Activar sonido de alertas"}
-              >
-                {soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-emerald-600" />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-slate-400" />
-                )}
-              </button>
-
-              {/* BOTÓN DISPONIBLE / FUERA DE SERVICIO (Elegante color negro como la app principal) */}
-              <button
-                type="button"
-                onClick={handleToggleOnline}
-                disabled={toggleLoading}
-                className={`tap h-9 px-3.5 rounded-full font-black text-xs flex items-center gap-2 shadow-float border transition-all cursor-pointer ${
-                  isAvailable
-                    ? "bg-slate-900 hover:bg-black text-white border-slate-800"
-                    : "bg-white hover:bg-slate-50 text-slate-600 border-slate-200"
+                className={`absolute top-1 bottom-1 w-[calc(33.333%-3px)] rounded-full bg-slate-900 shadow-md transition-transform duration-300 ease-out pointer-events-none ${
+                  activeTab === "map"
+                    ? "translate-x-0 left-1"
+                    : activeTab === "history"
+                    ? "translate-x-full left-1"
+                    : "translate-x-[200%] left-1"
                 }`}
-                title={isAvailable ? "En Línea (Toca para desconectar)" : "Fuera de Servicio (Toca para conectar)"}
+              />
+
+              <button
+                type="button"
+                role="tab"
+                onClick={() => setActiveTab("map")}
+                className={`relative z-10 flex items-center justify-center text-[12px] font-black rounded-full transition-colors cursor-pointer ${
+                  activeTab === "map" ? "text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
               >
-                {toggleLoading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                ) : isAvailable ? (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                  </span>
-                ) : (
-                  <span className="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
-                )}
-                <span>{isAvailable ? "Disponible" : "Desconectado"}</span>
+                Mapa
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                onClick={() => setActiveTab("history")}
+                className={`relative z-10 flex items-center justify-center text-[12px] font-black rounded-full transition-colors cursor-pointer ${
+                  activeTab === "history" ? "text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Viajes
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                onClick={() => setActiveTab("wallet")}
+                className={`relative z-10 flex items-center justify-center text-[12px] font-black rounded-full transition-colors cursor-pointer ${
+                  activeTab === "wallet" ? "text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Ganancias
               </button>
             </div>
+
+            {/* BOTÓN GLOBAL DE MENSAJES Y LLAMADAS ARRIBA */}
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(true);
+                setActiveDrawerView("Mensajes y Llamadas");
+              }}
+              className="tap shrink-0 h-11 w-11 rounded-full bg-white shadow-float grid place-items-center text-slate-700 hover:text-slate-950 border border-slate-200/80 cursor-pointer relative transition-colors"
+              title="Centro de mensajes y llamadas de pasajeros"
+            >
+              <MessageCircle className="h-5 w-5 stroke-[2.2]" />
+              {activeRide?.contact_phone && (
+                <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white"></span>
+                </span>
+              )}
+            </button>
+
+            {/* BOTÓN EN LÍNEA / DESCONECTADO (Subido directamente arriba) */}
+            <button
+              type="button"
+              onClick={handleToggleOnline}
+              disabled={toggleLoading}
+              className={`tap shrink-0 h-11 px-3 rounded-full font-black text-xs flex items-center gap-1.5 shadow-float transition-all cursor-pointer ${
+                isAvailable
+                  ? "bg-emerald-500 hover:bg-emerald-600 text-white"
+                  : "bg-slate-900 hover:bg-black text-slate-300"
+              }`}
+              title={isAvailable ? "En Línea (Disponible)" : "Fuera de Servicio"}
+            >
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  isAvailable ? "bg-white animate-pulse" : "bg-slate-500"
+                }`}
+              />
+              <span>{isAvailable ? "En Línea" : "Off"}</span>
+            </button>
           </div>
         </header>
 
         {/* ============================================================== */}
-        {/* BOTÓN RECENTRAR GPS SOBRE EL MAPA                              */}
+        {/* BOTÓN RECENTRAR GPS SOBRE EL MAPA */}
         {/* ============================================================== */}
         {activeTab === "map" && (
           <button
@@ -646,7 +655,7 @@ export const MotocarroDashboard: React.FC = () => {
               }
             }}
             title="Centrar en mi ubicación"
-            className="tap absolute right-3.5 bottom-24 z-20 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200 grid place-items-center cursor-pointer transition-transform active:scale-95"
+            className="tap absolute right-3.5 bottom-6 z-20 h-11 w-11 rounded-full bg-white shadow-float text-slate-800 hover:bg-slate-50 border border-slate-200 grid place-items-center cursor-pointer transition-transform active:scale-95"
           >
             <Navigation className="w-5 h-5 text-emerald-600" />
           </button>
@@ -654,62 +663,63 @@ export const MotocarroDashboard: React.FC = () => {
 
         {/* Banner si el conductor está desconectado */}
         {activeTab === "map" && !isAvailable && (
-          <div className="absolute inset-x-4 top-20 z-20 bg-slate-900/95 text-white p-4 rounded-3xl backdrop-blur-md shadow-xl text-center space-y-1 animate-in fade-in">
-            <p className="text-xs font-black">Estás Fuera de Servicio</p>
-            <p className="text-[11px] text-slate-300 font-medium">
-              Toca "Desconectado" en la parte superior para activarte y recibir viajes de motocarro.
+          <div className="absolute inset-x-4 top-20 z-20 bg-slate-900/90 text-white p-4 rounded-3xl backdrop-blur-md shadow-xl text-center space-y-1 animate-in fade-in">
+            <p className="text-xs font-black">Estás desconectado (Fuera de Servicio)</p>
+            <p className="text-[11px] text-slate-400 font-medium">
+              Toca "Off" en la parte superior derecha para conectarte y recibir pasajeros.
             </p>
           </div>
         )}
 
         {/* ============================================================== */}
-        {/* NUEVA SOLICITUD ENTRANTE (Alerta flotante con cuenta regresiva) */}
+        {/* NUEVA SOLICITUD ENTRANTE (Pegadito abajo como la vista principal) */}
         {/* ============================================================== */}
         {incomingRide && !activeRide && (
-          <div className="absolute inset-x-0 bottom-20 z-30 animate-in slide-in-from-bottom duration-300 px-3">
-            <div className="bg-white border-2 border-emerald-500 rounded-3xl p-4 shadow-2xl relative overflow-hidden">
+          <div className="absolute inset-x-0 bottom-0 z-40 animate-in slide-in-from-bottom duration-300">
+            <div className="bg-white border-t-2 border-emerald-500 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-3" />
+
               <div
                 className="absolute top-0 left-0 bottom-0 bg-emerald-50/60 -z-10 transition-all duration-1000 ease-linear"
                 style={{ width: `${(countdown / 15) * 100}%` }}
               />
 
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-black uppercase text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  ¡Nueva Carrera Cercana!
+                <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
+                  <span>Nueva Solicitud ({countdown}s)</span>
                 </span>
-                <span className="text-xs font-mono font-black text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
-                  {countdown}s
-                </span>
-              </div>
-
-              <div className="space-y-1.5 my-3">
-                <div className="flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <p className="text-xs text-slate-900 font-extrabold line-clamp-1">
-                    {incomingRide.pickup_address}
-                  </p>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Navigation className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                  <p className="text-xs text-slate-600 font-medium line-clamp-1">
-                    {incomingRide.dropoff_address}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between py-2 border-y border-slate-100 mb-3">
-                <span className="text-xs font-bold text-slate-500">Valor de la carrera:</span>
-                <span className="text-lg font-black text-slate-900">
+                <span className="text-xl font-black text-slate-900">
                   ${incomingRide.amount.toLocaleString("es-CO")}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2 my-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-700">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0 ring-4 ring-emerald-100" />
+                  <div>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase">Recogida:</p>
+                    <p className="font-extrabold text-slate-900 text-[13px]">{incomingRide.pickup_address}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/80">
+                  <div className="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0 ring-4 ring-rose-100" />
+                  <div>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase">Destino:</p>
+                    <p className="font-extrabold text-slate-900 text-[13px]">{incomingRide.dropoff_address}</p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-[11px] font-bold text-slate-500">
+                  <span>Distancia aprox: 2.1 km</span>
+                  <span>Pago: {incomingRide.payment_method === "efectivo" ? "💵 Efectivo" : "💳 Transferencia"}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={handleRejectIncomingRide}
-                  className="tap py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer"
+                  className="py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-extrabold text-xs transition-colors cursor-pointer"
                 >
                   Rechazar
                 </button>
@@ -717,9 +727,10 @@ export const MotocarroDashboard: React.FC = () => {
                   type="button"
                   disabled={actionLoading}
                   onClick={() => handleAcceptIncomingRide(incomingRide.id)}
-                  className="tap py-3 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs shadow-soft flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  className="tap py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Aceptar Carrera"}
+                  {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 stroke-[3]" />}
+                  <span>Aceptar Viaje</span>
                 </button>
               </div>
             </div>
@@ -727,72 +738,90 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* CARRERA ACTIVA EN CURSO (Panel de control del viaje)           */}
+        {/* ETAPAS DEL VIAJE EN CURSO (Cuadrito de teléfono y cuadrito de mensaje GRIS) */}
         {/* ============================================================== */}
         {activeRide && (
-          <div className="absolute inset-x-0 bottom-20 z-30 animate-in slide-in-from-bottom duration-300 px-3">
-            <div className="bg-white border border-slate-200/90 rounded-3xl p-4 shadow-2xl space-y-3">
+          <div className="absolute inset-x-0 bottom-0 z-40 animate-in slide-in-from-bottom duration-300">
+            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] space-y-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto mb-2" />
+
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  {activeRide.status === "confirmado" && "En camino a recoger"}
-                  {activeRide.status === "en_sitio" && "Esperando pasajero"}
-                  {activeRide.status === "en_camino" && "Viaje en curso al destino"}
-                </span>
-                <span className="text-base font-black text-slate-900">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
+                  <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                    {activeRide.status === "confirmado" && "Etapa 1: En camino por el pasajero"}
+                    {activeRide.status === "en_sitio" && "Etapa 2: Esperando al pasajero"}
+                    {activeRide.status === "en_camino" && "Etapa 3: En viaje hacia el destino"}
+                  </span>
+                </div>
+                <span className="text-base font-black text-emerald-600">
                   ${activeRide.amount.toLocaleString("es-CO")}
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs">
-                <div className="flex items-start gap-2">
+              {/* Direcciones y pasajero */}
+              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs space-y-2.5">
+                <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">Punto de Recogida:</span>
-                    <p className="font-extrabold text-slate-900 line-clamp-1">{activeRide.pickup_address}</p>
+                  <div className="flex-1">
+                    <p className="text-[10px] text-slate-400 font-bold uppercase">
+                      {activeRide.status === "en_camino" ? "Destino final:" : "Punto de recogida:"}
+                    </p>
+                    <p className="font-extrabold text-slate-900 text-xs">
+                      {activeRide.status === "en_camino" ? activeRide.dropoff_address : activeRide.pickup_address}
+                    </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Navigation className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">Destino:</span>
-                    <p className="font-semibold text-slate-700 line-clamp-1">{activeRide.dropoff_address}</p>
+
+                {/* Pasajero con cuadritos: teléfono y mensaje GRISECITO (no verde) */}
+                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center">
+                      👤
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-black text-slate-900">Pasajero</p>
+                      <p className="text-[10px] text-slate-500 font-semibold">{activeRide.contact_phone || "Cliente Traigo"}</p>
+                    </div>
                   </div>
+
+                  {activeRide.contact_phone && (
+                    <div className="flex items-center gap-2">
+                      {/* Cuadrito de Teléfono (Grisecito) */}
+                      <a
+                        href={`tel:${activeRide.contact_phone}`}
+                        className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                        title="Llamar al pasajero"
+                      >
+                        <Phone className="w-4 h-4 text-slate-700" />
+                      </a>
+
+                      {/* Cuadrito de Mensaje (Grisecito, NO verde) */}
+                      <a
+                        href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino.")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                        title="Enviar mensaje al pasajero"
+                      >
+                        <MessageCircle className="w-4.5 h-4.5 text-slate-700 stroke-[2.2]" />
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Botones de acción: Llamar y Mensaje (CON EL MISMO ESTILO NEGRO DE LA VISTA PRINCIPAL) */}
-              <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
-                <a
-                  href={activeRide.contact_phone ? `tel:${activeRide.contact_phone}` : "#"}
-                  className="tap py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Phone className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Llamar</span>
-                </a>
-
-                {/* BOTÓN DE MENSAJE CON ESTILO NEGRO DE LA VISTA PRINCIPAL */}
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(true)}
-                  className="tap py-2.5 px-3 rounded-2xl bg-slate-900 hover:bg-black active:scale-98 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-soft transition-all cursor-pointer"
-                >
-                  <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Mensaje</span>
-                </button>
-              </div>
-
-              {/* Botón de cambio de etapa de la carrera */}
+              {/* Botones de cambio de etapa (EL BOTÓN DE YA LLEGUÉ EN NEGRO) */}
               <div className="pt-1">
                 {activeRide.status === "confirmado" && (
                   <button
                     type="button"
                     disabled={actionLoading}
                     onClick={() => handleUpdateRideStatus("en_sitio")}
-                    className="tap w-full py-3 rounded-2xl bg-slate-900 hover:bg-black active:scale-98 text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                    className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>Ya llegué al sitio de recogida</span>
+                    <MapPin className="w-4 h-4 text-emerald-400" />
+                    <span>Ya llegué al punto de recogida</span>
                   </button>
                 )}
 
@@ -801,7 +830,7 @@ export const MotocarroDashboard: React.FC = () => {
                     type="button"
                     disabled={actionLoading}
                     onClick={() => handleUpdateRideStatus("en_camino")}
-                    className="tap w-full py-3 rounded-2xl bg-slate-900 hover:bg-black active:scale-98 text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                    className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                   >
                     <Navigation className="w-4 h-4 text-emerald-400" />
                     <span>Pasajero a bordo (Iniciar carrera)</span>
@@ -813,7 +842,7 @@ export const MotocarroDashboard: React.FC = () => {
                     type="button"
                     disabled={actionLoading}
                     onClick={() => handleUpdateRideStatus("finalizado")}
-                    className="tap w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                    className="tap w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Llegamos al destino (Finalizar y cobrar)</span>
@@ -825,467 +854,554 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* VISTA: MIS VIAJES (Historial + Balance del Día)               */}
+        {/* VISTA SUPERIOR: MIS VIAJES (Historial) */}
         {/* ============================================================== */}
         {activeTab === "history" && (
-          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-24 p-4 space-y-4 animate-in fade-in duration-200">
-            {/* Balance del Día */}
+          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-6 p-4 space-y-3 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                <History className="w-4 h-4 text-emerald-600" />
+                <span>Historial de Carreras</span>
+              </h3>
+              <span className="text-xs font-extrabold text-slate-400">
+                {completedRides.length} carreras
+              </span>
+            </div>
+
+            {completedRides.length === 0 ? (
+              <div className="p-8 bg-white border border-slate-200 rounded-3xl text-center space-y-2 shadow-xs">
+                <CarFront className="w-10 h-10 text-slate-300 mx-auto" />
+                <p className="text-xs font-bold text-slate-700">Aún no tienes viajes completados</p>
+                <p className="text-[11px] text-slate-400">Aquí podrás consultar todas tus carreras.</p>
+              </div>
+            ) : (
+              completedRides.map((ride) => (
+                <div key={ride.id} className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-400">
+                      {new Date(ride.created_at).toLocaleDateString("es-CO", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    <span className="text-xs font-black text-emerald-600">
+                      +${ride.amount.toLocaleString("es-CO")}
+                    </span>
+                  </div>
+
+                  <div className="text-xs space-y-1">
+                    <p className="text-slate-800 font-medium truncate">
+                      <strong className="text-slate-500 font-bold">Desde:</strong> {ride.pickup_address}
+                    </p>
+                    <p className="text-slate-800 font-medium truncate">
+                      <strong className="text-slate-500 font-bold">Hasta:</strong> {ride.dropoff_address}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Pago: {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}</span>
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[10px]">
+                      Completado
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* VISTA SUPERIOR: GANANCIAS (Billetera) */}
+        {/* ============================================================== */}
+        {activeTab === "wallet" && (
+          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-6 p-4 space-y-4 animate-in fade-in duration-200">
             <div className="bg-slate-900 text-white rounded-3xl p-5 shadow-xl space-y-3 relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Balance de Hoy</span>
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Balance del Día</span>
                 <DollarSign className="w-5 h-5 text-emerald-400" />
               </div>
               <h2 className="text-3xl font-black text-white">
                 ${earningsToday.toLocaleString("es-CO")}
               </h2>
               <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                <span>Carreras completadas: <strong className="text-white">{ridesCountToday}</strong></span>
-                <span>Comisión app: <strong className="text-emerald-400">0% (Lanzamiento)</strong></span>
+                <span>Carreras hoy: <strong className="text-white">{ridesCountToday}</strong></span>
+                <span>Comisión app: <strong className="text-emerald-400">0% (Promoción)</strong></span>
               </div>
             </div>
 
-            {/* Listado de Carreras */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-                  <History className="w-4 h-4 text-emerald-600" />
-                  <span>Historial de Carreras</span>
-                </h3>
-                <span className="text-xs font-extrabold text-slate-400">
-                  {completedRides.length} viajes
-                </span>
+            <div className="bg-white border border-slate-200 rounded-3xl p-4 space-y-2 shadow-xs">
+              <h4 className="text-xs font-black text-slate-900">Métodos de cobro del mototaxi</h4>
+              <p className="text-[11px] text-slate-500 font-medium">
+                Recibes pagos directamente de los pasajeros en efectivo o transferencias directas a tu Nequi / Daviplata.
+              </p>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-800">
+                <span>Teléfono para transferencias:</span>
+                <span className="font-mono text-emerald-600">{profile?.phone || "Sin registrar"}</span>
               </div>
-
-              {completedRides.length === 0 ? (
-                <div className="p-8 bg-white border border-slate-200 rounded-3xl text-center space-y-2 shadow-xs">
-                  <CarFront className="w-10 h-10 text-slate-300 mx-auto" />
-                  <p className="text-xs font-bold text-slate-700">Aún no tienes viajes completados</p>
-                  <p className="text-[11px] text-slate-400">Aquí podrás consultar todas tus carreras realizadas.</p>
-                </div>
-              ) : (
-                completedRides.map((ride) => (
-                  <div key={ride.id} className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {new Date(ride.created_at).toLocaleDateString("es-CO", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                      <span className="text-xs font-black text-emerald-600">
-                        +${ride.amount.toLocaleString("es-CO")}
-                      </span>
-                    </div>
-
-                    <div className="text-xs space-y-1">
-                      <p className="text-slate-800 font-medium truncate">
-                        <strong className="text-slate-500 font-bold">Desde:</strong> {ride.pickup_address}
-                      </p>
-                      <p className="text-slate-800 font-medium truncate">
-                        <strong className="text-slate-500 font-bold">Hasta:</strong> {ride.dropoff_address}
-                      </p>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Pago: {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[10px]">
-                        Completado
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
             </div>
           </div>
         )}
 
         {/* ============================================================== */}
-        {/* VISTA: CONFIGURACIÓN (Siempre con el HUD abajo visible)        */}
+        {/* DRAWER A PANTALLA COMPLETA (Igual que en la vista principal) */}
         {/* ============================================================== */}
-        {activeTab === "config" && (
-          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-24 p-4 space-y-4 animate-in fade-in duration-200">
-            {saveSuccessMsg && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-2xl flex items-center gap-2 shadow-xs">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{saveSuccessMsg}</span>
+        <aside
+          id="driver-drawer"
+          className={`absolute inset-0 w-full h-full z-[60] transition-transform duration-300 ease-out flex flex-col p-5 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar bg-white text-slate-900 ${
+            drawerOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          {activeDrawerView ? (
+            /* SUB-VISTA DETALLADA DENTRO DEL DRAWER */
+            <div className="flex-1 flex flex-col animate-in fade-in duration-200">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawerView(null)}
+                  className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  <span>Volver</span>
+                </button>
+                <h4 className="font-extrabold text-sm text-slate-900">{activeDrawerView}</h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setActiveDrawerView(null);
+                  }}
+                  className="tap p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            )}
 
-            {/* PERFIL DEL CONDUCTOR */}
-            <div className="p-4 bg-white rounded-3xl border border-slate-200 shadow-xs space-y-3">
-              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block">
-                Perfil del Conductor
-              </span>
-              <div className="flex items-center gap-3.5">
-                <div className="relative">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt="Foto de perfil"
-                      className="w-16 h-16 rounded-2xl object-cover border-2 border-slate-200 shadow-sm"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-500 border border-slate-200">
-                      <User className="w-8 h-8" />
+              <div className="flex-1 overflow-y-auto py-4 space-y-4 no-scrollbar">
+                {saveSuccessMsg && (
+                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{saveSuccessMsg}</span>
+                  </div>
+                )}
+
+                {/* VISTA DETALLADA: CONFIGURACIÓN */}
+                {activeDrawerView === "Configuración" && (
+                  <div className="space-y-4">
+                    {/* Foto de perfil */}
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                        Foto de Perfil del Conductor
+                      </span>
+                      <div className="flex items-center gap-3.5">
+                        <div className="relative">
+                          {avatarUrl ? (
+                            <img
+                              src={avatarUrl}
+                              alt="Foto de perfil"
+                              className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-md"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-2xl bg-slate-200 flex items-center justify-center text-slate-500">
+                              <User className="w-8 h-8" />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => avatarInputRef.current?.click()}
+                            disabled={savingAvatar}
+                            className="absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-slate-900 text-white shadow-sm cursor-pointer"
+                          >
+                            {savingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-xs font-black text-slate-900">{profile?.full_name}</p>
+                          <p className="text-[11px] text-slate-500">{profile?.phone}</p>
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => avatarInputRef.current?.click()}
+                              className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                            >
+                              Cambiar foto
+                            </button>
+                            {avatarUrl && (
+                              <button
+                                type="button"
+                                onClick={handleRemoveAvatar}
+                                className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                              >
+                                Quitar
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => avatarInputRef.current?.click()}
-                    disabled={savingAvatar}
-                    className="tap absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-slate-900 text-white shadow-sm cursor-pointer"
-                    title="Subir foto de perfil"
-                  >
-                    {savingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
 
-                <div className="space-y-1">
-                  <p className="text-sm font-black text-slate-900 leading-tight">
-                    {profile?.full_name || "Conductor Traigo"}
-                  </p>
-                  <p className="text-xs text-slate-500 font-medium">{profile?.phone || "Sin teléfono"}</p>
-                  <div className="flex items-center gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => avatarInputRef.current?.click()}
-                      className="text-xs font-extrabold text-emerald-700 hover:underline cursor-pointer"
-                    >
-                      Cambiar foto
-                    </button>
-                    {avatarUrl && (
+                    {/* Selector de Tarifa */}
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                            Tarifa de Carrera
+                          </span>
+                          <p className="text-[10px] text-slate-500 font-medium">Fija el valor base para tus viajes</p>
+                        </div>
+                        <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800">
+                          ${baseFare.toLocaleString("es-CO")}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { value: 6000, label: "Mínima: $6.000" },
+                          { value: 8000, label: "Estándar: $8.000" },
+                          { value: 10000, label: "Amplia: $10.000" },
+                          { value: 12000, label: "Nocturna: $12.000" },
+                        ].map((item) => (
+                          <button
+                            key={item.value}
+                            type="button"
+                            onClick={() => handleSelectFare(item.value)}
+                            className={`p-2.5 rounded-xl text-left border text-xs font-extrabold transition-all cursor-pointer ${
+                              baseFare === item.value
+                                ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <form onSubmit={handleCustomFareSubmit} className="flex items-center gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={customFareInput}
+                          onChange={(e) => setCustomFareInput(e.target.value)}
+                          placeholder="Otra tarifa ($)"
+                          className="flex-1 bg-white border border-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="px-3.5 py-2 bg-slate-900 text-white font-extrabold text-xs rounded-xl cursor-pointer"
+                        >
+                          Fijar
+                        </button>
+                      </form>
+                    </div>
+
+                    {/* Datos del Vehículo */}
+                    <form onSubmit={handleSaveVehicleInfo} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                        Datos del Vehículo
+                      </span>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-0.5 block">Placa</label>
+                        <input
+                          type="text"
+                          value={plate}
+                          onChange={(e) => setPlate(e.target.value.toUpperCase())}
+                          placeholder="Placa (ej: UER-482)"
+                          className="w-full bg-white border border-slate-200 font-mono font-bold text-xs uppercase px-2.5 py-2 rounded-xl outline-none"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-0.5 block">Modelo / Marca</label>
+                        <input
+                          type="text"
+                          value={vehicleModel}
+                          onChange={(e) => setVehicleModel(e.target.value)}
+                          placeholder="Modelo (ej: Bajaj RE Torito)"
+                          className="w-full bg-white border border-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 mb-0.5 block">Color</label>
+                        <input
+                          type="text"
+                          value={vehicleColor}
+                          onChange={(e) => setVehicleColor(e.target.value)}
+                          placeholder="Color (ej: Amarillo / Azul)"
+                          className="w-full bg-white border border-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl outline-none"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full py-2.5 bg-slate-900 hover:bg-black text-white font-extrabold text-xs rounded-xl transition-colors cursor-pointer mt-1"
+                      >
+                        Actualizar Vehículo
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {/* VISTA DETALLADA: MENSAJES Y LLAMADAS (Centro Global de Comunicación) */}
+                {activeDrawerView === "Mensajes y Llamadas" && (
+                  <div className="space-y-4">
+                    {/* Si hay viaje activo */}
+                    {activeRide ? (
+                      <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                            Pasajero en Curso
+                          </span>
+                          <span className="text-xs font-black text-emerald-700">
+                            ${activeRide.amount.toLocaleString("es-CO")}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="text-xs font-black text-slate-900">{activeRide.dropoff_address}</p>
+                          <p className="text-[11px] text-slate-600 font-medium">Recogida: {activeRide.pickup_address}</p>
+                          <p className="text-[11px] text-slate-500 font-mono">Tel: {activeRide.contact_phone || "No especificado"}</p>
+                        </div>
+
+                        {activeRide.contact_phone && (
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <a
+                              href={`tel:${activeRide.contact_phone}`}
+                              className="py-2.5 px-3 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                              <span>Llamar</span>
+                            </a>
+                            <a
+                              href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino.")}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 font-bold text-xs flex items-center justify-center gap-1.5"
+                            >
+                              <MessageCircle className="w-4 h-4 text-slate-700 stroke-[2.2]" />
+                              <span>WhatsApp</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center space-y-1">
+                        <p className="text-xs font-bold text-slate-700">Sin carrera activa</p>
+                        <p className="text-[10px] text-slate-400">Cuando aceptes un viaje podrás comunicarte directamente con tu pasajero aquí.</p>
+                      </div>
+                    )}
+
+                    {/* Historial de pasajeros anteriores */}
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                        Contactos Recientes de Pasajeros
+                      </span>
+
+                      {completedRides.length === 0 ? (
+                        <p className="text-xs text-slate-400 p-3 bg-slate-50 rounded-xl text-center">
+                          Aún no tienes historial de pasajeros.
+                        </p>
+                      ) : (
+                        completedRides.slice(0, 10).map((r) => (
+                          <div key={r.id} className="p-3 bg-white border border-slate-200 rounded-2xl shadow-xs flex items-center justify-between">
+                            <div className="space-y-0.5 max-w-[65%]">
+                              <p className="text-xs font-extrabold text-slate-900 truncate">{r.dropoff_address}</p>
+                              <p className="text-[10px] text-slate-500 font-mono">Tel: {r.contact_phone || "Cliente"}</p>
+                              <p className="text-[9px] text-slate-400">
+                                {new Date(r.created_at).toLocaleDateString("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                              </p>
+                            </div>
+
+                            {r.contact_phone && (
+                              <div className="flex items-center gap-1.5">
+                                <a
+                                  href={`tel:${r.contact_phone}`}
+                                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80"
+                                  title="Llamar"
+                                >
+                                  <Phone className="w-3.5 h-3.5" />
+                                </a>
+                                <a
+                                  href={`https://wa.me/57${r.contact_phone.replace(/\D/g, "")}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80"
+                                  title="WhatsApp"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5 stroke-[2.2]" />
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* VISTA DETALLADA: SONIDO DE ALERTAS */}
+                {activeDrawerView === "Sonido de alertas" && (
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-black text-slate-900">Alerta Sonora</p>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                          {soundEnabled ? "Emitir sonido cuando entre una carrera" : "Silenciar sonido"}
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        onClick={handleRemoveAvatar}
-                        className="text-xs font-extrabold text-rose-600 hover:underline cursor-pointer"
+                        onClick={() => setSoundEnabled(!soundEnabled)}
+                        className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer ${
+                          soundEnabled ? "bg-emerald-500 text-white" : "bg-slate-300 text-slate-700"
+                        }`}
                       >
-                        Quitar
+                        {soundEnabled ? "Activado" : "Silencio"}
                       </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* SELECTOR DE TARIFA */}
-            <div className="p-4 bg-white rounded-3xl border border-slate-200 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block">
-                    Tarifa Base de Carrera
-                  </span>
-                  <p className="text-[10px] text-slate-500 font-medium">Valor estándar que ofreces</p>
-                </div>
-                <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800">
-                  ${baseFare.toLocaleString("es-CO")}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { value: 6000, label: "Mínima: $6.000" },
-                  { value: 8000, label: "Estándar: $8.000" },
-                  { value: 10000, label: "Amplia: $10.000" },
-                  { value: 12000, label: "Nocturna: $12.000" },
-                ].map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => handleSelectFare(item.value)}
-                    className={`tap p-2.5 rounded-2xl text-left border text-xs font-black transition-all cursor-pointer ${
-                      baseFare === item.value
-                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              <form onSubmit={handleCustomFareSubmit} className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={customFareInput}
-                  onChange={(e) => setCustomFareInput(e.target.value)}
-                  placeholder="Otra tarifa ($)"
-                  className="flex-1 bg-slate-50 border border-slate-200 font-bold text-xs px-3 py-2.5 rounded-2xl outline-none focus:bg-white"
-                />
-                <button
-                  type="submit"
-                  className="tap px-4 py-2.5 bg-slate-900 hover:bg-black text-white font-extrabold text-xs rounded-2xl cursor-pointer transition-colors shadow-soft"
-                >
-                  Fijar
-                </button>
-              </form>
-            </div>
-
-            {/* DATOS DEL VEHÍCULO */}
-            <form onSubmit={handleSaveVehicleInfo} className="p-4 bg-white rounded-3xl border border-slate-200 shadow-xs space-y-3">
-              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block">
-                Datos del Vehículo
-              </span>
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Placa del Motocarro</label>
-                <input
-                  type="text"
-                  value={plate}
-                  onChange={(e) => setPlate(e.target.value.toUpperCase())}
-                  placeholder="Placa (ej: UER-482)"
-                  className="w-full bg-slate-50 border border-slate-200 font-mono font-black text-xs uppercase px-3 py-2.5 rounded-2xl outline-none focus:bg-white"
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Modelo / Marca</label>
-                <input
-                  type="text"
-                  value={vehicleModel}
-                  onChange={(e) => setVehicleModel(e.target.value)}
-                  placeholder="Modelo (ej: Bajaj RE Torito)"
-                  className="w-full bg-slate-50 border border-slate-200 font-bold text-xs px-3 py-2.5 rounded-2xl outline-none focus:bg-white"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">Color del Vehículo</label>
-                <input
-                  type="text"
-                  value={vehicleColor}
-                  onChange={(e) => setVehicleColor(e.target.value)}
-                  placeholder="Color (ej: Amarillo / Azul)"
-                  className="w-full bg-slate-50 border border-slate-200 font-bold text-xs px-3 py-2.5 rounded-2xl outline-none focus:bg-white"
-                />
-              </div>
-              <button
-                type="submit"
-                className="tap w-full py-3 bg-slate-900 hover:bg-black text-white font-black text-xs rounded-2xl transition-all cursor-pointer shadow-soft"
-              >
-                Actualizar Vehículo
-              </button>
-            </form>
-
-            {/* DOCUMENTOS */}
-            <div className="p-4 bg-white rounded-3xl border border-slate-200 shadow-xs space-y-2.5">
-              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block">
-                Documentación del Conductor
-              </span>
-              <div className="space-y-2">
-                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Shield className="w-4 h-4 text-emerald-600" />
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">Licencia de Conducción</p>
-                      <p className="text-[10px] text-slate-400 font-medium">Categoría A2 / C1</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                    Verificada
-                  </span>
-                </div>
+                )}
 
-                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <FileText className="w-4 h-4 text-emerald-600" />
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">SOAT del Motocarro</p>
-                      <p className="text-[10px] text-slate-400 font-medium">Póliza obligatoria</p>
+                {/* VISTA DETALLADA: AYUDA Y SOPORTE */}
+                {activeDrawerView === "Ayuda y Soporte" && (
+                  <div className="space-y-3">
+                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                      <p className="text-xs font-bold text-slate-700 leading-relaxed">
+                        Si tienes algún problema con una carrera, la aplicación o tu cuenta, comunícate directamente con la central de soporte por WhatsApp.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openSupportWhatsApp}
+                        className="tap w-full mt-2 p-3.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl flex items-center justify-center gap-2 font-black text-xs cursor-pointer shadow-sm"
+                      >
+                        <HelpCircle className="w-4 h-4" />
+                        <span>Abrir Chat de Soporte</span>
+                      </button>
                     </div>
                   </div>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
-                    Vigente
-                  </span>
-                </div>
+                )}
               </div>
             </div>
-
-            {/* SOPORTE WHATSAPP */}
-            <button
-              type="button"
-              onClick={openSupportWhatsApp}
-              className="tap w-full p-3.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-2xl flex items-center justify-center gap-2 text-emerald-900 font-extrabold text-xs transition-colors cursor-pointer"
-            >
-              <HelpCircle className="w-4 h-4 text-emerald-600" />
-              <span>Contactar a Soporte por WhatsApp</span>
-            </button>
-
-            {/* CERRAR SESIÓN */}
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="tap w-full py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <LogOut className="w-4 h-4 text-rose-600" />
-              <span>Cerrar Sesión</span>
-            </button>
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* CHAT EN PANTALLA COMPLETA CON EL PASAJERO                     */}
-        {/* ============================================================== */}
-        {chatOpen && activeRide && (
-          <div className="absolute inset-0 z-50 flex flex-col bg-white text-slate-900 animate-in fade-in duration-200">
-            {/* Cabecera del Chat */}
-            <div className="px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 border-b border-slate-100 flex items-center justify-between bg-white shadow-xs">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  className="tap h-10 w-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 grid place-items-center cursor-pointer transition-colors"
-                  aria-label="Volver al mapa"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-                <div className="relative">
-                  <div className="h-10 w-10 rounded-full bg-emerald-500 text-white font-extrabold grid place-items-center text-sm shadow-xs">
-                    {activeRide.contact_phone ? "P" : "C"}
-                  </div>
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white ring-1 ring-emerald-300"></span>
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-sm leading-tight text-slate-900">
-                    Pasajero Traigo
-                  </h4>
-                  <p className="text-[11px] text-emerald-600 font-bold truncate max-w-[180px]">
-                    {activeRide.pickup_address}
-                  </p>
-                </div>
-              </div>
-
-              {activeRide.contact_phone && (
-                <a
-                  href={`tel:${activeRide.contact_phone}`}
-                  className="tap h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 grid place-items-center transition-colors cursor-pointer"
-                  title="Llamar al pasajero"
-                >
-                  <Phone className="h-4 w-4 text-emerald-600" />
-                </a>
-              )}
-            </div>
-
-            {/* Mensajes del Chat */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/70">
-              <div className="text-center my-2">
-                <span className="text-[10px] font-bold text-slate-400 bg-white border border-slate-200 px-3 py-1 rounded-full shadow-2xs">
-                  Chat seguro de carrera • Traigo
-                </span>
-              </div>
-
-              {chatMessages.map((msg) => {
-                const isDriver = msg.sender === "driver";
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isDriver ? "items-end" : "items-start"}`}
-                  >
+          ) : (
+            /* MENÚ PRINCIPAL DEL DRAWER (FOTO Y NOMBRE ARRIBA, OCUPA TODA LA PANTALLA) */
+            <div className="flex-1 flex flex-col justify-between">
+              <div>
+                {/* CABECERA: FOTO Y NOMBRE SUBIDOS ARRIBA (SIN LOGO DE PANEL CONDUCTOR) */}
+                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                  <div className="flex items-center gap-3">
                     <div
-                      className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xs ${
-                        isDriver
-                          ? "bg-slate-900 text-white rounded-br-xs"
-                          : "bg-white text-slate-800 border border-slate-200 rounded-bl-xs"
-                      }`}
+                      className="relative group cursor-pointer"
+                      onClick={() => avatarInputRef.current?.click()}
+                      title="Cambiar foto de perfil"
                     >
-                      <p>{msg.text}</p>
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt={profile?.full_name || "Conductor"}
+                          className="w-14 h-14 rounded-full object-cover border-2 border-slate-200 shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 font-bold">
+                          <User className="w-7 h-7 text-slate-400" />
+                        </div>
+                      )}
+                      <div className="absolute -bottom-0.5 -right-0.5 p-1 rounded-full bg-slate-900 text-white shadow-xs">
+                        <Camera className="w-3 h-3" />
+                      </div>
                     </div>
-                    <span className="text-[9px] text-slate-400 mt-1 px-1 font-bold">
-                      {msg.time}
-                    </span>
+
+                    <div>
+                      <h3 className="font-extrabold text-base leading-tight text-slate-900">
+                        {profile?.full_name || "Conductor Traigo"}
+                      </h3>
+                      <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold mt-0.5">
+                        <span className="font-mono">{plate || "Sin placa"}</span>
+                        <span>•</span>
+                        <span className="flex items-center gap-0.5 text-amber-500 font-black">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          {profile?.driver_rating ? Number(profile.driver_rating).toFixed(1) : "5.0"}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                );
-              })}
-              <div ref={chatEndRef} />
-            </div>
 
-            {/* Respuestas Rápidas Predefinidas para Conductor */}
-            <div className="px-3 py-2 border-t border-slate-100 bg-white flex gap-1.5 overflow-x-auto no-scrollbar">
-              {[
-                "¡Ya llegué al punto!",
-                "Voy en camino, llego en 2 min",
-                "¿Dónde estás exactamente?",
-                "Hay tráfico, llego en breve",
-              ].map((chip, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleSendDriverMessage(chip)}
-                  className="tap shrink-0 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold border border-slate-200 cursor-pointer transition-colors"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-
-            {/* Input para Escribir Mensaje */}
-            <div className="p-3 border-t border-slate-100 bg-white flex items-center gap-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendDriverMessage();
-                }}
-                className="flex items-center gap-2 w-full"
-              >
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Escribe un mensaje al pasajero..."
-                  className="flex-1 bg-slate-50 border border-slate-200 text-xs text-slate-900 rounded-2xl px-4 py-2.5 outline-none font-medium placeholder:text-slate-400 focus:bg-white"
-                />
-                <button
-                  type="submit"
-                  disabled={!chatInput.trim()}
-                  className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-40 text-white grid place-items-center shadow-soft cursor-pointer transition-all shrink-0"
-                  aria-label="Enviar mensaje"
-                >
-                  <Send className="h-4 w-4 text-white" />
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* BOTTOM NAVIGATION BAR (HUD INFERIOR CON LAS 3 SELECCIONES)     */}
-        {/* ============================================================== */}
-        <nav className="absolute inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 py-2 flex items-center justify-around shadow-lg pb-[max(0.6rem,env(safe-area-inset-bottom))]">
-          {[
-            { id: "map", label: "Mapa", icon: Compass },
-            { id: "history", label: "Mis Viajes", icon: History },
-            { id: "config", label: "Configuración", icon: Settings },
-          ].map((tab) => {
-            const active = activeTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setChatOpen(false);
-                  setActiveTab(tab.id as DriverTab);
-                }}
-                className={`py-1 px-4 rounded-2xl flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                  active
-                    ? "text-slate-900 font-black scale-105"
-                    : "text-slate-400 font-bold hover:text-slate-600"
-                }`}
-              >
-                <div
-                  className={`p-1.5 rounded-xl transition-all ${
-                    active ? "bg-slate-900 text-white shadow-soft" : "text-slate-400"
-                  }`}
-                >
-                  <Icon className="w-5 h-5 stroke-[2.2]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      setActiveDrawerView(null);
+                    }}
+                    className="tap p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer shrink-0"
+                    aria-label="Cerrar menú"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
-                <span className="text-[11px] leading-tight">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+
+                {/* Resumen rápido de Tarifa Base */}
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawerView("Configuración")}
+                  className="tap w-full text-left mt-4 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 hover:bg-emerald-100/60 transition-all cursor-pointer flex items-center justify-between"
+                >
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                      Tarifa Base de Carrera
+                    </span>
+                    <p className="text-sm font-black text-slate-900 mt-0.5">
+                      ${baseFare.toLocaleString("es-CO")}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-xl shadow-xs">
+                    Configurar ›
+                  </span>
+                </button>
+
+                {/* MENÚ DE OPCIONES DEL CONDUCTOR */}
+                <nav className="mt-4 space-y-1">
+                  {[
+                    { icon: Settings, label: "Configuración" },
+                    { icon: MessageCircle, label: "Mensajes y Llamadas" },
+                    { icon: History, label: "Mis viajes", action: () => { setDrawerOpen(false); setActiveTab("history"); } },
+                    { icon: DollarSign, label: "Ganancias", action: () => { setDrawerOpen(false); setActiveTab("wallet"); } },
+                    { icon: Volume2, label: "Sonido de alertas" },
+                    { icon: HelpCircle, label: "Ayuda y Soporte" },
+                  ].map((item, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        if (item.action) {
+                          item.action();
+                        } else {
+                          setActiveDrawerView(item.label as DriverDrawerView);
+                        }
+                      }}
+                      className="tap w-full flex items-center gap-3.5 rounded-2xl px-3.5 py-3 font-semibold text-slate-800 hover:bg-slate-100 active:bg-slate-200 text-left transition-colors cursor-pointer"
+                    >
+                      <item.icon className="h-5 w-5 text-emerald-600 shrink-0" />
+                      <span className="flex-1 text-sm font-bold">{item.label}</span>
+                      <span className="text-xs text-slate-400">›</span>
+                    </button>
+                  ))}
+                </nav>
+              </div>
+
+              {/* BOTÓN CERRAR SESIÓN ABAJO DEL DRAWER */}
+              <div className="pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => signOut()}
+                  className="tap w-full py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4 text-rose-500" />
+                  <span>Cerrar sesión</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </aside>
 
         {/* ============================================================== */}
-        {/* MODAL DE CALIFICACIÓN AL FINALIZAR CARRERA                     */}
+        {/* MODAL DE CALIFICACIÓN AL FINALIZAR CARRERA */}
         {/* ============================================================== */}
         {ratingModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
