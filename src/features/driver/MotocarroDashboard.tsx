@@ -728,6 +728,9 @@ export const MotocarroDashboard: React.FC = () => {
   }, [incomingRide]);
 
   // 4. Cambiar disponibilidad
+  const [showOnlineToast, setShowOnlineToast] = useState<boolean>(false);
+  const onlineToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleToggleOnline = async () => {
     if (!user || toggleLoading) return;
     setToggleLoading(true);
@@ -735,6 +738,15 @@ export const MotocarroDashboard: React.FC = () => {
     setIsAvailable(nextVal);
     if (!nextVal) {
       setIncomingRide(null);
+      setShowOnlineToast(false);
+      if (onlineToastTimerRef.current) clearTimeout(onlineToastTimerRef.current);
+    } else {
+      // Al encender (On): mostrar el aviso SOLO una vez y quitarlo automáticamente
+      setShowOnlineToast(true);
+      if (onlineToastTimerRef.current) clearTimeout(onlineToastTimerRef.current);
+      onlineToastTimerRef.current = setTimeout(() => {
+        setShowOnlineToast(false);
+      }, 3500);
     }
     try {
       await updateProfile({ is_available: nextVal });
@@ -770,6 +782,7 @@ export const MotocarroDashboard: React.FC = () => {
   };
 
   const ensureRouteLayers = (map: Map) => {
+    if (!map.isStyleLoaded()) return;
     if (!map.getSource("driver-street-route")) {
       map.addSource("driver-street-route", {
         type: "geojson",
@@ -815,6 +828,7 @@ export const MotocarroDashboard: React.FC = () => {
   const drawStreetRoute = async (start: [number, number], end: [number, number]) => {
     if (!mapRef.current) return;
     const map = mapRef.current;
+    if (!map.isStyleLoaded()) return;
 
     try {
       ensureRouteLayers(map);
@@ -926,6 +940,21 @@ export const MotocarroDashboard: React.FC = () => {
     setActionLoading(true);
     try {
       const finalFare = selectedOfferFare || baseFare || 8000;
+
+      // Actualización optimista inmediata para transición limpia sin parpadeos de mapa
+      const currentTarget = incomingRide?.id === rideId ? incomingRide : activeRide;
+      if (currentTarget) {
+        const optimisticOrder: Order = {
+          ...currentTarget,
+          driver_id: user.id,
+          status: "confirmado",
+          amount: finalFare,
+        };
+        setActiveRide(optimisticOrder);
+        setAcceptedRideId(rideId);
+      }
+      setIncomingRide(null);
+
       const { error } = await supabase
         .from("orders")
         .update({
@@ -937,17 +966,12 @@ export const MotocarroDashboard: React.FC = () => {
 
       if (error) {
         alert("Lo sentimos, este viaje ya fue tomado por otro conductor.");
-        setIncomingRide(null);
+        setActiveRide(null);
+        setAcceptedRideId(null);
+        updatePassengerMarker(null);
+        clearStreetRoute();
       } else {
-        setAcceptedRideId(rideId);
-        setIncomingRide(null);
         await fetchDriverData();
-
-        // Mostrar al pasajero y trazar la ruta de calles inmediatamente
-        const target = incomingRide?.id === rideId ? incomingRide : activeRide;
-        const pCoords = getPassengerCoords(target);
-        updatePassengerMarker(pCoords);
-        await drawStreetRoute(driverCoords, pCoords);
       }
     } finally {
       setActionLoading(false);
@@ -1264,7 +1288,7 @@ export const MotocarroDashboard: React.FC = () => {
       updatePassengerMarker(null);
       clearStreetRoute();
     }
-  }, [incomingRide, activeRide?.id, activeRide?.status, activeTab, isStage1]);
+  }, [incomingRide?.id, activeRide?.id, activeRide?.status, activeTab, isStage1]);
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-slate-900">
@@ -1422,15 +1446,15 @@ export const MotocarroDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* Banner si el conductor está conectado */}
-        {activeTab === "map" && isAvailable && !displayRide && !activeRide && (
-          <div className="absolute inset-x-4 top-20 z-20 bg-slate-900/90 text-white p-4 rounded-3xl backdrop-blur-md shadow-xl text-center space-y-1 animate-in fade-in border border-emerald-500/20">
+        {/* Banner temporal al conectarse (SOLO aparece una vez al encender On y se oculta automáticamente) */}
+        {activeTab === "map" && isAvailable && showOnlineToast && !displayRide && (
+          <div className="absolute inset-x-4 top-20 z-20 bg-slate-900/95 text-white p-4 rounded-3xl backdrop-blur-md shadow-xl text-center space-y-1 animate-in fade-in slide-in-from-top-2 duration-300 border border-emerald-500/30 pointer-events-none">
             <div className="flex items-center justify-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
               <p className="text-xs font-black text-emerald-400">Estás conectado y ahora estás en servicio</p>
             </div>
             <p className="text-[11px] text-slate-300 font-medium">
-              Toca "On" en la parte superior derecha para desconectarte y salir de servicio.
+              Listo para recibir solicitudes de pasajeros en tiempo real.
             </p>
           </div>
         )}
