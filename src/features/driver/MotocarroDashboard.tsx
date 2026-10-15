@@ -1035,9 +1035,9 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* TARJETA MINIMALISTA DE SOLICITUD DE VIAJE (ESTILO UBER / INDRIVE) */}
+        {/* TARJETA MINIMALISTA DE SOLICITUD DE VIAJE (SOLO VISIBLE EN TAB MAPA) */}
         {/* ============================================================== */}
-        {isStage1 && displayRide && (
+        {activeTab === "map" && isStage1 && displayRide && (
           <motion.div
             id="driver-sheet-stage1"
             style={{ y: driverSheetY }}
@@ -1213,9 +1213,9 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* ETAPAS DEL VIAJE YA ACEPTADO EN CURSO                         */}
+        {/* ETAPAS DEL VIAJE YA ACEPTADO EN CURSO (SOLO VISIBLE EN TAB MAPA) */}
         {/* ============================================================== */}
-        {!isStage1 && activeRide && (
+        {activeTab === "map" && !isStage1 && activeRide && (
           <motion.div
             id="driver-sheet-active"
             style={{ y: driverSheetY }}
