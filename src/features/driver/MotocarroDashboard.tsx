@@ -34,12 +34,19 @@ import {
   Search,
   ArrowLeft,
   Send,
+  Upload,
+  CircleCheck,
+  Lock,
+  ShieldCheck,
+  Bell,
+  Mic,
+  BatteryCharging,
 } from "lucide-react";
 
 type DriverTab = "map" | "history" | "wallet" | "messages";
 type DriverDrawerView =
   | "Configuración"
-  | "Sonido de alertas"
+  | "Permisos"
   | "Ayuda y Soporte"
   | null;
 
@@ -96,10 +103,42 @@ export const MotocarroDashboard: React.FC = () => {
   const [passengerStars, setPassengerStars] = useState<number>(5);
   const [ratingComment, setRatingComment] = useState<string>("");
 
-  // Foto de Perfil del Conductor
+  // Foto y Perfil del Conductor
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string>(profile?.avatar_url || "");
   const [savingAvatar, setSavingAvatar] = useState<boolean>(false);
+  const [driverName, setDriverName] = useState<string>(profile?.full_name || "");
+  const [driverPhone, setDriverPhone] = useState<string>(profile?.phone || "");
+  const [savingProfile, setSavingProfile] = useState<boolean>(false);
+
+  // Estados de Petición de Cambio de Vehículo (Solo lectura + Solicitud a administración)
+  const [showVehiclePetitionModal, setShowVehiclePetitionModal] = useState<boolean>(false);
+  const [petitionNewPlate, setPetitionNewPlate] = useState<string>("");
+  const [petitionNewModel, setPetitionNewModel] = useState<string>("");
+  const [petitionNewColor, setPetitionNewColor] = useState<string>("");
+  const [petitionReason, setPetitionReason] = useState<string>("");
+  const [petitionSending, setPetitionSending] = useState<boolean>(false);
+  const [pendingVehiclePetition, setPendingVehiclePetition] = useState<{
+    plate: string;
+    model: string;
+    color: string;
+    reason: string;
+    date: string;
+  } | null>(() => {
+    try {
+      const saved = localStorage.getItem("traigo_vehicle_petition");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Estados de Permisos de la Aplicación
+  const [locationPerm, setLocationPerm] = useState<boolean>(true);
+  const [pushPerm, setPushPerm] = useState<boolean>(true);
+  const [cameraPerm, setCameraPerm] = useState<boolean>(true);
+  const [micPerm, setMicPerm] = useState<boolean>(false);
+  const [backgroundPerm, setBackgroundPerm] = useState<boolean>(true);
 
   // Configuración de Tarifa de Carrera
   const [baseFare, setBaseFare] = useState<number>(() => {
@@ -108,7 +147,7 @@ export const MotocarroDashboard: React.FC = () => {
   });
   const [customFareInput, setCustomFareInput] = useState<string>("");
 
-  // Ajustes del Conductor (Vehículo)
+  // Ajustes del Conductor (Vehículo - Solo Lectura)
   const [plate, setPlate] = useState<string>(profile?.vehicle_plate || "");
   const [vehicleModel, setVehicleModel] = useState<string>(profile?.vehicle_model || "Bajaj RE Torito");
   const [vehicleColor, setVehicleColor] = useState<string>(profile?.vehicle_color || "Amarillo / Azul");
@@ -219,11 +258,23 @@ export const MotocarroDashboard: React.FC = () => {
 
   // Sincronizar estado cuando se actualiza el perfil
   useEffect(() => {
+    if (profile?.full_name) {
+      setDriverName(profile.full_name);
+    }
+    if (profile?.phone) {
+      setDriverPhone(profile.phone);
+    }
     if (profile?.avatar_url) {
       setAvatarUrl(profile.avatar_url);
     }
     if (profile?.vehicle_plate) {
       setPlate(profile.vehicle_plate);
+    }
+    if (profile?.vehicle_model) {
+      setVehicleModel(profile.vehicle_model);
+    }
+    if (profile?.vehicle_color) {
+      setVehicleColor(profile.vehicle_color);
     }
   }, [profile]);
 
@@ -566,16 +617,17 @@ export const MotocarroDashboard: React.FC = () => {
       passengerMarkerRef.current.setLngLat(coords);
     } else {
       const el = document.createElement("div");
-      el.className = "flex flex-col items-center cursor-pointer select-none";
+      el.className = "relative flex items-center justify-center cursor-pointer select-none";
+      el.style.width = "44px";
+      el.style.height = "44px";
       el.innerHTML = `
-        <div style="background:#0f172a; color:#ffffff; font-size:10px; font-weight:900; padding:2.5px 8px; border-radius:999px; margin-bottom:4px; box-shadow:0 4px 12px rgba(0,0,0,0.3); border:1.5px solid #334155; white-space:nowrap; letter-spacing:0.3px;">
-          📍 Pasajero
-        </div>
-        <div style="position:relative; width:38px; height:38px;">
-          <span style="position:absolute; inset:0; border-radius:50%; background:#10b981; opacity:0.6; animation:ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>
-          <div style="position:relative; width:38px; height:38px; border-radius:50%; background:#10b981; border:2.5px solid #ffffff; box-shadow:0 4px 14px rgba(16,185,129,0.5); display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:16px;">
-            👤
-          </div>
+        <span style="position: absolute; width: 44px; height: 44px; border-radius: 50%; background: #10b981; opacity: 0.25; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>
+        <span style="position: absolute; width: 34px; height: 34px; border-radius: 50%; background: rgba(16, 185, 129, 0.2);"></span>
+        <div style="position: relative; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: 2.5px solid #ffffff; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45), 0 2px 4px rgba(0, 0, 0, 0.15); display: flex; align-items: center; justify-content: center; z-index: 2;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
         </div>
       `;
       passengerMarkerRef.current = new Marker({ element: el })
@@ -681,20 +733,79 @@ export const MotocarroDashboard: React.FC = () => {
     setPassengerStars(5);
   };
 
-  // Guardar datos de vehículo
-  const handleSaveVehicleInfo = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Guardar datos del perfil del conductor (nombre y teléfono)
+  const handleSaveDriverProfile = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSavingProfile(true);
     setSaveSuccessMsg(null);
     try {
       await updateProfile({
-        vehicle_plate: plate.toUpperCase().trim(),
-        vehicle_model: vehicleModel.trim(),
-        vehicle_color: vehicleColor.trim(),
+        full_name: driverName.trim(),
+        phone: driverPhone.trim(),
       });
-      setSaveSuccessMsg("✅ Datos del vehículo actualizados");
+      setSaveSuccessMsg("✅ Perfil actualizado correctamente");
       setTimeout(() => setSaveSuccessMsg(null), 3000);
     } catch {
       setSaveSuccessMsg("Error al guardar cambios");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // Enviar petición de cambio de datos de vehículo a administración para revisión
+  const handleSendVehiclePetition = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!petitionNewPlate.trim() || !petitionNewModel.trim()) {
+      alert("Por favor indica al menos la nueva placa y el modelo de tu vehículo.");
+      return;
+    }
+    setPetitionSending(true);
+    try {
+      const petitionData = {
+        driver_id: user?.id,
+        driver_name: driverName || profile?.full_name,
+        driver_phone: driverPhone || profile?.phone,
+        current_plate: plate,
+        current_model: vehicleModel,
+        current_color: vehicleColor,
+        new_plate: petitionNewPlate.toUpperCase().trim(),
+        new_model: petitionNewModel.trim(),
+        new_color: petitionNewColor.trim(),
+        reason: petitionReason.trim() || "Petición de cambio de vehículo del conductor",
+        status: "pendiente",
+        created_at: new Date().toISOString(),
+      };
+
+      try {
+        await supabase.from("support_tickets").insert({
+          user_id: user?.id,
+          subject: `Solicitud de Cambio de Vehículo: ${petitionNewPlate.toUpperCase().trim()}`,
+          message: JSON.stringify(petitionData),
+          status: "open",
+        });
+      } catch (err) {
+        console.warn("Aviso guardando ticket de cambio:", err);
+      }
+
+      const savedPetition = {
+        plate: petitionNewPlate.toUpperCase().trim(),
+        model: petitionNewModel.trim(),
+        color: petitionNewColor.trim() || "Estándar",
+        reason: petitionReason.trim(),
+        date: new Date().toLocaleDateString("es-CO"),
+      };
+      setPendingVehiclePetition(savedPetition);
+      localStorage.setItem("traigo_vehicle_petition", JSON.stringify(savedPetition));
+
+      setShowVehiclePetitionModal(false);
+      setPetitionNewPlate("");
+      setPetitionNewModel("");
+      setPetitionNewColor("");
+      setPetitionReason("");
+      setSaveSuccessMsg("✅ Petición de cambio enviada a administración para su revisión");
+      setTimeout(() => setSaveSuccessMsg(null), 4000);
+    } finally {
+      setPetitionSending(false);
     }
   };
 
@@ -786,9 +897,24 @@ export const MotocarroDashboard: React.FC = () => {
 
       map.on("load", () => {
         const el = document.createElement("div");
-        el.className =
-          "w-11 h-11 rounded-full bg-slate-900 border-2 border-white shadow-xl flex items-center justify-center text-white text-lg animate-pulse select-none cursor-pointer";
-        el.innerHTML = "🛺";
+        el.className = "relative flex items-center justify-center select-none cursor-pointer";
+        el.style.width = "38px";
+        el.style.height = "38px";
+        el.innerHTML = `
+          <div style="position: relative; width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 2px solid #ffffff; box-shadow: 0 4px 14px -1px rgba(15, 23, 42, 0.45), 0 2px 4px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 16.5V9.5C4 8.1 5.1 7 6.5 7H14.2C15.1 7 15.9 7.5 16.3 8.3L19.2 13.5V16.5H4Z" fill="#10B981" fill-opacity="0.3" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round"/>
+              <path d="M13.2 8.5L16.2 13H13.2V8.5Z" fill="#38BDF8" fill-opacity="0.85"/>
+              <rect x="6" y="8.8" width="5.5" height="4.2" rx="0.8" fill="#FFFFFF" fill-opacity="0.25"/>
+              <circle cx="7" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
+              <circle cx="7" cy="17" r="0.8" fill="#10B981"/>
+              <circle cx="16.5" cy="17" r="2.2" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6"/>
+              <circle cx="16.5" cy="17" r="0.8" fill="#10B981"/>
+              <circle cx="19.4" cy="14.2" r="0.9" fill="#FACC15"/>
+            </svg>
+            <span style="position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: #10b981; border: 1.8px solid #ffffff; box-shadow: 0 0 4px rgba(16, 185, 129, 0.8);"></span>
+          </div>
+        `;
         driverMarkerRef.current = new Marker({ element: el })
           .setLngLat(driverCoords)
           .addTo(map);
@@ -1790,52 +1916,67 @@ export const MotocarroDashboard: React.FC = () => {
                   </div>
                 )}
 
-                {/* VISTA DETALLADA: CONFIGURACIÓN */}
+                {/* VISTA DETALLADA: CONFIGURACIÓN (PERFIL CON ESTILO DE LA VISTA PRINCIPAL DEL CLIENTE) */}
                 {activeDrawerView === "Configuración" && (
                   <div className="space-y-4">
-                    {/* Foto de perfil */}
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-                        Foto de Perfil del Conductor
-                      </span>
-                      <div className="flex items-center gap-3.5">
-                        <div className="relative">
+                    {/* Formulario Editar Perfil (Estilo Idéntico a la Vista Principal del Cliente) */}
+                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-3.5 shadow-2xs">
+                      <h5 className="font-extrabold text-xs uppercase tracking-wider text-slate-500">
+                        Editar Perfil
+                      </h5>
+
+                      {/* Vista previa y carga de foto desde archivo/cámara */}
+                      <div className="flex items-center gap-4 pb-3 border-b border-slate-200/60">
+                        <div className="relative shrink-0">
                           {avatarUrl ? (
                             <img
                               src={avatarUrl}
-                              alt="Foto de perfil"
-                              className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-md"
+                              alt="Avatar"
+                              className="h-16 w-16 rounded-full object-cover shadow-soft ring-1 ring-black/5"
                             />
                           ) : (
-                            <div className="w-16 h-16 rounded-2xl bg-slate-200 flex items-center justify-center text-slate-500">
-                              <User className="w-8 h-8" />
+                            <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
+                              <User className="h-8 w-8 text-white" />
                             </div>
                           )}
                           <button
                             type="button"
                             onClick={() => avatarInputRef.current?.click()}
                             disabled={savingAvatar}
-                            className="absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-slate-900 text-white shadow-sm cursor-pointer"
+                            className="tap absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-slate-900 hover:bg-black text-white border-2 border-white grid place-items-center shadow-soft cursor-pointer"
+                            title="Cambiar foto"
                           >
-                            {savingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                            {savingAvatar ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Camera className="h-3.5 w-3.5" />
+                            )}
                           </button>
                         </div>
-                        <div className="space-y-1">
-                          <p className="text-xs font-black text-slate-900">{profile?.full_name}</p>
-                          <p className="text-[11px] text-slate-500">{profile?.phone}</p>
-                          <div className="flex items-center gap-2 pt-0.5">
+
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-900">Foto de perfil</p>
+                            <p className="text-[11px] text-slate-400 font-medium">
+                              Carga una foto desde tu galería o cámara
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => avatarInputRef.current?.click()}
-                              className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                              disabled={savingAvatar}
+                              className="tap px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer flex items-center gap-1.5"
                             >
-                              Cambiar foto
+                              <Upload className="h-3.5 w-3.5" />
+                              <span>Cargar foto</span>
                             </button>
                             {avatarUrl && (
                               <button
                                 type="button"
                                 onClick={handleRemoveAvatar}
-                                className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                                disabled={savingAvatar}
+                                className="tap px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-50 text-xs font-bold cursor-pointer"
                               >
                                 Quitar
                               </button>
@@ -1843,10 +1984,58 @@ export const MotocarroDashboard: React.FC = () => {
                           </div>
                         </div>
                       </div>
+
+                      {/* Input Nombre Completo */}
+                      <div>
+                        <label className="block text-[11px] font-bold mb-1 text-slate-600">
+                          Nombre Completo
+                        </label>
+                        <input
+                          type="text"
+                          value={driverName}
+                          onChange={(e) => setDriverName(e.target.value)}
+                          placeholder="Tu nombre completo"
+                          className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
+                        />
+                      </div>
+
+                      {/* Input Número de Teléfono */}
+                      <div>
+                        <label className="block text-[11px] font-bold mb-1 text-slate-600">
+                          Número de Teléfono
+                        </label>
+                        <input
+                          type="tel"
+                          value={driverPhone}
+                          onChange={(e) => setDriverPhone(e.target.value)}
+                          placeholder="Ej: 300 123 4567"
+                          className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
+                        />
+                      </div>
+
+                      {/* Botón Guardar Cambios en Negro */}
+                      <button
+                        type="button"
+                        disabled={savingProfile}
+                        onClick={handleSaveDriverProfile}
+                        className="tap w-full h-12 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
+                      >
+                        {savingProfile ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Guardando en la base de datos...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CircleCheck className="h-4 w-4" />
+                            <span>Guardar Cambios</span>
+                          </>
+                        )}
+                      </button>
                     </div>
 
-                    {/* Selector de Tarifa */}
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                    {/* Selector de Tarifa de Carrera */}
+                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-3 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
@@ -1887,63 +2076,96 @@ export const MotocarroDashboard: React.FC = () => {
                           value={customFareInput}
                           onChange={(e) => setCustomFareInput(e.target.value)}
                           placeholder="Otra tarifa ($)"
-                          className="flex-1 bg-white border border-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl outline-none"
+                          className="flex-1 bg-white border border-slate-200 font-bold text-xs px-3 py-2 rounded-xl outline-none"
                         />
                         <button
                           type="submit"
-                          className="px-3.5 py-2 bg-slate-900 text-white font-extrabold text-xs rounded-xl cursor-pointer"
+                          className="px-4 py-2 bg-slate-900 text-white font-extrabold text-xs rounded-xl cursor-pointer"
                         >
                           Fijar
                         </button>
                       </form>
                     </div>
 
-                    {/* Datos del Vehículo */}
-                    <form onSubmit={handleSaveVehicleInfo} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
-                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-                        Datos del Vehículo
-                      </span>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-0.5 block">Placa</label>
-                        <input
-                          type="text"
-                          value={plate}
-                          onChange={(e) => setPlate(e.target.value.toUpperCase())}
-                          placeholder="Placa (ej: UER-482)"
-                          className="w-full bg-white border border-slate-200 font-mono font-bold text-xs uppercase px-2.5 py-2 rounded-xl outline-none"
-                          required
-                        />
+                    {/* Datos del Vehículo (Bloqueados / Solo lectura con opción de mandar petición) */}
+                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-3 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h5 className="font-extrabold text-xs uppercase tracking-wider text-slate-500">
+                            Datos del Vehículo
+                          </h5>
+                          <p className="text-[10px] text-slate-400 font-medium">
+                            Información registrada y validada por Traigo
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                          <span>Bloqueado</span>
+                        </span>
                       </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-0.5 block">Modelo / Marca</label>
-                        <input
-                          type="text"
-                          value={vehicleModel}
-                          onChange={(e) => setVehicleModel(e.target.value)}
-                          placeholder="Modelo (ej: Bajaj RE Torito)"
-                          className="w-full bg-white border border-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl outline-none"
-                        />
+
+                      {/* Notificación si hay una petición pendiente */}
+                      {pendingVehiclePetition && (
+                        <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 space-y-1">
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Petición de cambio en revisión</span>
+                          </div>
+                          <p className="text-[11px] text-amber-800 leading-snug">
+                            Nueva placa: <strong className="font-mono">{pendingVehiclePetition.plate}</strong> • {pendingVehiclePetition.model} ({pendingVehiclePetition.color}).
+                          </p>
+                          <p className="text-[10px] text-amber-600 pt-0.5">
+                            La administración está revisando los datos para su respectiva aprobación.
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Campos de Solo Lectura */}
+                      <div className="space-y-2">
+                        <div className="p-3 bg-white border border-slate-200 rounded-2xl flex items-center justify-between shadow-2xs">
+                          <div className="flex items-center gap-2">
+                            <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            <span className="text-xs font-bold text-slate-600">Placa</span>
+                          </div>
+                          <span className="font-mono font-black text-xs text-slate-900 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
+                            {plate || "Sin placa"}
+                          </span>
+                        </div>
+
+                        <div className="p-3 bg-white border border-slate-200 rounded-2xl flex items-center justify-between shadow-2xs">
+                          <div className="flex items-center gap-2">
+                            <CarFront className="w-3.5 h-3.5 text-slate-400" />
+                            <span className="text-xs font-bold text-slate-600">Modelo / Marca</span>
+                          </div>
+                          <span className="font-bold text-xs text-slate-900">
+                            {vehicleModel || "Bajaj RE Torito"}
+                          </span>
+                        </div>
+
+                        <div className="p-3 bg-white border border-slate-200 rounded-2xl flex items-center justify-between shadow-2xs">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3.5 h-3.5 rounded-full bg-amber-400 border border-slate-300" />
+                            <span className="text-xs font-bold text-slate-600">Color</span>
+                          </div>
+                          <span className="font-bold text-xs text-slate-900">
+                            {vehicleColor || "Amarillo / Azul"}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 mb-0.5 block">Color</label>
-                        <input
-                          type="text"
-                          value={vehicleColor}
-                          onChange={(e) => setVehicleColor(e.target.value)}
-                          placeholder="Color (ej: Amarillo / Azul)"
-                          className="w-full bg-white border border-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl outline-none"
-                        />
-                      </div>
+
+                      {/* Botón para solicitar cambio a administración */}
                       <button
-                        type="submit"
-                        className="w-full py-2.5 bg-slate-900 hover:bg-black text-white font-extrabold text-xs rounded-xl transition-colors cursor-pointer mt-1"
+                        type="button"
+                        onClick={() => setShowVehiclePetitionModal(true)}
+                        className="tap w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-2 border border-slate-200 shadow-2xs transition-all cursor-pointer"
                       >
-                        Actualizar Vehículo
+                        <Send className="w-3.5 h-3.5 text-slate-700" />
+                        <span>Mandar Petición de Cambio de Vehículo</span>
                       </button>
-                    </form>
+                    </div>
 
                     {/* Documentación del Conductor */}
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-2 shadow-2xs">
                       <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
                         Documentación
                       </span>
@@ -1961,25 +2183,201 @@ export const MotocarroDashboard: React.FC = () => {
                   </div>
                 )}
 
-                {/* VISTA DETALLADA: SONIDO DE ALERTAS */}
-                {activeDrawerView === "Sonido de alertas" && (
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-black text-slate-900">Alerta Sonora</p>
-                        <p className="text-[11px] text-slate-500 font-medium">
-                          {soundEnabled ? "Emitir sonido cuando entre una carrera" : "Silenciar sonido"}
-                        </p>
+                {/* VISTA DETALLADA: PERMISOS DE LA APLICACIÓN */}
+                {activeDrawerView === "Permisos" && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-1 shadow-2xs">
+                      <div className="flex items-center gap-2 text-slate-900">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <h5 className="font-extrabold text-xs uppercase tracking-wider">
+                          Permisos del Conductor
+                        </h5>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setSoundEnabled(!soundEnabled)}
-                        className={`px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer ${
-                          soundEnabled ? "bg-emerald-500 text-white" : "bg-slate-300 text-slate-700"
-                        }`}
-                      >
-                        {soundEnabled ? "Activado" : "Silencio"}
-                      </button>
+                      <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
+                        Gestiona y verifica todos los accesos que necesita la aplicación para enviar solicitudes, navegar y operar en segundo plano.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {/* Permiso de Sonido y Alertas */}
+                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2.5 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0 mt-0.5">
+                            <Volume2 className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">Permiso de Sonido y Alertas</p>
+                            <p className="text-[11px] text-slate-500 leading-snug">
+                              Emite un tono audible inmediato al entrar una nueva solicitud de viaje.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSoundEnabled(!soundEnabled)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            soundEnabled ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                          role="switch"
+                          aria-checked={soundEnabled}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              soundEnabled ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Ubicación GPS */}
+                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2.5 rounded-2xl bg-blue-50 text-blue-600 shrink-0 mt-0.5">
+                            <Navigation className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">Permiso de Ubicación (GPS)</p>
+                            <p className="text-[11px] text-slate-500 leading-snug">
+                              Rastreo por satélite para despachar pasajeros cercanos y trazar la ruta en calles.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setLocationPerm(!locationPerm)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            locationPerm ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                          role="switch"
+                          aria-checked={locationPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              locationPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Notificaciones Push */}
+                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2.5 rounded-2xl bg-amber-50 text-amber-600 shrink-0 mt-0.5">
+                            <Bell className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">Permiso de Notificaciones</p>
+                            <p className="text-[11px] text-slate-500 leading-snug">
+                              Avisos con pantalla bloqueada o cuando la app está minimizada.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPushPerm(!pushPerm)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            pushPerm ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                          role="switch"
+                          aria-checked={pushPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              pushPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Cámara y Fotos */}
+                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2.5 rounded-2xl bg-purple-50 text-purple-600 shrink-0 mt-0.5">
+                            <Camera className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">Permiso de Cámara y Fotos</p>
+                            <p className="text-[11px] text-slate-500 leading-snug">
+                              Para actualizar tu foto de perfil y adjuntar documentos o reportes.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCameraPerm(!cameraPerm)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            cameraPerm ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                          role="switch"
+                          aria-checked={cameraPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              cameraPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Micrófono */}
+                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2.5 rounded-2xl bg-rose-50 text-rose-600 shrink-0 mt-0.5">
+                            <Mic className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">Permiso de Micrófono (Audio)</p>
+                            <p className="text-[11px] text-slate-500 leading-snug">
+                              Para llamadas de soporte y notas de voz directas con el pasajero.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMicPerm(!micPerm)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            micPerm ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                          role="switch"
+                          aria-checked={micPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              micPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Segundo Plano */}
+                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div className="flex items-start gap-3">
+                          <div className="p-2.5 rounded-2xl bg-teal-50 text-teal-600 shrink-0 mt-0.5">
+                            <BatteryCharging className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black text-slate-900">Permiso de Segundo Plano</p>
+                            <p className="text-[11px] text-slate-500 leading-snug">
+                              Evita que el sistema operativo suspenda la app mientras esperas pasajeros.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setBackgroundPerm(!backgroundPerm)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            backgroundPerm ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                          role="switch"
+                          aria-checked={backgroundPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              backgroundPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -2083,7 +2481,7 @@ export const MotocarroDashboard: React.FC = () => {
                 <nav className="mt-4 space-y-1">
                   {[
                     { icon: Settings, label: "Configuración" },
-                    { icon: Volume2, label: "Sonido de alertas" },
+                    { icon: ShieldCheck, label: "Permisos" },
                     { icon: HelpCircle, label: "Ayuda y Soporte" },
                   ].map((item, idx) => (
                     <button
@@ -2168,6 +2566,125 @@ export const MotocarroDashboard: React.FC = () => {
               >
                 Completar y continuar
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODAL: PETICIÓN DE CAMBIO DE VEHÍCULO (PARA REVISIÓN ADMINISTRATIVA) */}
+        {/* ============================================================== */}
+        {showVehiclePetitionModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-slate-100">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-900">
+                    <CarFront className="w-5 h-5 text-slate-900" />
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-slate-900 leading-tight">
+                      Cambio de Vehículo
+                    </h4>
+                    <p className="text-[10px] text-slate-400 font-medium">
+                      Petición para revisión de administración
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVehiclePetitionModal(false)}
+                  className="tap p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl text-[11px] text-slate-600 font-medium leading-relaxed">
+                <p>
+                  Vehículo actual: <strong className="font-mono text-slate-900">{plate || "S/P"}</strong> ({vehicleModel} - {vehicleColor})
+                </p>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Ingresa los datos del nuevo vehículo. La administración validará la documentación y SOAT antes de habilitarlo.
+                </p>
+              </div>
+
+              <form onSubmit={handleSendVehiclePetition} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Nueva Placa *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={petitionNewPlate}
+                    onChange={(e) => setPetitionNewPlate(e.target.value.toUpperCase())}
+                    placeholder="Ej: ABC-123"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 font-mono font-bold text-xs uppercase bg-white outline-none focus:border-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Nuevo Modelo / Marca *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={petitionNewModel}
+                    onChange={(e) => setPetitionNewModel(e.target.value)}
+                    placeholder="Ej: Bajaj RE Torito 2024"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 font-bold text-xs bg-white outline-none focus:border-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Nuevo Color
+                  </label>
+                  <input
+                    type="text"
+                    value={petitionNewColor}
+                    onChange={(e) => setPetitionNewColor(e.target.value)}
+                    placeholder="Ej: Amarillo / Negro"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 font-bold text-xs bg-white outline-none focus:border-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Motivo o Justificación del Cambio
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={petitionReason}
+                    onChange={(e) => setPetitionReason(e.target.value)}
+                    placeholder="Ej: Renovación de vehículo o mantenimiento"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white outline-none focus:border-slate-400 resize-none"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowVehiclePetitionModal(false)}
+                    className="tap flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={petitionSending}
+                    className="tap flex-1 h-11 rounded-xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-soft cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    {petitionSending ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>Enviar a Revisión</span>
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
