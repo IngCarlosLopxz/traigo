@@ -862,10 +862,10 @@ export const MotocarroDashboard: React.FC = () => {
     <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-slate-900">
       <div
         id="app-motocarro-pro"
-        className="relative w-full max-w-[430px] h-full overflow-hidden flex flex-col justify-between shadow-2xl md:my-auto md:h-[840px] md:rounded-[40px] border border-slate-800/10 bg-slate-100"
+        className="relative w-full max-w-[430px] h-[100dvh] md:h-[840px] overflow-hidden shadow-2xl md:my-auto md:rounded-[40px] border border-slate-800/10 bg-slate-100"
       >
         {/* ============================================================== */}
-        {/* MAPA DE FONDO A PANTALLA COMPLETA */}
+        {/* MAPA DE FONDO A PANTALLA COMPLETA (INSET-0 Z-0 100% FIJO) */}
         {/* ============================================================== */}
         <div
           ref={mapContainerRef}
@@ -1054,7 +1054,7 @@ export const MotocarroDashboard: React.FC = () => {
           <motion.div
             id="driver-sheet-stage1"
             style={{ y: driverSheetY }}
-            className="absolute inset-x-0 bottom-0 z-40 bg-white border-t border-slate-100 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3.5 will-change-transform select-none"
+            className="absolute bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] max-h-[85dvh] overflow-y-auto no-scrollbar pb-[max(1rem,env(safe-area-inset-bottom,1.25rem))] space-y-3 will-change-transform select-none"
           >
             {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo con gestos fluidos */}
             <motion.div
@@ -1069,7 +1069,7 @@ export const MotocarroDashboard: React.FC = () => {
               onClick={() => {
                 setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
               }}
-              className="w-full pt-0.5 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+              className="w-full pt-0 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
               aria-label="Subir o bajar panel"
             >
               <div className="w-10 h-1 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
@@ -1234,7 +1234,7 @@ export const MotocarroDashboard: React.FC = () => {
           <motion.div
             id="driver-sheet-active"
             style={{ y: driverSheetY }}
-            className="absolute inset-x-0 bottom-0 z-40 bg-white border-t border-slate-200 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] space-y-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] will-change-transform select-none"
+            className="absolute bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(1rem,env(safe-area-inset-bottom,1.25rem))] will-change-transform select-none"
           >
             {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo con gestos fluidos */}
             <motion.div
@@ -1249,10 +1249,10 @@ export const MotocarroDashboard: React.FC = () => {
               onClick={() => {
                 setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
               }}
-              className="w-full pt-1 pb-2 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+              className="w-full pt-0 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
               aria-label="Subir o bajar panel"
             >
-              <div className="w-12 h-1.5 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
+              <div className="w-10 h-1 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
             </motion.div>
 
             <div className="flex items-center justify-between">
