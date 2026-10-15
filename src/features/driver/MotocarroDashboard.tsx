@@ -31,12 +31,9 @@ import {
   ChevronLeft,
 } from "lucide-react";
 
-type DriverTab = "map" | "history" | "wallet";
+type DriverTab = "map" | "history" | "wallet" | "messages";
 type DriverDrawerView =
   | "Configuración"
-  | "Mensajes y Llamadas"
-  | "Mis viajes"
-  | "Ganancias"
   | "Sonido de alertas"
   | "Ayuda y Soporte"
   | null;
@@ -552,19 +549,21 @@ export const MotocarroDashboard: React.FC = () => {
               <Menu className="h-5 w-5" />
             </button>
 
-            {/* SEGMENTED CONTROL TABS (Igual a la vista principal del cliente) */}
+            {/* SEGMENTED CONTROL TABS (Mapa, Viajes, Ganancias, Mensajes) */}
             <div
-              className="relative flex-1 h-11 rounded-full bg-white/95 backdrop-blur-md shadow-float p-1 grid grid-cols-3 border border-slate-200/80"
+              className="relative flex-1 h-11 rounded-full bg-white/95 backdrop-blur-md shadow-float p-1 grid grid-cols-4 border border-slate-200/80"
               role="tablist"
             >
               {/* Pastilla deslizante animada */}
               <div
-                className={`absolute top-1 bottom-1 w-[calc(33.333%-3px)] rounded-full bg-slate-900 shadow-md transition-transform duration-300 ease-out pointer-events-none ${
+                className={`absolute top-1 bottom-1 w-[calc(25%-3px)] rounded-full bg-slate-900 shadow-md transition-transform duration-300 ease-out pointer-events-none ${
                   activeTab === "map"
                     ? "translate-x-0 left-1"
                     : activeTab === "history"
                     ? "translate-x-full left-1"
-                    : "translate-x-[200%] left-1"
+                    : activeTab === "wallet"
+                    ? "translate-x-[200%] left-1"
+                    : "translate-x-[300%] left-1"
                 }`}
               />
 
@@ -572,7 +571,7 @@ export const MotocarroDashboard: React.FC = () => {
                 type="button"
                 role="tab"
                 onClick={() => setActiveTab("map")}
-                className={`relative z-10 flex items-center justify-center text-[12px] font-black rounded-full transition-colors cursor-pointer ${
+                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
                   activeTab === "map" ? "text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -583,7 +582,7 @@ export const MotocarroDashboard: React.FC = () => {
                 type="button"
                 role="tab"
                 onClick={() => setActiveTab("history")}
-                className={`relative z-10 flex items-center justify-center text-[12px] font-black rounded-full transition-colors cursor-pointer ${
+                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
                   activeTab === "history" ? "text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -594,32 +593,30 @@ export const MotocarroDashboard: React.FC = () => {
                 type="button"
                 role="tab"
                 onClick={() => setActiveTab("wallet")}
-                className={`relative z-10 flex items-center justify-center text-[12px] font-black rounded-full transition-colors cursor-pointer ${
+                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
                   activeTab === "wallet" ? "text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 Ganancias
               </button>
-            </div>
 
-            {/* BOTÓN GLOBAL DE MENSAJES Y LLAMADAS ARRIBA */}
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerOpen(true);
-                setActiveDrawerView("Mensajes y Llamadas");
-              }}
-              className="tap shrink-0 h-11 w-11 rounded-full bg-white shadow-float grid place-items-center text-slate-700 hover:text-slate-950 border border-slate-200/80 cursor-pointer relative transition-colors"
-              title="Centro de mensajes y llamadas de pasajeros"
-            >
-              <MessageCircle className="h-5 w-5 stroke-[2.2]" />
-              {activeRide?.contact_phone && (
-                <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white"></span>
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                role="tab"
+                onClick={() => setActiveTab("messages")}
+                className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer relative ${
+                  activeTab === "messages" ? "text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <span>Mensajes</span>
+                {activeRide?.contact_phone && activeTab !== "messages" && (
+                  <span className="absolute top-1 right-1 flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                )}
+              </button>
+            </div>
 
             {/* BOTÓN EN LÍNEA / DESCONECTADO (Subido directamente arriba) */}
             <button
@@ -945,6 +942,191 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
+        {/* VISTA SUPERIOR: MENSAJES Y LLAMADAS (Estilo WhatsApp) */}
+        {/* ============================================================== */}
+        {activeTab === "messages" && (
+          <div className="absolute inset-0 z-20 bg-slate-100 overflow-y-auto pt-20 pb-6 p-4 space-y-3.5 animate-in fade-in duration-200">
+            {/* Header del centro de mensajes */}
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <MessageCircle className="w-5 h-5 text-emerald-600" />
+                  <span>Chats y Pasajeros</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Comunícate por WhatsApp o llamada con tus pasajeros
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
+                {activeRide ? "1 activo" : "En línea"}
+              </span>
+            </div>
+
+            {/* Pasajero en curso (chat destacado superior estilo WhatsApp) */}
+            {activeRide ? (
+              <div className="bg-white rounded-3xl p-4 shadow-sm border-2 border-emerald-500/80 space-y-3 relative overflow-hidden">
+                <div className="absolute top-0 right-0 px-3 py-1 bg-emerald-500 text-white text-[10px] font-black rounded-bl-2xl">
+                  VIAJE ACTIVO
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <div className="w-13 h-13 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-xl shadow-xs">
+                      👤
+                    </div>
+                    <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+                  </div>
+
+                  <div className="flex-1 min-w-0 pr-12">
+                    <h4 className="text-sm font-black text-slate-900 truncate">
+                      Pasajero en carrera
+                    </h4>
+                    <p className="text-xs text-slate-500 font-mono font-semibold">
+                      {activeRide.contact_phone || "Número no visible"}
+                    </p>
+                    <p className="text-[11px] text-emerald-600 font-bold truncate">
+                      {activeRide.pickup_address}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Mensaje sugerido */}
+                <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 text-xs text-slate-700 flex items-start gap-2">
+                  <span className="text-slate-400">💬</span>
+                  <div className="flex-1">
+                    <p className="italic text-[11px] text-slate-600">
+                      "¡Hola! Ya voy en camino en el motocarro hacia el punto de recogida."
+                    </p>
+                    <span className="text-[10px] text-slate-400 font-semibold block text-right mt-1">
+                      Mensaje rápido de WhatsApp
+                    </span>
+                  </div>
+                </div>
+
+                {/* Acciones de WhatsApp y Llamada */}
+                {activeRide.contact_phone && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <a
+                      href={`tel:${activeRide.contact_phone}`}
+                      className="tap py-3 px-3 rounded-2xl bg-slate-900 hover:bg-black text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft transition-all"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>Llamar</span>
+                    </a>
+                    <a
+                      href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino a recogerte.")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="tap py-3 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft transition-all"
+                    >
+                      <MessageCircle className="w-4.5 h-4.5 stroke-[2.2]" />
+                      <span>Abrir Chat</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl p-4 text-center border border-slate-200/80 space-y-1 shadow-xs">
+                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-500">
+                  <MessageCircle className="w-5 h-5 text-slate-400" />
+                </div>
+                <p className="text-xs font-black text-slate-800">No hay pasajero activo en este momento</p>
+                <p className="text-[11px] text-slate-400 font-medium">
+                  Al aceptar un viaje se activará el chat prioritario aquí.
+                </p>
+              </div>
+            )}
+
+            {/* Listado de Últimos Chats y Llamadas con Pasajeros (Estilo WhatsApp) */}
+            <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                  Últimos Chats y Llamadas
+                </span>
+                <span className="text-[11px] font-bold text-slate-400">
+                  {completedRides.length} contactos
+                </span>
+              </div>
+
+              {completedRides.length === 0 ? (
+                <div className="py-8 text-center space-y-2">
+                  <Clock className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-600">No tienes conversaciones previas</p>
+                  <p className="text-[11px] text-slate-400">
+                    Tus viajes completados aparecerán aquí con acceso a chat y llamada directa.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {completedRides.slice(0, 15).map((ride) => (
+                    <div
+                      key={ride.id}
+                      className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors rounded-xl px-1"
+                    >
+                      {/* Avatar tipo WhatsApp */}
+                      <div className="relative shrink-0">
+                        <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-base border border-slate-200/60">
+                          👤
+                        </div>
+                      </div>
+
+                      {/* Info del chat */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-black text-slate-900 truncate">
+                            {ride.dropoff_address || "Pasajero Traigo"}
+                          </p>
+                          <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                            {new Date(ride.created_at).toLocaleTimeString("es-CO", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate font-medium">
+                          Desde: {ride.pickup_address}
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[10px] font-bold text-emerald-600">
+                            ${ride.amount.toLocaleString("es-CO")}
+                          </span>
+                          <span className="text-[10px] text-slate-400">•</span>
+                          <span className="text-[10px] font-mono text-slate-500">
+                            {ride.contact_phone || "Sin tel"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Cuadritos de contacto rápido */}
+                      {ride.contact_phone && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={`tel:${ride.contact_phone}`}
+                            className="tap w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 grid place-items-center transition-colors"
+                            title="Llamar"
+                          >
+                            <Phone className="w-3.5 h-3.5 text-slate-700" />
+                          </a>
+                          <a
+                            href={`https://wa.me/57${ride.contact_phone.replace(/\D/g, "")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="tap w-9 h-9 rounded-xl bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 border border-slate-200/80 grid place-items-center transition-colors"
+                            title="WhatsApp"
+                          >
+                            <MessageCircle className="w-4 h-4 stroke-[2.2]" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
         {/* DRAWER A PANTALLA COMPLETA (Igual que en la vista principal) */}
         {/* ============================================================== */}
         <aside
@@ -1140,103 +1322,6 @@ export const MotocarroDashboard: React.FC = () => {
                   </div>
                 )}
 
-                {/* VISTA DETALLADA: MENSAJES Y LLAMADAS (Centro Global de Comunicación) */}
-                {activeDrawerView === "Mensajes y Llamadas" && (
-                  <div className="space-y-4">
-                    {/* Si hay viaje activo */}
-                    {activeRide ? (
-                      <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
-                            Pasajero en Curso
-                          </span>
-                          <span className="text-xs font-black text-emerald-700">
-                            ${activeRide.amount.toLocaleString("es-CO")}
-                          </span>
-                        </div>
-
-                        <div className="space-y-1">
-                          <p className="text-xs font-black text-slate-900">{activeRide.dropoff_address}</p>
-                          <p className="text-[11px] text-slate-600 font-medium">Recogida: {activeRide.pickup_address}</p>
-                          <p className="text-[11px] text-slate-500 font-mono">Tel: {activeRide.contact_phone || "No especificado"}</p>
-                        </div>
-
-                        {activeRide.contact_phone && (
-                          <div className="grid grid-cols-2 gap-2 pt-1">
-                            <a
-                              href={`tel:${activeRide.contact_phone}`}
-                              className="py-2.5 px-3 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm"
-                            >
-                              <Phone className="w-3.5 h-3.5" />
-                              <span>Llamar</span>
-                            </a>
-                            <a
-                              href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino.")}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 font-bold text-xs flex items-center justify-center gap-1.5"
-                            >
-                              <MessageCircle className="w-4 h-4 text-slate-700 stroke-[2.2]" />
-                              <span>WhatsApp</span>
-                            </a>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center space-y-1">
-                        <p className="text-xs font-bold text-slate-700">Sin carrera activa</p>
-                        <p className="text-[10px] text-slate-400">Cuando aceptes un viaje podrás comunicarte directamente con tu pasajero aquí.</p>
-                      </div>
-                    )}
-
-                    {/* Historial de pasajeros anteriores */}
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-                        Contactos Recientes de Pasajeros
-                      </span>
-
-                      {completedRides.length === 0 ? (
-                        <p className="text-xs text-slate-400 p-3 bg-slate-50 rounded-xl text-center">
-                          Aún no tienes historial de pasajeros.
-                        </p>
-                      ) : (
-                        completedRides.slice(0, 10).map((r) => (
-                          <div key={r.id} className="p-3 bg-white border border-slate-200 rounded-2xl shadow-xs flex items-center justify-between">
-                            <div className="space-y-0.5 max-w-[65%]">
-                              <p className="text-xs font-extrabold text-slate-900 truncate">{r.dropoff_address}</p>
-                              <p className="text-[10px] text-slate-500 font-mono">Tel: {r.contact_phone || "Cliente"}</p>
-                              <p className="text-[9px] text-slate-400">
-                                {new Date(r.created_at).toLocaleDateString("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                              </p>
-                            </div>
-
-                            {r.contact_phone && (
-                              <div className="flex items-center gap-1.5">
-                                <a
-                                  href={`tel:${r.contact_phone}`}
-                                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80"
-                                  title="Llamar"
-                                >
-                                  <Phone className="w-3.5 h-3.5" />
-                                </a>
-                                <a
-                                  href={`https://wa.me/57${r.contact_phone.replace(/\D/g, "")}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80"
-                                  title="WhatsApp"
-                                >
-                                  <MessageCircle className="w-3.5 h-3.5 stroke-[2.2]" />
-                                </a>
-                              </div>
-                            )}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-
                 {/* VISTA DETALLADA: SONIDO DE ALERTAS */}
                 {activeDrawerView === "Sonido de alertas" && (
                   <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
@@ -1359,9 +1444,6 @@ export const MotocarroDashboard: React.FC = () => {
                 <nav className="mt-4 space-y-1">
                   {[
                     { icon: Settings, label: "Configuración" },
-                    { icon: MessageCircle, label: "Mensajes y Llamadas" },
-                    { icon: History, label: "Mis viajes", action: () => { setDrawerOpen(false); setActiveTab("history"); } },
-                    { icon: DollarSign, label: "Ganancias", action: () => { setDrawerOpen(false); setActiveTab("wallet"); } },
                     { icon: Volume2, label: "Sonido de alertas" },
                     { icon: HelpCircle, label: "Ayuda y Soporte" },
                   ].map((item, idx) => (
@@ -1369,11 +1451,7 @@ export const MotocarroDashboard: React.FC = () => {
                       key={idx}
                       type="button"
                       onClick={() => {
-                        if (item.action) {
-                          item.action();
-                        } else {
-                          setActiveDrawerView(item.label as DriverDrawerView);
-                        }
+                        setActiveDrawerView(item.label as DriverDrawerView);
                       }}
                       className="tap w-full flex items-center gap-3.5 rounded-2xl px-3.5 py-3 font-semibold text-slate-800 hover:bg-slate-100 active:bg-slate-200 text-left transition-colors cursor-pointer"
                     >
