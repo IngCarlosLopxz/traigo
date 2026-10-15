@@ -91,7 +91,7 @@ export interface MenuItem {
 }
 
 export interface Merchant {
-  id: number;
+  id: string | number;
   cat: FoodCategory;
   foodCategory?: "comida_rapida" | "gourmet";
   name: string;
@@ -355,7 +355,7 @@ const MERCHANTS: Merchant[] = [
 
 export interface Dish {
   id: string;
-  restaurant_id: number;
+  restaurant_id: string | number;
   restaurant_name: string;
   name: string;
   desc: string;
@@ -631,6 +631,7 @@ function CustomerView() {
   const [mode, setMode] = useState<Mode>("ride");
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [selectedFoodType, setSelectedFoodType] = useState<string>("todas");
+  const [merchants, setMerchants] = useState<Merchant[]>(MERCHANTS);
   const [dishes, setDishes] = useState<Dish[]>(INITIAL_DISHES);
   const [likedDishes, setLikedDishes] = useState<{ [id: string]: boolean }>(() => {
     if (typeof window !== "undefined") {
@@ -703,7 +704,7 @@ function CustomerView() {
   }, [dishes]);
 
   const merchantFuse = useMemo(() => {
-    return new Fuse(MERCHANTS, {
+    return new Fuse(merchants, {
       keys: [
         { name: "name", weight: 0.6 },
         { name: "kind", weight: 0.3 },
@@ -712,7 +713,7 @@ function CustomerView() {
       threshold: 0.4,
       ignoreLocation: true,
     });
-  }, []);
+  }, [merchants]);
 
   // Platos filtrados mediante Fuse.js y categoría seleccionada
   const searchedDishes = useMemo(() => {
@@ -758,21 +759,42 @@ function CustomerView() {
     }
   }, [profile]);
 
-  // Cargar productos de la base de datos Supabase si están disponibles
+  // Cargar restaurantes y productos 100% directamente desde la base de datos Supabase
   useEffect(() => {
     let isMounted = true;
-    const fetchDbProducts = async () => {
+    const fetchDbData = async () => {
       try {
-        const { data, error } = await supabase.from("products").select("*");
-        if (!error && data && data.length > 0 && isMounted) {
-          const mapped: Dish[] = data.map((p: any) => ({
+        // 1. Cargar Restaurantes desde Supabase
+        const { data: dbRestaurants, error: restErr } = await supabase.from("restaurants").select("*");
+        if (!restErr && dbRestaurants && dbRestaurants.length > 0 && isMounted) {
+          const cleanRestaurants: Merchant[] = dbRestaurants.map((r: any) => ({
+            id: r.id,
+            cat: r.category === "tiendas" ? "tiendas" : "comida",
+            foodCategory: r.category === "gourmet" ? "gourmet" : "comida_rapida",
+            name: r.name,
+            kind: r.kind || "Restaurante Aliado",
+            rating: Number(r.rating) || 4.8,
+            time: r.delivery_time || "25-35",
+            fee: Number(r.delivery_fee) || 0,
+            price: Number(r.min_price) || 15000,
+            img: (r.image_url || "").replace(/[\r\n\s]+/g, ""),
+            promo: r.promo_text || undefined,
+            menu: [],
+          }));
+          setMerchants(cleanRestaurants);
+        }
+
+        // 2. Cargar Platos / Comidas desde Supabase
+        const { data: dbProducts, error: prodErr } = await supabase.from("products").select("*");
+        if (!prodErr && dbProducts && dbProducts.length > 0 && isMounted) {
+          const mapped: Dish[] = dbProducts.map((p: any) => ({
             id: p.id,
             restaurant_id: p.restaurant_id || 1,
             restaurant_name: p.restaurant_name || "Restaurante Aliado",
             name: p.name,
             desc: p.description,
             price: Number(p.price),
-            img: p.image_url,
+            img: (p.image_url || "").replace(/[\r\n\s]+/g, ""),
             category: p.category,
             ingredients: Array.isArray(p.ingredients) ? p.ingredients : (typeof p.ingredients === "string" ? p.ingredients.split(",").map((s: string) => s.trim()) : undefined),
             prep_time: p.prep_time || p.preparation_time || undefined,
@@ -782,11 +804,11 @@ function CustomerView() {
           }));
           setDishes(mapped);
         }
-      } catch {
-        // Silencioso si la tabla products no está creada aún en Supabase
+      } catch (err) {
+        console.warn("Aviso al consultar Supabase:", err);
       }
     };
-    fetchDbProducts();
+    fetchDbData();
     return () => {
       isMounted = false;
     };
@@ -912,7 +934,7 @@ function CustomerView() {
   const getDishById = (id: string) => {
     const found = dishes.find((d) => d.id === id);
     if (found) return found;
-    for (const m of MERCHANTS) {
+    for (const m of merchants) {
       const item = m.menu.find((x) => x.id === id);
       if (item) {
         return {
@@ -2519,7 +2541,7 @@ function CustomerView() {
                           </div>
 
                           <div className="space-y-3">
-                            {MERCHANTS.filter((m) => m.cat === "comida").map((m) => (
+                            {merchants.filter((m) => m.cat === "comida").map((m) => (
                               <article
                                 key={m.id}
                                 onClick={() => {
@@ -2592,7 +2614,7 @@ function CustomerView() {
                         </div>
 
                         <div className="space-y-3">
-                          {MERCHANTS.filter((m) => m.cat === "tiendas").map((m) => (
+                          {merchants.filter((m) => m.cat === "tiendas").map((m) => (
                             <article
                               key={m.id}
                               onClick={() => {
@@ -2761,7 +2783,7 @@ function CustomerView() {
 
                         {/* Listado de restaurantes correspondientes a la categoría seleccionada */}
                         <div className="space-y-3">
-                          {MERCHANTS.filter(
+                          {merchants.filter(
                             (m) =>
                               m.cat === "comida" &&
                               (m.foodCategory === selectedFoodType ||
