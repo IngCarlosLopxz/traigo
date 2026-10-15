@@ -95,7 +95,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col overflow-y-auto no-scrollbar pb-28 pt-[max(env(safe-area-inset-top),16px)] px-4 transition-colors ${
+      className={`absolute inset-0 z-30 w-full h-full flex flex-col overflow-y-auto no-scrollbar pb-36 pt-[max(env(safe-area-inset-top),16px)] px-4 transition-colors ${
         isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
       }`}
     >

@@ -4371,6 +4371,7 @@ function CustomerView() {
         <BottomNavBar
           activeTab={mode === "ride" ? "viajes" : "domicilios"}
           onTabChange={(tab) => handleModeChange(tab === "viajes" ? "ride" : "food")}
+          onOpenMenu={() => setDrawerOpen(true)}
           hasActiveRide={confirmState === "done"}
           hasActiveDelivery={!!activeFoodOrder}
         />
