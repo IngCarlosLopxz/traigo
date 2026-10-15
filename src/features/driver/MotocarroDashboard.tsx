@@ -3,6 +3,7 @@ import { motion, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { getStreetRoute } from "../../lib/routingService";
+import { AlertService } from "../../lib/alertService";
 import type { Order } from "../../types/database.types";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -756,6 +757,12 @@ export const MotocarroDashboard: React.FC = () => {
           setIncomingRide(candidate);
           setCountdown(15);
           playAlertBeep();
+          AlertService.playTripAlertSound();
+          const dist = (candidate as any).distance_km;
+          AlertService.triggerBackgroundNotification(
+            "¡Nuevo Pasajero Solicitando Viaje!",
+            dist ? `${dist} km` : "Cerca de tu zona"
+          );
         }
       }
     } catch (err) {
@@ -774,7 +781,11 @@ export const MotocarroDashboard: React.FC = () => {
         (payload) => {
           fetchDriverData();
           if (payload.eventType === "INSERT" && payload.new?.status === "solicitado") {
-            playAlertBeep();
+            AlertService.playTripAlertSound();
+            AlertService.triggerBackgroundNotification(
+              "¡Nuevo Pasajero Solicitando Viaje!",
+              "Nuevo viaje disponible en tu zona"
+            );
           }
         }
       )
@@ -1033,14 +1044,45 @@ export const MotocarroDashboard: React.FC = () => {
     }
   };
 
-  // 5. Aceptar viaje con la tarifa seleccionada (ETAPA 1)
+  // 5. Aceptar viaje con la tarifa seleccionada (ETAPA 1) mediante RPC atómico
   const handleAcceptRideWithFare = async (rideId: string) => {
     if (!user) return;
     setActionLoading(true);
     try {
       const finalFare = selectedOfferFare || baseFare || 8000;
 
-      // Actualización optimista inmediata para transición limpia sin parpadeos de mapa
+      // 1. Ejecutar RPC atómico con bloqueo FOR UPDATE en la base de datos
+      const { data: rpcData, error: rpcError } = await supabase.rpc("accept_ride_atomic", {
+        p_ride_id: rideId,
+        p_driver_id: user.id,
+        p_final_amount: finalFare,
+      });
+
+      if (rpcError) {
+        console.warn("[Driver] RPC accept_ride_atomic no disponible o falló, ejecutando update directo:", rpcError);
+        // Fallback directo si la función aún no fue creada en la instancia de Supabase
+        const { error: directError } = await supabase
+          .from("orders")
+          .update({
+            driver_id: user.id,
+            status: "confirmado",
+            amount: finalFare,
+          })
+          .eq("id", rideId);
+
+        if (directError) {
+          throw directError;
+        }
+      } else if (rpcData && !rpcData.success) {
+        // La transacción atómica reportó que otro conductor tomó el viaje
+        alert(rpcData.message || "Este viaje ya fue tomado por otro conductor.");
+        setIncomingRide(null);
+        acceptedRideIdRef.current = null;
+        await fetchDriverData();
+        return;
+      }
+
+      // Actualización inmediata para transición limpia hacia la ruta
       const currentTarget = (incomingRide && incomingRide.id === rideId) ? incomingRide : activeRide;
       if (currentTarget) {
         const optimisticOrder: Order = {
@@ -1056,7 +1098,7 @@ export const MotocarroDashboard: React.FC = () => {
         setIncomingRide(null);
         if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
 
-        // Trazar inmediatamente la ruta vial y enfocar mapa
+        // Trazar inmediatamente la ruta vial y enfocar mapa hacia el pasajero
         const pCoords = getPassengerCoords(optimisticOrder);
         updatePassengerMarker(pCoords);
         if (driverMarkerRef.current) {
@@ -1069,20 +1111,7 @@ export const MotocarroDashboard: React.FC = () => {
         setIncomingRide(null);
       }
 
-      const { error } = await supabase
-        .from("orders")
-        .update({
-          driver_id: user.id,
-          status: "confirmado",
-          amount: finalFare,
-        })
-        .eq("id", rideId);
-
-      if (error) {
-        console.warn("[Driver] Aviso al guardar confirmación en Supabase:", error);
-      } else {
-        await fetchDriverData();
-      }
+      await fetchDriverData();
     } catch (e) {
       console.error("[Driver] Error en handleAcceptRideWithFare:", e);
     } finally {
