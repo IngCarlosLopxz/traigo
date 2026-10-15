@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { motion, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
+import { getStreetRoute } from "../../lib/routingService";
 import type { Order } from "../../types/database.types";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -638,19 +639,7 @@ export const MotocarroDashboard: React.FC = () => {
     start: [number, number],
     end: [number, number]
   ): Promise<[number, number][]> => {
-    try {
-      const url = `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("OSRM status " + res.status);
-      const data = await res.json();
-      if (data.code === "Ok" && data.routes?.[0]?.geometry?.coordinates) {
-        return data.routes[0].geometry.coordinates as [number, number][];
-      }
-    } catch (err) {
-      console.warn("OSRM routing fallback:", err);
-    }
-    // Fallback respetando cuadrícula de esquinas sin atravesar manzanas
-    return [start, [start[0], end[1]], end];
+    return await getStreetRoute(start, end);
   };
 
   const getPassengerCoords = (order: Order | null): [number, number] => {

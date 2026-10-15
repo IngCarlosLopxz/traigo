@@ -13,6 +13,7 @@ import { supabase } from "./lib/supabase";
 import type { Order, UserRole } from "./types/database.types";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
+import { getStreetRoute } from "./lib/routingService";
 import logoImg from "./assets/traigo-logo-transparent.png";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
@@ -1265,32 +1266,38 @@ function CustomerView() {
   }, [chatMessages, chatOpen]);
 
   // Actualizar fuentes de rutas en el mapa cuando cambie la posición del usuario
-  const updateMapRoutes = (map: Map, coords: [number, number]) => {
+  const updateMapRoutes = async (map: Map, coords: [number, number]) => {
     const nearby = getNearbyLocations(coords);
 
-    const routeSource = map.getSource("route") as any;
-    if (routeSource) {
-      routeSource.setData({
-        type: "Feature",
-        properties: {},
-        geometry: {
-          type: "LineString",
-          coordinates: nearby.driverRoute,
-        },
-      });
-    }
+    // Obtener ruta vial real para el viaje (conductor -> usuario)
+    getStreetRoute(nearby.driverCoords, coords).then((streetCoords) => {
+      const routeSource = map.getSource("route") as any;
+      if (routeSource && streetCoords.length > 0) {
+        routeSource.setData({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: streetCoords,
+          },
+        });
+      }
+    });
 
-    const foodRouteSource = map.getSource("food-route") as any;
-    if (foodRouteSource) {
-      foodRouteSource.setData({
-        type: "Feature",
-        properties: {},
-        geometry: {
-          type: "LineString",
-          coordinates: nearby.foodRoute,
-        },
-      });
-    }
+    // Obtener ruta vial real para domicilios (restaurante -> usuario)
+    getStreetRoute(nearby.restaurantCoords, coords).then((foodStreetCoords) => {
+      const foodRouteSource = map.getSource("food-route") as any;
+      if (foodRouteSource && foodStreetCoords.length > 0) {
+        foodRouteSource.setData({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: foodStreetCoords,
+          },
+        });
+      }
+    });
   };
 
   // Inicialización del Mapa (Carto Voyager en modo claro / Carto Dark Matter en modo oscuro)
@@ -1392,6 +1399,9 @@ function CustomerView() {
         renderUserMarker(map, false, currentCoords);
         map.jumpTo({ center: currentCoords, zoom: 15.5 });
       }
+
+      // Cargar geometrías viales reales sin cruzar manzanas
+      updateMapRoutes(map, effectiveCoords);
 
       // Sincronizar capas según estado inicial
       updateMapForMode(map, mode, confirmState, pendingFoodOrder, currentCoords);
