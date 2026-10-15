@@ -32,7 +32,8 @@ import {
   ChevronLeft,
   CheckCheck,
   Search,
-  Pin,
+  ArrowLeft,
+  Send,
 } from "lucide-react";
 
 type DriverTab = "map" | "history" | "wallet" | "messages";
@@ -41,6 +42,13 @@ type DriverDrawerView =
   | "Sonido de alertas"
   | "Ayuda y Soporte"
   | null;
+
+interface ChatMessage {
+  id: string;
+  sender: "driver" | "passenger";
+  text: string;
+  time: string;
+}
 
 export const MotocarroDashboard: React.FC = () => {
   const { user, profile, updateProfile, signOut } = useAuth();
@@ -106,9 +114,43 @@ export const MotocarroDashboard: React.FC = () => {
   const [vehicleColor, setVehicleColor] = useState<string>(profile?.vehicle_color || "Amarillo / Azul");
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
-  // Filtro y búsqueda para la lista de chats estilo WhatsApp
+  // ==============================================================
+  // ESTADOS DEL CHAT NATIVO IN-APP (SIN REDIRIGIR A OTRA PANTALLA)
+  // ==============================================================
   const [chatSearch, setChatSearch] = useState<string>("");
-  const [chatFilter, setChatFilter] = useState<"todos" | "no_leidos" | "favoritos">("todos");
+  const [activeChatRide, setActiveChatRide] = useState<Order | null>(null);
+  const [chatInput, setChatInput] = useState<string>("");
+  const [conversationMessages, setConversationMessages] = useState<Record<string, ChatMessage[]>>({
+    default: [
+      {
+        id: "1",
+        sender: "passenger",
+        text: "¡Hola! Ya estoy esperando afuera en el punto de encuentro.",
+        time: "Ahora",
+      },
+    ],
+  });
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSendDriverMessage = (textToSend?: string) => {
+    const text = (textToSend || chatInput).trim();
+    if (!text) return;
+    const rideKey = activeChatRide?.id || "default";
+    const newMsg: ChatMessage = {
+      id: Date.now().toString(),
+      sender: "driver",
+      text,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    setConversationMessages((prev) => ({
+      ...prev,
+      [rideKey]: [...(prev[rideKey] || prev.default || []), newMsg],
+    }));
+    setChatInput("");
+    setTimeout(() => {
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 50);
+  };
 
   // ==============================================================
   // ESTADOS DE TARIFA Y ACEPTACIÓN DE VIAJE (ETAPA 1)
@@ -130,8 +172,6 @@ export const MotocarroDashboard: React.FC = () => {
   const driverSheetY = useMotionValue(0);
 
   const getDriverSheetSnaps = () => {
-    // peekY: colapsado abajo dejando visible la cabecera
-    // midY: posición normal 0 (completamente desplegado)
     return {
       mid: 0,
       peek: 160,
@@ -158,12 +198,11 @@ export const MotocarroDashboard: React.FC = () => {
   const handleDriverSheetDragEnd = (_: any, info: PanInfo) => {
     const curY = driverSheetY.get();
     const vy = info.velocity.y;
-    // Si se desliza hacia abajo rápido o pasa de 50px de arrastre, colapsar a peek
     const targetSnap: DriverSheetSnap = curY > 50 || vy > 300 ? "peek" : "mid";
     setSheetPosition(targetSnap, true);
   };
 
-  // Determinar si estamos en Etapa 1 (Pendiente de Aceptar con selector de tarifa)
+  // Determinar si estamos en solicitud de viaje (tarjeta de oferta/aceptar)
   const isStage1 =
     !!incomingRide ||
     (!!activeRide && activeRide.status === "solicitado") ||
@@ -268,7 +307,7 @@ export const MotocarroDashboard: React.FC = () => {
       if (user) {
         const { data: myRide } = await supabase
           .from("orders")
-          .select("*")
+          .select("*, client:profiles!orders_client_id_fkey(*)")
           .eq("driver_id", user.id)
           .in("status", ["confirmado", "en_sitio", "en_camino"])
           .maybeSingle();
@@ -277,7 +316,7 @@ export const MotocarroDashboard: React.FC = () => {
 
         const { data: finished } = await supabase
           .from("orders")
-          .select("*")
+          .select("*, client:profiles!orders_client_id_fkey(*)")
           .eq("driver_id", user.id)
           .eq("status", "finalizado")
           .order("created_at", { ascending: false });
@@ -294,7 +333,7 @@ export const MotocarroDashboard: React.FC = () => {
 
       const { data: requested } = await supabase
         .from("orders")
-        .select("*")
+        .select("*, client:profiles!orders_client_id_fkey(*)")
         .eq("order_type", "motocarro")
         .eq("status", "solicitado")
         .order("created_at", { ascending: false });
@@ -882,7 +921,10 @@ export const MotocarroDashboard: React.FC = () => {
               <button
                 type="button"
                 role="tab"
-                onClick={() => setActiveTab("map")}
+                onClick={() => {
+                  setActiveChatRide(null);
+                  setActiveTab("map");
+                }}
                 className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
                   activeTab === "map" ? "text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
@@ -893,7 +935,10 @@ export const MotocarroDashboard: React.FC = () => {
               <button
                 type="button"
                 role="tab"
-                onClick={() => setActiveTab("history")}
+                onClick={() => {
+                  setActiveChatRide(null);
+                  setActiveTab("history");
+                }}
                 className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
                   activeTab === "history" ? "text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
@@ -904,7 +949,10 @@ export const MotocarroDashboard: React.FC = () => {
               <button
                 type="button"
                 role="tab"
-                onClick={() => setActiveTab("wallet")}
+                onClick={() => {
+                  setActiveChatRide(null);
+                  setActiveTab("wallet");
+                }}
                 className={`relative z-10 flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer ${
                   activeTab === "wallet" ? "text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
@@ -967,7 +1015,7 @@ export const MotocarroDashboard: React.FC = () => {
                 ? driverSheetSnap === "peek"
                   ? "120px"
                   : isStage1
-                  ? "360px"
+                  ? "320px"
                   : "260px"
                 : "24px",
             }}
@@ -987,13 +1035,13 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* ETAPA 1: ACEPTAR VIAJE (CON SELECTOR DE TARIFA COMÚN Y AGREGAR OTRA) */}
+        {/* TARJETA MINIMALISTA DE SOLICITUD DE VIAJE (ESTILO UBER / INDRIVE) */}
         {/* ============================================================== */}
         {isStage1 && displayRide && (
           <motion.div
             id="driver-sheet-stage1"
             style={{ y: driverSheetY }}
-            className="absolute inset-x-0 bottom-0 z-40 bg-white border-t-2 border-slate-900 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3 will-change-transform select-none"
+            className="absolute inset-x-0 bottom-0 z-40 bg-white border-t border-slate-100 rounded-t-[32px] p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] relative overflow-hidden pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3.5 will-change-transform select-none"
           >
             {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo con gestos fluidos */}
             <motion.div
@@ -1008,178 +1056,159 @@ export const MotocarroDashboard: React.FC = () => {
               onClick={() => {
                 setSheetPosition(driverSheetSnap === "peek" ? "mid" : "peek", true);
               }}
-              className="w-full pt-1 pb-2 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+              className="w-full pt-0.5 pb-1 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
               aria-label="Subir o bajar panel"
             >
-              <div className="w-12 h-1.5 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
+              <div className="w-10 h-1 rounded-full bg-slate-300 pointer-events-none active:scale-95 transition-all" />
             </motion.div>
 
-            {/* Cabecera de Etapa 1 */}
+            {/* ENCABEZADO Y TARIFA PRINCIPAL (LIMPIO Y DESTACADO) */}
             <div className="flex items-center justify-between">
-              <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span>Etapa 1: Aceptar Viaje</span>
-              </span>
-              <div className="flex items-center gap-2">
-                {incomingRide && (
-                  <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                    <Clock className="w-3 h-3 text-emerald-600 animate-spin" />
-                    <span>{countdown}s</span>
-                  </span>
-                )}
-                <span className="text-xs font-mono font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  Tarifa: ${selectedOfferFare.toLocaleString("es-CO")}
+              <div>
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Punto de recogida
                 </span>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-full">
+                    {displayRide.payment_method === "efectivo" ? "💵 Efectivo" : "💳 Transferencia"}
+                  </span>
+                  {incomingRide && (
+                    <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-mono font-bold px-2.5 py-1 rounded-full">
+                      <Clock className="w-3 h-3 text-emerald-600 animate-spin" />
+                      <span>{countdown}s</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Tarifa sugerida en formato grande y destacado */}
+              <div className="text-right">
+                <div className="text-2xl font-black text-slate-900 leading-tight">
+                  ${selectedOfferFare.toLocaleString("es-CO")}
+                </div>
+                <span className="text-[10px] font-bold text-slate-400">COP sugerido</span>
               </div>
             </div>
 
-              {/* Direcciones y Pasajero */}
-              <div className="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs text-slate-700">
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">Punto de Recogida (Pasajero):</p>
-                    <p className="font-extrabold text-slate-900 text-[13px] line-clamp-1">{displayRide.pickup_address}</p>
-                  </div>
-                </div>
+            {/* UBICACIÓN: ÚNICAMENTE PUNTO DE RECOGIDA (ORIGEN) */}
+            <div className="flex items-start gap-2.5 py-1">
+              <MapPin className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+              <p className="font-extrabold text-slate-900 text-sm leading-snug">
+                {displayRide.pickup_address}
+              </p>
+            </div>
 
-                <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/80">
-                  <Navigation className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">Destino:</p>
-                    <p className="font-extrabold text-slate-900 text-[13px] line-clamp-1">{displayRide.dropoff_address}</p>
-                  </div>
-                </div>
+            {/* SELECTOR DE TARIFA / OFERTA (CHIPS UNIFORMES EN FILA HORIZONTAL) */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {/* Tarifa normal seleccionada por defecto */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedOfferFare(baseFare);
+                    setShowCustomFareInput(false);
+                  }}
+                  className={`tap flex-1 min-w-[75px] py-2.5 px-3 rounded-2xl text-xs font-black transition-all cursor-pointer text-center border ${
+                    selectedOfferFare === baseFare && !showCustomFareInput
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                  }`}
+                >
+                  ${baseFare.toLocaleString("es-CO")}
+                </button>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-[11px] font-bold text-slate-500">
-                  <span>Pago: {displayRide.payment_method === "efectivo" ? "💵 Efectivo" : "💳 Transferencia"}</span>
-                  <span className="text-emerald-700 font-extrabold">Ubicación visible en el mapa</span>
-                </div>
-              </div>
-
-              {/* SELECTOR DE TARIFA: La tarifa común preseleccionada, opciones rápidas y botón "+ Agregar otra tarifa" */}
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-                    Tarifa para esta Carrera
-                  </span>
-                  <span className="text-xs font-bold text-slate-500">
-                    Común: ${baseFare.toLocaleString("es-CO")}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 items-center">
-                  {/* Tarifa Común / Normal (DEJADA SELECCIONADA POR DEFECTO) */}
+                {/* Botones para subir tarifa (+$1.000, +$2.000) */}
+                {[baseFare + 1000, baseFare + 2000].map((f) => (
                   <button
+                    key={f}
                     type="button"
                     onClick={() => {
-                      setSelectedOfferFare(baseFare);
+                      setSelectedOfferFare(f);
                       setShowCustomFareInput(false);
                     }}
-                    className={`tap px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
-                      selectedOfferFare === baseFare && !showCustomFareInput
+                    className={`tap flex-1 min-w-[75px] py-2.5 px-3 rounded-2xl text-xs font-black transition-all cursor-pointer text-center border ${
+                      selectedOfferFare === f && !showCustomFareInput
                         ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
                     }`}
                   >
-                    <span>Normal: ${baseFare.toLocaleString("es-CO")}</span>
-                    <span className="ml-1 text-[10px] text-emerald-400 font-extrabold">★ Común</span>
+                    +${(f - baseFare).toLocaleString("es-CO")}
                   </button>
+                ))}
 
-                  {/* Tarifas alternativas frecuentes */}
-                  {[10000, 12000]
-                    .filter((f) => f !== baseFare)
-                    .map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => {
-                          setSelectedOfferFare(f);
-                          setShowCustomFareInput(false);
-                        }}
-                        className={`tap px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
-                          selectedOfferFare === f && !showCustomFareInput
-                            ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
-                        }`}
-                      >
-                        ${f.toLocaleString("es-CO")}
-                      </button>
-                    ))}
+                {/* Botón discreto + Otra */}
+                <button
+                  type="button"
+                  onClick={() => setShowCustomFareInput(!showCustomFareInput)}
+                  className={`tap shrink-0 py-2.5 px-3.5 rounded-2xl text-xs font-bold transition-all cursor-pointer border ${
+                    showCustomFareInput
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 border-dashed border-slate-300 hover:border-slate-400"
+                  }`}
+                >
+                  + Otra
+                </button>
+              </div>
 
-                  {/* Botón para agregar otra tarifa */}
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomFareInput(!showCustomFareInput)}
-                    className={`tap px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer border ${
-                      showCustomFareInput
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-white text-slate-700 border-dashed border-slate-300 hover:border-slate-400"
-                    }`}
-                  >
-                    + Agregar otra tarifa
-                  </button>
-                </div>
-
-                {/* Input si decide agregar otra tarifa personalizada */}
-                {showCustomFareInput && (
-                  <div className="flex items-center gap-2 pt-1 animate-in fade-in">
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-black text-xs">$</span>
-                      <input
-                        type="text"
-                        value={customOfferInput}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "");
-                          setCustomOfferInput(val);
-                          if (Number(val) > 0) {
-                            setSelectedOfferFare(Number(val));
-                          }
-                        }}
-                        placeholder="Ej: 14000"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-7 pr-3 py-2 text-xs font-black outline-none focus:border-slate-900 focus:bg-white"
-                        autoFocus
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = Number(customOfferInput);
-                        if (val >= 2000) {
-                          setSelectedOfferFare(val);
+              {/* Input si decide escribir un monto personalizado */}
+              {showCustomFareInput && (
+                <div className="flex items-center gap-2 pt-1 animate-in fade-in">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-black text-xs">$</span>
+                    <input
+                      type="text"
+                      value={customOfferInput}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, "");
+                        setCustomOfferInput(val);
+                        if (Number(val) > 0) {
+                          setSelectedOfferFare(Number(val));
                         }
                       }}
-                      className="tap px-3.5 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl cursor-pointer"
-                    >
-                      Fijar
-                    </button>
+                      placeholder="Ej: 11000"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-7 pr-3 py-2 text-xs font-black outline-none focus:border-slate-900 focus:bg-white"
+                      autoFocus
+                    />
                   </div>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = Number(customOfferInput);
+                      if (val >= 2000) {
+                        setSelectedOfferFare(val);
+                      }
+                    }}
+                    className="tap px-3.5 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl cursor-pointer"
+                  >
+                    Fijar
+                  </button>
+                </div>
+              )}
+            </div>
 
-              {/* Botones de Acción de Etapa 1: Rechazar y ACEPTAR VIAJE */}
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={handleRejectRide}
-                  className="py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-extrabold text-xs transition-colors cursor-pointer"
-                >
-                  Rechazar
-                </button>
-                <button
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => handleAcceptRideWithFare(displayRide.id)}
-                  className="tap py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  {actionLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
-                  ) : (
-                    <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
-                  )}
-                  <span>Aceptar Viaje</span>
-                </button>
-              </div>
+            {/* BOTONES DE ACCIÓN PRINCIPAL (h-12 CON BUEN TAMAÑO TÁCTIL) */}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleRejectRide}
+                className="tap h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold text-xs transition-colors cursor-pointer flex items-center justify-center"
+              >
+                Rechazar
+              </button>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => handleAcceptRideWithFare(displayRide.id)}
+                className="tap h-12 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                ) : (
+                  <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
+                )}
+                <span>Aceptar Viaje</span>
+              </button>
+            </div>
           </motion.div>
         )}
 
@@ -1217,104 +1246,116 @@ export const MotocarroDashboard: React.FC = () => {
                 <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
                   {activeRide.status === "confirmado" && "Viaje Aceptado • En camino al sitio de recogida"}
                   {activeRide.status === "en_sitio" && "Etapa 2: Esperando al pasajero"}
-                    {activeRide.status === "en_camino" && "Etapa 3: En viaje hacia el destino"}
-                  </span>
-                </div>
-                <span className="text-base font-black text-emerald-600">
-                  ${activeRide.amount.toLocaleString("es-CO")}
+                  {activeRide.status === "en_camino" && "Etapa 3: En viaje hacia el destino"}
                 </span>
               </div>
+              <span className="text-base font-black text-emerald-600">
+                ${activeRide.amount.toLocaleString("es-CO")}
+              </span>
+            </div>
 
-              {/* Direcciones y pasajero */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs space-y-2.5">
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">
-                      {activeRide.status === "en_camino" ? "Destino final:" : "Punto de recogida:"}
-                    </p>
-                    <p className="font-extrabold text-slate-900 text-xs">
-                      {activeRide.status === "en_camino" ? activeRide.dropoff_address : activeRide.pickup_address}
-                    </p>
-                  </div>
+            {/* Direcciones y pasajero */}
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-[10px] text-slate-400 font-bold uppercase">
+                    {activeRide.status === "en_camino" ? "Destino final:" : "Punto de recogida:"}
+                  </p>
+                  <p className="font-extrabold text-slate-900 text-xs">
+                    {activeRide.status === "en_camino" ? activeRide.dropoff_address : activeRide.pickup_address}
+                  </p>
                 </div>
+              </div>
 
-                {/* Pasajero con botones de acción: Llamar y Mensaje */}
-                <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center">
-                      👤
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-black text-slate-900">Pasajero</p>
-                      <p className="text-[10px] text-slate-500 font-semibold">{activeRide.contact_phone || "Cliente Traigo"}</p>
-                    </div>
-                  </div>
-
-                  {activeRide.contact_phone && (
-                    <div className="flex items-center gap-2">
-                      {/* Cuadrito de Teléfono */}
-                      <a
-                        href={`tel:${activeRide.contact_phone}`}
-                        className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-                        title="Llamar al pasajero"
-                      >
-                        <Phone className="w-4 h-4 text-slate-700" />
-                      </a>
-
-                      {/* Cuadrito de Mensaje */}
-                      <a
-                        href={`https://wa.me/57${activeRide.contact_phone.replace(/\D/g, "")}?text=${encodeURIComponent("¡Hola! Soy tu conductor de Traigo en motocarro. Ya voy en camino.")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
-                        title="Enviar mensaje al pasajero"
-                      >
-                        <MessageCircle className="w-4.5 h-4.5 text-slate-700 stroke-[2.2]" />
-                      </a>
+              {/* Pasajero con botones de acción: Llamar y Mensaje IN-APP */}
+              <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  {activeRide.client?.avatar_url ? (
+                    <img
+                      src={activeRide.client.avatar_url}
+                      alt="Foto"
+                      className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center">
+                      {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
                     </div>
                   )}
+                  <div>
+                    <p className="text-[12px] font-black text-slate-900">
+                      {activeRide.client?.full_name || "Pasajero Traigo"}
+                    </p>
+                    <p className="text-[10px] text-slate-500 font-semibold">{activeRide.pickup_address}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {/* Cuadrito de Teléfono */}
+                  {activeRide.contact_phone && (
+                    <a
+                      href={`tel:${activeRide.contact_phone}`}
+                      className="tap h-10 w-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                      title="Llamar al pasajero"
+                    >
+                      <Phone className="w-4 h-4 text-slate-700" />
+                    </a>
+                  )}
+
+                  {/* Cuadrito de Mensaje (Abre el chat in-app directamente) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChatRide(activeRide);
+                      setActiveTab("messages");
+                    }}
+                    className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black text-white border border-slate-900 shadow-xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                    title="Abrir chat con el pasajero"
+                  >
+                    <MessageCircle className="w-4.5 h-4.5 text-white stroke-[2.2]" />
+                  </button>
                 </div>
               </div>
+            </div>
 
-              {/* Botones de cambio de etapa */}
-              <div className="pt-1">
-                {activeRide.status === "confirmado" && (
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => handleUpdateRideStatus("en_sitio")}
-                    className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
-                  >
-                    <MapPin className="w-4 h-4 text-emerald-400" />
-                    <span>Ya llegué al punto de recogida</span>
-                  </button>
-                )}
+            {/* Botones de cambio de etapa */}
+            <div className="pt-1">
+              {activeRide.status === "confirmado" && (
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => handleUpdateRideStatus("en_sitio")}
+                  className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                >
+                  <MapPin className="w-4 h-4 text-emerald-400" />
+                  <span>Ya llegué al punto de recogida</span>
+                </button>
+              )}
 
-                {activeRide.status === "en_sitio" && (
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => handleUpdateRideStatus("en_camino")}
-                    className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
-                  >
-                    <Navigation className="w-4 h-4 text-emerald-400" />
-                    <span>Pasajero a bordo (Iniciar carrera)</span>
-                  </button>
-                )}
+              {activeRide.status === "en_sitio" && (
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => handleUpdateRideStatus("en_camino")}
+                  className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                >
+                  <Navigation className="w-4 h-4 text-emerald-400" />
+                  <span>Pasajero a bordo (Iniciar carrera)</span>
+                </button>
+              )}
 
-                {activeRide.status === "en_camino" && (
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => handleUpdateRideStatus("finalizado")}
-                    className="tap w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Llegamos al destino (Finalizar y cobrar)</span>
-                  </button>
-                )}
-              </div>
+              {activeRide.status === "en_camino" && (
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => handleUpdateRideStatus("finalizado")}
+                  className="tap w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Llegamos al destino (Finalizar y cobrar)</span>
+                </button>
+              )}
+            </div>
           </motion.div>
         )}
 
@@ -1410,206 +1451,289 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
-        {/* VISTA SUPERIOR: LISTA DE CHATS NATIVA (Estilo WhatsApp)       */}
+        {/* VISTA SUPERIOR: LISTA DE CHATS NATIVA Y CONVERSACIÓN IN-APP   */}
         {/* ============================================================== */}
         {activeTab === "messages" && (
-          <div className="absolute inset-0 z-20 bg-white overflow-y-auto pt-18 pb-6 animate-in fade-in duration-150">
-            {/* Encabezado superior tipo WhatsApp con buscador y filtros */}
-            <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-2.5 border-b border-gray-100 shadow-2xs">
-              {/* Buscador / Filtro rápido compacto */}
-              <div className="relative mb-2.5">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={chatSearch}
-                  onChange={(e) => setChatSearch(e.target.value)}
-                  placeholder="Buscar chat o número..."
-                  className="w-full bg-gray-100 focus:bg-gray-50 border border-transparent focus:border-gray-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-gray-800 placeholder-gray-400 outline-none transition-all"
-                />
-                {chatSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setChatSearch("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Barra de pestañas compactas (Todos, No leídos, Favoritos) */}
-              <div className="flex items-center gap-1.5">
-                {[
-                  { id: "todos", label: "Todos" },
-                  { id: "no_leidos", label: "No leídos" },
-                  { id: "favoritos", label: "Favoritos" },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setChatFilter(f.id as any)}
-                    className={`tap px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                      chatFilter === f.id
-                        ? "bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200"
-                        : "bg-gray-100 hover:bg-gray-200/80 text-gray-600"
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Lista vertical continua tipo WhatsApp (sin tarjetas rígidas ni bordes abultados) */}
-            <div className="divide-y divide-gray-100">
-              {/* 1. CHAT DE CARRERA ACTIVA (Fila destacada con pin y badge verde) */}
-              {activeRide && (
-                (() => {
-                  const phoneClean = (activeRide.contact_phone || "").replace(/\D/g, "");
-                  const matchesSearch =
-                    !chatSearch ||
-                    (activeRide.dropoff_address || "").toLowerCase().includes(chatSearch.toLowerCase()) ||
-                    (activeRide.pickup_address || "").toLowerCase().includes(chatSearch.toLowerCase()) ||
-                    phoneClean.includes(chatSearch);
-
-                  if (!matchesSearch) return null;
-
-                  return (
-                    <a
-                      key="active-ride-chat"
-                      href={`https://wa.me/57${phoneClean}?text=${encodeURIComponent("¡Hola! Soy tu conductor de motocarro en Traigo. Ya voy en camino a recogerte.")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer group"
+          <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 animate-in fade-in duration-150">
+            {activeChatRide ? (
+              /* VISTA DE CONVERSACIÓN DE CHAT IN-APP (SIN REDIRIGIR A OTRA APP) */
+              <div className="flex-1 flex flex-col bg-slate-50">
+                {/* Cabecera del chat con botón de retroceso a la lista */}
+                <div className="bg-white px-4 py-3 border-b border-gray-100 flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveChatRide(null)}
+                      className="tap p-2 -ml-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors cursor-pointer"
+                      aria-label="Volver a los mensajes"
                     >
-                      {/* Izquierda: Avatar circular con indicador de estado verde */}
-                      <div className="relative shrink-0">
-                        <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-base shadow-2xs">
-                          {activeRide.contact_phone ? activeRide.contact_phone.slice(-2) : "P"}
+                      <ArrowLeft className="w-5 h-5" />
+                    </button>
+
+                    <div className="relative">
+                      {activeChatRide.client?.avatar_url ? (
+                        <img
+                          src={activeChatRide.client.avatar_url}
+                          alt="Avatar"
+                          className="w-10 h-10 rounded-full object-cover border border-gray-200"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm shadow-2xs">
+                          {(activeChatRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
                         </div>
-                        {/* Indicador de estado en línea */}
-                        <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+                      )}
+                      <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                    </div>
+
+                    <div>
+                      <h4 className="font-extrabold text-sm text-gray-900 leading-tight">
+                        {activeChatRide.client?.full_name || "Pasajero Traigo"}
+                      </h4>
+                      <p className="text-[11px] text-emerald-600 font-bold truncate max-w-[170px]">
+                        📍 {activeChatRide.pickup_address}
+                      </p>
+                    </div>
+                  </div>
+
+                  {activeChatRide.contact_phone && (
+                    <a
+                      href={`tel:${activeChatRide.contact_phone}`}
+                      className="tap h-9 w-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
+                      title="Llamar al pasajero"
+                    >
+                      <Phone className="w-4 h-4 text-emerald-600" />
+                    </a>
+                  )}
+                </div>
+
+                {/* Área de mensajes con burbujas */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                  <div className="text-center my-1">
+                    <span className="text-[10px] font-bold text-gray-400 bg-white border border-gray-200 px-3 py-1 rounded-full shadow-2xs">
+                      Chat directo de carrera • Traigo
+                    </span>
+                  </div>
+
+                  {(conversationMessages[activeChatRide.id] || conversationMessages.default || []).map((msg) => {
+                    const isDriver = msg.sender === "driver";
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col ${isDriver ? "items-end" : "items-start"}`}
+                      >
+                        <div
+                          className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xs ${
+                            isDriver
+                              ? "bg-slate-900 text-white rounded-br-xs"
+                              : "bg-white text-gray-800 border border-gray-200 rounded-bl-xs"
+                          }`}
+                        >
+                          <p>{msg.text}</p>
+                        </div>
+                        <span className="text-[9px] text-gray-400 mt-1 px-1 font-bold">
+                          {msg.time}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* Chips de Respuestas Rápidas para el Conductor */}
+                <div className="px-3 py-2 border-t border-gray-100 bg-white flex gap-1.5 overflow-x-auto no-scrollbar">
+                  {[
+                    "¡Ya llegué al punto!",
+                    "Voy en camino, llego en 2 min",
+                    "¿Dónde estás exactamente?",
+                    "Hay tráfico, llego en breve",
+                  ].map((chip, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSendDriverMessage(chip)}
+                      className="tap shrink-0 px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold border border-gray-200 cursor-pointer transition-colors"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Input de Texto y Botón Enviar */}
+                <div className="p-3 border-t border-gray-100 bg-white flex items-center gap-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendDriverMessage();
+                    }}
+                    className="flex items-center gap-2 w-full"
+                  >
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      placeholder="Escribe un mensaje al pasajero..."
+                      className="flex-1 bg-gray-100 border border-transparent focus:border-gray-300 text-xs text-gray-900 rounded-2xl px-4 py-2.5 outline-none font-medium placeholder-gray-400 focus:bg-white transition-all"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!chatInput.trim()}
+                      className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-40 text-white grid place-items-center shadow-soft cursor-pointer transition-all shrink-0"
+                      aria-label="Enviar mensaje"
+                    >
+                      <Send className="h-4 w-4 text-white" />
+                    </button>
+                  </form>
+                </div>
+              </div>
+            ) : (
+              /* LISTA DE CONVERSACIONES (SIN FILTROS NI NÚMEROS TELEFÓNICOS) */
+              <div className="flex-1 overflow-y-auto">
+                {/* Buscador limpio sin pestañas de Todos, No leídos o Favoritos */}
+                <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-2.5 border-b border-gray-100 shadow-2xs">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={chatSearch}
+                      onChange={(e) => setChatSearch(e.target.value)}
+                      placeholder="Buscar por nombre o lugar..."
+                      className="w-full bg-gray-100 focus:bg-gray-50 border border-transparent focus:border-gray-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-gray-800 placeholder-gray-400 outline-none transition-all"
+                    />
+                    {chatSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setChatSearch("")}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Lista continua de chats con foto y nombre de la persona */}
+                <div className="divide-y divide-gray-100">
+                  {/* Carrera Activa */}
+                  {activeRide && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveChatRide(activeRide)}
+                      className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer group"
+                    >
+                      <div className="relative shrink-0">
+                        {activeRide.client?.avatar_url ? (
+                          <img
+                            src={activeRide.client.avatar_url}
+                            alt="Foto"
+                            className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-2xs">
+                            {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
                       </div>
 
-                      {/* Centro: Flexible flex-1 */}
                       <div className="flex-1 min-w-0">
-                        {/* Línea 1: Nombre en negrita y Hora/Fecha a la derecha */}
                         <div className="flex items-baseline justify-between mb-0.5">
-                          <h4 className="font-semibold text-sm text-gray-900 truncate">
-                            {activeRide.contact_phone ? `+57 ${activeRide.contact_phone}` : "Pasajero (En curso)"}
+                          <h4 className="font-extrabold text-sm text-gray-900 truncate">
+                            {activeRide.client?.full_name || "Pasajero Traigo"}
                           </h4>
                           <span className="text-xs text-emerald-600 font-bold shrink-0 ml-2">
                             Ahora
                           </span>
                         </div>
 
-                        {/* Línea 2: Vista previa del último mensaje con ícono */}
                         <div className="flex items-center justify-between">
                           <p className="text-xs text-gray-600 truncate flex items-center gap-1">
                             <span className="text-emerald-600 font-semibold">📍 Recogida:</span>
                             <span className="truncate">{activeRide.pickup_address}</span>
                           </p>
-
-                          {/* Derecha: Ícono de fijado (Pin) + Badge circular verde */}
-                          <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                            <Pin className="w-3.5 h-3.5 text-gray-400 rotate-45" />
-                            <span className="px-1.5 py-0.5 bg-emerald-500 text-white font-bold text-[10px] rounded-full min-w-4 text-center leading-tight">
-                              1
-                            </span>
-                          </div>
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full shrink-0 ml-2">
+                            En curso
+                          </span>
                         </div>
                       </div>
-                    </a>
-                  );
-                })()
-              )}
+                    </button>
+                  )}
 
-              {/* 2. CHATS DE HISTORIAL (Filas limpias estilo WhatsApp) */}
-              {(() => {
-                const filteredList = completedRides.filter((ride) => {
-                  if (chatFilter === "no_leidos") return false;
-                  if (!chatSearch) return true;
-                  const searchLower = chatSearch.toLowerCase();
-                  const phoneClean = (ride.contact_phone || "").replace(/\D/g, "");
-                  return (
-                    (ride.dropoff_address || "").toLowerCase().includes(searchLower) ||
-                    (ride.pickup_address || "").toLowerCase().includes(searchLower) ||
-                    phoneClean.includes(searchLower)
-                  );
-                });
+                  {/* Historial de pasajeros */}
+                  {completedRides
+                    .filter((ride) => {
+                      if (!chatSearch) return true;
+                      const q = chatSearch.toLowerCase();
+                      const name = (ride.client?.full_name || "").toLowerCase();
+                      const addr = (ride.pickup_address || "").toLowerCase();
+                      return name.includes(q) || addr.includes(q);
+                    })
+                    .map((ride) => {
+                      const passengerName = ride.client?.full_name || "Pasajero Traigo";
+                      const dateObj = new Date(ride.created_at);
+                      const isToday = new Date().toDateString() === dateObj.toDateString();
+                      const timeFormatted = isToday
+                        ? dateObj.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
+                        : dateObj.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
 
-                if (filteredList.length === 0 && !activeRide) {
-                  return (
+                      return (
+                        <button
+                          key={ride.id}
+                          type="button"
+                          onClick={() => setActiveChatRide(ride)}
+                          className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer group"
+                        >
+                          <div className="relative shrink-0">
+                            {ride.client?.avatar_url ? (
+                              <img
+                                src={ride.client.avatar_url}
+                                alt="Foto"
+                                className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                              />
+                            ) : (
+                              <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center font-bold text-sm border border-gray-200">
+                                {passengerName.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline justify-between mb-0.5">
+                              <h4 className="font-extrabold text-sm text-gray-900 truncate">
+                                {passengerName}
+                              </h4>
+                              <span className="text-xs text-gray-400 shrink-0 ml-2">
+                                {timeFormatted}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs text-gray-500 truncate flex items-center gap-1.5">
+                                <CheckCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                                <span className="truncate">Viaje finalizado • ${Number(ride.amount).toLocaleString("es-CO")} COP</span>
+                              </p>
+                              <span className="text-[10px] text-gray-400 font-medium shrink-0 ml-2">
+                                {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+
+                  {!activeRide && completedRides.length === 0 && (
                     <div className="py-14 px-4 text-center">
                       <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">
                         <MessageCircle className="w-6 h-6" />
                       </div>
-                      <p className="text-sm font-semibold text-gray-800">No hay chats que mostrar</p>
+                      <p className="text-sm font-semibold text-gray-800">No hay chats aún</p>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        {chatSearch ? "No se encontraron coincidencias para tu búsqueda." : "Tus conversaciones con pasajeros se listarán aquí."}
+                        Tus conversaciones con pasajeros se mostrarán aquí al realizar carreras.
                       </p>
                     </div>
-                  );
-                }
-
-                return filteredList.map((ride, idx) => {
-                  const phoneClean = (ride.contact_phone || "").replace(/\D/g, "");
-                  const initials = ride.contact_phone
-                    ? ride.contact_phone.slice(-2)
-                    : `P${idx + 1}`;
-
-                  const dateObj = new Date(ride.created_at);
-                  const isToday = new Date().toDateString() === dateObj.toDateString();
-                  const timeFormatted = isToday
-                    ? dateObj.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
-                    : dateObj.toLocaleDateString("es-CO", { day: "numeric", month: "short" });
-
-                  return (
-                    <a
-                      key={ride.id}
-                      href={`https://wa.me/57${phoneClean}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer group"
-                    >
-                      {/* Izquierda: Avatar circular */}
-                      <div className="relative shrink-0">
-                        <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center font-semibold text-sm border border-gray-200/60">
-                          {initials}
-                        </div>
-                      </div>
-
-                      {/* Centro: Flexible flex-1 */}
-                      <div className="flex-1 min-w-0">
-                        {/* Línea 1: Nombre en negrita y Hora/Fecha a la derecha */}
-                        <div className="flex items-baseline justify-between mb-0.5">
-                          <h4 className="font-semibold text-sm text-gray-900 truncate">
-                            {ride.contact_phone ? `+57 ${ride.contact_phone}` : `Pasajero Carrera #${ride.id.slice(0, 4)}`}
-                          </h4>
-                          <span className="text-xs text-gray-500 shrink-0 ml-2">
-                            {timeFormatted}
-                          </span>
-                        </div>
-
-                        {/* Línea 2: Vista previa del último mensaje (un renglón, truncate) con check */}
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs text-gray-500 truncate flex items-center gap-1.5">
-                            <CheckCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                            <span className="truncate">
-                              Viaje finalizado • ${Number(ride.amount).toLocaleString("es-CO")} COP
-                            </span>
-                          </p>
-
-                          <span className="text-[10px] text-gray-400 font-medium shrink-0 ml-2">
-                            {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}
-                          </span>
-                        </div>
-                      </div>
-                    </a>
-                  );
-                });
-              })()}
-            </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
