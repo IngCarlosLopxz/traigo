@@ -975,24 +975,24 @@ export const MotocarroDashboard: React.FC = () => {
               </button>
             </div>
 
-            {/* BOTÓN EN LÍNEA / DESCONECTADO (Subido directamente arriba) */}
+            {/* BOTÓN ON / OFF (Subido directamente arriba) */}
             <button
               type="button"
               onClick={handleToggleOnline}
               disabled={toggleLoading}
-              className={`tap shrink-0 h-11 px-3 rounded-full font-black text-xs flex items-center gap-1.5 shadow-float transition-all cursor-pointer ${
+              className={`tap shrink-0 h-11 px-3.5 rounded-full font-black text-xs flex items-center gap-1.5 shadow-float transition-all cursor-pointer ${
                 isAvailable
                   ? "bg-emerald-500 hover:bg-emerald-600 text-white"
                   : "bg-slate-900 hover:bg-black text-slate-300"
               }`}
-              title={isAvailable ? "En Línea (Disponible)" : "Fuera de Servicio"}
+              title={isAvailable ? "Conectado (On)" : "Desconectado (Off)"}
             >
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
-                  isAvailable ? "bg-white animate-pulse" : "bg-slate-500"
+                  isAvailable ? "bg-white animate-pulse" : "bg-rose-500"
                 }`}
               />
-              <span>{isAvailable ? "En Línea" : "Off"}</span>
+              <span>{isAvailable ? "On" : "Off"}</span>
             </button>
           </div>
         </header>
@@ -1030,6 +1030,19 @@ export const MotocarroDashboard: React.FC = () => {
             <p className="text-xs font-black">Estás desconectado (Fuera de Servicio)</p>
             <p className="text-[11px] text-slate-400 font-medium">
               Toca "Off" en la parte superior derecha para conectarte y recibir pasajeros.
+            </p>
+          </div>
+        )}
+
+        {/* Banner si el conductor está conectado */}
+        {activeTab === "map" && isAvailable && !displayRide && !activeRide && (
+          <div className="absolute inset-x-4 top-20 z-20 bg-slate-900/90 text-white p-4 rounded-3xl backdrop-blur-md shadow-xl text-center space-y-1 animate-in fade-in border border-emerald-500/20">
+            <div className="flex items-center justify-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+              <p className="text-xs font-black text-emerald-400">Estás conectado y ahora estás en servicio</p>
+            </div>
+            <p className="text-[11px] text-slate-300 font-medium">
+              Toca "On" en la parte superior derecha para desconectarte y salir de servicio.
             </p>
           </div>
         )}
