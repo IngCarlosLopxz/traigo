@@ -20,8 +20,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { useAppPermissions } from "./hooks/useAppPermissions";
 import { BottomNavBar } from "./components/BottomNavBar";
 import { DomiciliosView } from "./components/DomiciliosView";
-import { CarrosView } from "./components/CarrosView";
-import { EntregasView } from "./components/EntregasView";
+import { CarrosEntregasView } from "./components/CarrosEntregasView";
 
 import {
   Menu,
@@ -4861,42 +4860,30 @@ function CustomerView() {
           />
         )}
 
-        {/* VISTA INDEPENDIENTE DE CARROS (AGENDA DE VIAJES Y RUTAS LARGAS) */}
-        {mode === "cars" && (
-          <CarrosView
+        {/* VISTA COMBINADA: CARROS & ENTREGAS (AGENDA DE VIAJES Y MENSAJERÍA) */}
+        {(mode === "cars" || mode === "delivery") && (
+          <CarrosEntregasView
             isDarkMode={isDarkMode}
             onOpenMenu={() => setDrawerOpen(true)}
             showToast={showToast}
+            initialSubTab={mode === "delivery" ? "entregas" : "carros"}
           />
         )}
 
-        {/* VISTA INDEPENDIENTE DE ENTREGAS (ENVÍOS DE PAQUETES Y MENSAJERÍA) */}
-        {mode === "delivery" && (
-          <EntregasView
-            isDarkMode={isDarkMode}
-            onOpenMenu={() => setDrawerOpen(true)}
-            showToast={showToast}
-          />
-        )}
-
-        {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA */}
+        {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA (3 PESTAÑAS) */}
         <BottomNavBar
           activeTab={
             mode === "food"
               ? "domicilios"
-              : mode === "cars"
-              ? "carros"
-              : mode === "delivery"
-              ? "entregas"
+              : mode === "cars" || mode === "delivery"
+              ? "servicios"
               : "motos"
           }
           onTabChange={(tab) => {
             if (tab === "domicilios" || tab === "comida") {
               handleModeChange("food");
-            } else if (tab === "carros") {
+            } else if (tab === "servicios" || tab === "carros" || tab === "entregas") {
               handleModeChange("cars");
-            } else if (tab === "entregas") {
-              handleModeChange("delivery");
             } else {
               setRideVehicle("moto");
               handleModeChange("ride");

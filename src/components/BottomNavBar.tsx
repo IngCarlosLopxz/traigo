@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Bike, CarFront, UtensilsCrossed, Package } from 'lucide-react';
 
-export type NavTab = 'motos' | 'domicilios' | 'comida' | 'carros' | 'entregas';
+export type NavTab = 'motos' | 'domicilios' | 'comida' | 'carros' | 'entregas' | 'servicios';
 
 interface BottomNavBarProps {
   activeTab: NavTab;
@@ -21,14 +21,15 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   hasActivePackageDelivery = false,
 }) => {
   const isComidaActive = activeTab === 'domicilios' || activeTab === 'comida';
+  const isServiciosActive = activeTab === 'carros' || activeTab === 'entregas' || activeTab === 'servicios';
 
   return (
     <nav
       aria-label="Navegación principal"
       className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 select-none pointer-events-auto flex items-center justify-center max-w-[98vw]"
     >
-      {/* Contenedor Barra: Botones más grandes y amplios con cápsula exterior redondeada y sombra flotante profunda */}
-      <div className="relative grid grid-cols-4 items-center h-16 sm:h-18 w-[385px] sm:w-[460px] max-w-[98vw] p-1.5 bg-white border border-slate-200/90 rounded-full shadow-[0_25px_60px_rgba(15,23,42,0.35),0_10px_25px_rgba(15,23,42,0.18)]">
+      {/* Contenedor Barra: 3 pestañas principales (Motos, Comida, Carros & Envíos) */}
+      <div className="relative grid grid-cols-3 items-center h-16 sm:h-18 w-[360px] sm:w-[440px] max-w-[98vw] p-1.5 bg-white border border-slate-200/90 rounded-full shadow-[0_25px_60px_rgba(15,23,42,0.35),0_10px_25px_rgba(15,23,42,0.18)]">
         {/* Pestaña 1: Motos */}
         <button
           type="button"
@@ -109,19 +110,19 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           )}
         </button>
 
-        {/* Pestaña 3: Carros */}
+        {/* Pestaña 3: Carros & Envíos (Módulo combinado) */}
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'carros'}
-          onClick={() => onTabChange('carros')}
+          aria-selected={isServiciosActive}
+          onClick={() => onTabChange('servicios')}
           className={`tap relative z-10 h-full w-full flex items-center justify-center gap-1.5 sm:gap-2 rounded-full text-xs sm:text-sm font-black tracking-tight transition-colors duration-200 cursor-pointer ${
-            activeTab === 'carros'
+            isServiciosActive
               ? 'text-white'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          {activeTab === 'carros' && (
+          {isServiciosActive && (
             <motion.div
               layoutId="bottom-nav-active-pill"
               className="absolute inset-0 bg-slate-950 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
@@ -130,49 +131,26 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           )}
 
           <span className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-2">
-            <CarFront
-              className={`w-5 h-5 sm:w-5.5 sm:h-5.5 ${
-                activeTab === 'carros'
-                  ? 'text-white stroke-[2.5]'
-                  : 'text-slate-600 stroke-[2.2]'
-              }`}
-            />
-            <span>Carros</span>
-          </span>
-        </button>
-
-        {/* Pestaña 4: Entregas */}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'entregas'}
-          onClick={() => onTabChange('entregas')}
-          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-1.5 sm:gap-2 rounded-full text-xs sm:text-sm font-black tracking-tight transition-colors duration-200 cursor-pointer ${
-            activeTab === 'entregas'
-              ? 'text-white'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          {activeTab === 'entregas' && (
-            <motion.div
-              layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
-              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-            />
-          )}
-
-          <span className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-2">
-            <Package
-              className={`w-5 h-5 sm:w-5.5 sm:h-5.5 ${
-                activeTab === 'entregas'
-                  ? 'text-white stroke-[2.5]'
-                  : 'text-slate-600 stroke-[2.2]'
-              }`}
-            />
-            <span>Entregas</span>
+            <div className="flex items-center -space-x-1.5 shrink-0">
+              <CarFront
+                className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${
+                  isServiciosActive
+                    ? 'text-white stroke-[2.5]'
+                    : 'text-slate-600 stroke-[2.2]'
+                }`}
+              />
+              <Package
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+                  isServiciosActive
+                    ? 'text-emerald-400 stroke-[2.5]'
+                    : 'text-slate-500 stroke-[2.2]'
+                }`}
+              />
+            </div>
+            <span className="truncate">Carros & Envíos</span>
           </span>
 
-          {/* Indicador de paquete activo */}
+          {/* Indicador de paquete o viaje activo */}
           {hasActivePackageDelivery && (
             <span className="absolute top-2.5 right-2.5 z-20 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
