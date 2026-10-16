@@ -1931,7 +1931,7 @@ function CustomerView() {
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
-        {/* ENCABEZADO FLOTANTE: ALINEACIÓN SUPERIOR ESTABLE (items-start) Y MORPHING COMPARTIDO */}
+        {/* ENCABEZADO FLOTANTE: ALINEACIÓN PERFECTA Y MORPHING COMPARTIDO */}
         <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
           <motion.div
             layout
@@ -1941,18 +1941,18 @@ function CustomerView() {
               damping: 24,
               mass: 0.8,
             }}
-            className="flex items-start pointer-events-auto max-w-md mx-auto w-full"
+            className="flex items-center pointer-events-auto max-w-md mx-auto w-full"
           >
-            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) SE OCULTA FLUIDAMENTE SIN DEFORMARSE */}
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) CON DIMENSIONES FIJAS 48x48px (NUNCA SE APLASTA) */}
             {mode === "ride" && (
               <AnimatePresence mode="popLayout" initial={false}>
                 {!isSelectingPax && confirmState !== "loading" && (
                   <motion.div
                     layout
                     key="header-menu-container"
-                    initial={{ opacity: 0, scale: 0.8, marginRight: 0 }}
-                    animate={{ opacity: 1, scale: 1, marginRight: 10 }}
-                    exit={{ opacity: 0, scale: 0.8, marginRight: 0 }}
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
                     transition={{
                       type: "spring",
                       stiffness: 260,
@@ -1960,12 +1960,14 @@ function CustomerView() {
                       mass: 0.8,
                       opacity: { duration: 0.12 },
                     }}
-                    className="shrink-0 aspect-square"
+                    className="shrink-0 mr-2.5"
+                    style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
                   >
                     <button
                       type="button"
                       onClick={() => setDrawerOpen(true)}
                       aria-label="Abrir menú"
+                      style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
                       className="tap w-12 h-12 shrink-0 aspect-square rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
@@ -1975,7 +1977,7 @@ function CustomerView() {
               </AnimatePresence>
             )}
 
-            {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO (OCUPA EL 100% AL EXPANDIRSE) */}
+            {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO (MISMA ALTURA 48px AL COLAPSAR) */}
             {mode === "ride" && confirmState !== "done" && (
               <div ref={paxSelectorRef} className="flex-1 min-w-0">
                 <motion.div
@@ -1989,7 +1991,7 @@ function CustomerView() {
                   className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl border border-slate-800/80 bg-slate-950 text-white will-change-[width,height,border-radius] w-full ${
                     confirmState === "loading" || isSelectingPax
                       ? "rounded-3xl p-3"
-                      : "rounded-full p-1"
+                      : "h-12 rounded-full p-1 flex items-center"
                   }`}
                 >
                 <AnimatePresence mode="popLayout" initial={false}>
@@ -2108,13 +2110,13 @@ function CustomerView() {
                         scale: 0.95,
                         transition: { duration: 0.1, ease: "easeOut" },
                       }}
-                      className="w-full flex justify-center items-center whitespace-nowrap select-none"
+                      className="w-full h-full flex justify-center items-center whitespace-nowrap select-none"
                     >
                       <button
                         id="btn-confirm"
                         type="button"
                         onClick={() => setIsSelectingPax(true)}
-                        className="tap w-full h-11 sm:h-12 px-6 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 hover:bg-slate-900 active:scale-98 text-white whitespace-nowrap"
+                        className="tap w-full h-full px-6 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 hover:bg-slate-900 active:scale-98 text-white whitespace-nowrap"
                       >
                         {rideVehicle === "carro" ? (
                           <CarFront className="h-4.5 w-4.5 text-white shrink-0" />
