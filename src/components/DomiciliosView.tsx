@@ -25,29 +25,190 @@ import type { Dish, Merchant, ActiveFoodOrder } from '../App';
 import type { Order } from '../types/database.types';
 
 // ==========================================
-// 1. CONSTANTES & DATOS INICIALES
+// 1. CONSTANTES & DATOS INICIALES (ICONOS SVG PROFESIONALES)
 // ==========================================
 
 export interface FoodCategoryItem {
   id: string;
   label: string;
-  icon: string;
   gradient: string;
+  activeColor: string;
+  renderIcon: (props: { className?: string; isSelected?: boolean }) => React.ReactNode;
 }
 
 const FOOD_CATEGORIES: FoodCategoryItem[] = [
-  { id: 'todas', label: 'Todo', icon: '🍽️', gradient: 'from-emerald-500 to-teal-600' },
-  { id: 'hamburguesas', label: 'Hamburguesas', icon: '🍔', gradient: 'from-amber-500 to-orange-600' },
-  { id: 'pizza', label: 'Pizza', icon: '🍕', gradient: 'from-rose-500 to-red-600' },
-  { id: 'sushi', label: 'Sushi', icon: '🍣', gradient: 'from-cyan-500 to-blue-600' },
-  { id: 'pollo', label: 'Pollo', icon: '🍗', gradient: 'from-yellow-500 to-amber-600' },
-  { id: 'arepas', label: 'Arepas', icon: '🫓', gradient: 'from-amber-400 to-orange-500' },
-  { id: 'saludable', label: 'Saludable', icon: '🥗', gradient: 'from-emerald-400 to-green-600' },
-  { id: 'postres', label: 'Postres', icon: '🍰', gradient: 'from-pink-400 to-rose-500' },
-  { id: 'bebidas', label: 'Bebidas', icon: '🥤', gradient: 'from-sky-400 to-indigo-500' },
-  { id: 'desayunos', label: 'Desayunos', icon: '🍳', gradient: 'from-orange-400 to-amber-500' },
-  { id: 'mercado', label: 'Mercado', icon: '🛒', gradient: 'from-emerald-600 to-teal-800' },
-  { id: 'licores', label: 'Licores', icon: '🍷', gradient: 'from-purple-600 to-indigo-800' },
+  {
+    id: 'todas',
+    label: 'Todo',
+    gradient: 'from-emerald-500 to-teal-600',
+    activeColor: '#10b981',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 2v6a3 3 0 0 1-3 3 3 3 0 0 1-3-3V2" />
+        <path d="M15 2v18" />
+        <path d="M4 2v7a4 4 0 0 0 4 4v7" />
+        <path d="M4 2v2a2 2 0 0 0 4 0V2" />
+      </svg>
+    ),
+  },
+  {
+    id: 'hamburguesas',
+    label: 'Hamburguesas',
+    gradient: 'from-amber-500 to-orange-600',
+    activeColor: '#f59e0b',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 11c0-4.4 4-8 9-8s9 3.6 9 8" />
+        <rect x="2" y="19" width="20" height="3" rx="1.5" />
+        <path d="M4 15h16" />
+        <path d="M5 11h14" />
+        <circle cx="8" cy="7" r="0.5" fill="currentColor" />
+        <circle cx="12" cy="6" r="0.5" fill="currentColor" />
+        <circle cx="16" cy="7" r="0.5" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    id: 'pizza',
+    label: 'Pizza',
+    gradient: 'from-rose-500 to-red-600',
+    activeColor: '#f43f5e',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 21 2.5 7.5A13.5 13.5 0 0 1 21.5 7.5L12 21z" />
+        <circle cx="10" cy="11" r="1.5" fill="currentColor" />
+        <circle cx="14" cy="14" r="1" fill="currentColor" />
+        <circle cx="14" cy="9" r="1" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    id: 'sushi',
+    label: 'Sushi',
+    gradient: 'from-cyan-500 to-blue-600',
+    activeColor: '#06b6d4',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="8" width="20" height="11" rx="4" />
+        <ellipse cx="12" cy="13.5" rx="5" ry="3.5" />
+        <circle cx="12" cy="13.5" r="1.5" fill="currentColor" />
+        <path d="M18 4l-4 4" />
+        <path d="M21 5l-5 5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'pollo',
+    label: 'Pollo',
+    gradient: 'from-yellow-500 to-amber-600',
+    activeColor: '#eab308',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15.5 13.5c2-2 3.5-5 2.5-7.5s-5.5-.5-7.5 1.5c-2.5 2.5-3 6.5-1 8.5 1.5 1.5 4.5 1.5 6-2.5z" />
+        <path d="M8.5 17.5 5 21" />
+        <circle cx="4" cy="21" r="1" />
+        <circle cx="6" cy="21" r="1" />
+      </svg>
+    ),
+  },
+  {
+    id: 'arepas',
+    label: 'Arepas',
+    gradient: 'from-amber-400 to-orange-500',
+    activeColor: '#fbbf24',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <ellipse cx="12" cy="12" rx="9" ry="7" />
+        <path d="M6 11.5c3-1.5 9-1.5 12 0" />
+        <path d="M7 14c2.5-1 7.5-1 10 0" />
+        <circle cx="9" cy="9.5" r="0.7" fill="currentColor" />
+        <circle cx="15" cy="9.5" r="0.7" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    id: 'saludable',
+    label: 'Saludable',
+    gradient: 'from-emerald-400 to-green-600',
+    activeColor: '#34d399',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 21a9 9 0 0 0 9-9c0-5-4-9-9-9a9 9 0 0 0-9 9c0 5 4 9 9 9z" />
+        <path d="M12 3v18" />
+        <path d="M12 8c2.5 1.5 4.5 4 4.5 7" />
+        <path d="M12 12c-2.5 1.5-4.5 4-4.5 7" />
+      </svg>
+    ),
+  },
+  {
+    id: 'postres',
+    label: 'Postres',
+    gradient: 'from-pink-400 to-rose-500',
+    activeColor: '#f472b6',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 21H4v-8l8-4 8 4v8z" />
+        <path d="M4 13c2.5 1.5 5.5 1.5 8 0 2.5 1.5 5.5 1.5 8 0" />
+        <path d="M12 9V5" />
+        <circle cx="12" cy="4" r="1.5" fill="currentColor" />
+      </svg>
+    ),
+  },
+  {
+    id: 'bebidas',
+    label: 'Bebidas',
+    gradient: 'from-sky-400 to-indigo-500',
+    activeColor: '#38bdf8',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z" />
+        <line x1="6" y1="2" x2="6" y2="4" />
+        <line x1="10" y1="2" x2="10" y2="4" />
+        <line x1="14" y1="2" x2="14" y2="4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'desayunos',
+    label: 'Desayunos',
+    gradient: 'from-orange-400 to-amber-500',
+    activeColor: '#fb923c',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="3.5" fill="currentColor" fillOpacity="0.2" />
+        <circle cx="12" cy="12" r="2.5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'mercado',
+    label: 'Mercado',
+    gradient: 'from-emerald-600 to-teal-800',
+    activeColor: '#059669',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="8" cy="21" r="1" />
+        <circle cx="19" cy="21" r="1" />
+        <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+      </svg>
+    ),
+  },
+  {
+    id: 'licores',
+    label: 'Licores',
+    gradient: 'from-purple-600 to-indigo-800',
+    activeColor: '#9333ea',
+    renderIcon: ({ className = 'w-6 h-6' }) => (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 22h8" />
+        <path d="M12 15v7" />
+        <path d="M12 15a5 5 0 0 0 5-5V3H7v7a5 5 0 0 0 5 5z" />
+        <line x1="7" y1="8" x2="17" y2="8" />
+      </svg>
+    ),
+  },
 ];
 
 interface QuickFilterItem {
@@ -744,19 +905,22 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                       : 'opacity-85 hover:opacity-100'
                   }`}
                 >
-                  {/* Círculo con Ícono */}
+                  {/* Círculo con Ícono SVG */}
                   <div
-                    className={`h-14 w-14 rounded-full grid place-items-center text-2xl shadow-sm transition-all border ${
+                    className={`h-14 w-14 rounded-full grid place-items-center shadow-sm transition-all border ${
                       isSelected
                         ? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-slate-950 bg-gradient-to-br ' +
                           cat.gradient +
                           ' text-white border-transparent shadow-md'
                         : isDarkMode
-                        ? 'bg-slate-900 border-slate-800'
-                        : 'bg-white border-slate-200/90'
+                        ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                        : 'bg-white border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
                     }`}
                   >
-                    <span>{cat.icon}</span>
+                    {cat.renderIcon({
+                      className: 'w-6 h-6 stroke-[2.2] transition-transform group-hover:scale-110',
+                      isSelected,
+                    })}
                   </div>
                   <span
                     className={`text-[11px] font-black text-center whitespace-nowrap ${
