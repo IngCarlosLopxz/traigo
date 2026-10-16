@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ArrowRight,
   ChevronRight,
+  ChevronLeft,
 } from 'lucide-react';
 import type { Dish, Merchant, ActiveFoodOrder } from '../App';
 import type { Order } from '../types/database.types';
@@ -230,6 +231,400 @@ const PROMO_BANNERS = [
 // Formateador moneda pesos colombianos
 const money = (n: number) => '$' + n.toLocaleString('es-CO');
 
+/**
+ * Valida si un restaurante está abierto en tiempo real.
+ * Si tiene horario configurado (open y close en formato 24h), revisa la hora actual local.
+ * Soporta horarios normales (ej. 11 a 23) y trasnochadores (ej. 18 a 03).
+ */
+export const checkRestaurantOpen = (
+  merchant: Merchant
+): { isOpen: boolean; statusText: string; scheduleText: string } => {
+  const schedule = merchant.openingHours;
+  const label = schedule?.label || (merchant.isOpen !== false ? 'Abierto ahora' : 'Cerrado');
+
+  if (!schedule) {
+    const open = merchant.isOpen !== false;
+    return {
+      isOpen: open,
+      statusText: open ? 'Abierto ahora' : 'Cerrado',
+      scheduleText: label,
+    };
+  }
+
+  const now = new Date();
+  const currentHour = now.getHours() + now.getMinutes() / 60;
+  const { open, close } = schedule;
+
+  let isOpenNow = false;
+  if (open === 0 && close === 24) {
+    isOpenNow = true;
+  } else if (open < close) {
+    // Horario regular diurno / vespertino (ej. 11:00 a 23:00)
+    isOpenNow = currentHour >= open && currentHour < close;
+  } else {
+    // Horario trasnochador que pasa la medianoche (ej. 18:00 a 03:00)
+    isOpenNow = currentHour >= open || currentHour < close;
+  }
+
+  return {
+    isOpen: isOpenNow,
+    statusText: isOpenNow ? 'Abierto ahora' : 'Cerrado',
+    scheduleText: label,
+  };
+};
+
+/**
+ * Vista independiente del restaurante con su menú completo, información de apertura,
+ * calificación, costo de envío y opciones para agregar productos al carrito.
+ */
+export const RestaurantDetailView: React.FC<{
+  merchant: Merchant;
+  dishes: Dish[];
+  isDarkMode: boolean;
+  onBack: () => void;
+  onSelectDish: (dish: Dish) => void;
+  onAddToCart: (dishId: string, dishName: string, e: React.MouseEvent) => void;
+  cartItems: { [id: string]: number };
+  likedDishes: { [id: string]: boolean };
+  onToggleLike: (dishId: string, e: React.MouseEvent) => void;
+  cartCount: number;
+  cartTotal: number;
+  onOpenCart?: () => void;
+}> = ({
+  merchant,
+  dishes,
+  isDarkMode,
+  onBack,
+  onSelectDish,
+  onAddToCart,
+  cartItems,
+  likedDishes,
+  onToggleLike,
+  cartCount,
+  cartTotal,
+  onOpenCart,
+}) => {
+  const { isOpen, statusText, scheduleText } = checkRestaurantOpen(merchant);
+
+  // Platos combinados del restaurante (dishes de base de datos + menú del restaurante)
+  const restaurantDishes = useMemo(() => {
+    const list = dishes.filter((d) => String(d.restaurant_id) === String(merchant.id));
+    const extraMenu = (merchant.menu || [])
+      .filter((mItem) => !list.some((d) => d.id === mItem.id))
+      .map((mItem) => ({
+        id: mItem.id,
+        restaurant_id: merchant.id,
+        restaurant_name: merchant.name,
+        name: mItem.name,
+        desc: mItem.desc,
+        price: mItem.price,
+        img: mItem.img,
+        category: 'comida_rapida',
+        likes_count: 95,
+      } as Dish));
+    return [...list, ...extraMenu];
+  }, [dishes, merchant]);
+
+  return (
+    <div
+      className={`absolute inset-0 z-40 w-full h-full flex flex-col overflow-y-auto no-scrollbar pb-36 transition-colors ${
+        isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
+      }`}
+    >
+      {/* Botón flotante volver y carrito superior */}
+      <div className="sticky top-0 z-30 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 flex items-center justify-between backdrop-blur-md bg-slate-950/40">
+        <button
+          type="button"
+          onClick={onBack}
+          className="tap h-10 w-10 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white border border-slate-700/60 shadow-lg grid place-items-center active:scale-95 transition-all cursor-pointer"
+          title="Volver al catálogo"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+
+        {cartCount > 0 && onOpenCart && (
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="tap h-10 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all cursor-pointer"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>{cartCount}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Portada y datos del comercio */}
+      <div className="-mt-16 relative">
+        <div className="relative h-60 w-full overflow-hidden bg-slate-900">
+          <img
+            src={merchant.img}
+            alt={merchant.name}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
+
+          {/* Badges sobre la portada */}
+          <div className="absolute top-20 right-4 flex flex-col items-end gap-1.5">
+            <span
+              className={`text-[11px] font-black px-3 py-1 rounded-full shadow-md flex items-center gap-1.5 ${
+                isOpen
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'bg-rose-500 text-white'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isOpen ? 'bg-slate-950 animate-pulse' : 'bg-white'
+                }`}
+              />
+              {statusText}
+            </span>
+
+            {merchant.promo && (
+              <span className="text-[10px] font-black bg-amber-500 text-slate-950 px-2.5 py-0.5 rounded-full shadow-md">
+                {merchant.promo}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Tarjeta de información del restaurante */}
+        <div className="px-4 -mt-10 relative z-20">
+          <div
+            className={`p-4 rounded-3xl border shadow-xl ${
+              isDarkMode
+                ? 'bg-slate-900/95 border-slate-800'
+                : 'bg-white/95 border-slate-200 backdrop-blur-sm'
+            }`}
+          >
+            <h1 className="text-xl sm:text-2xl font-black leading-tight drop-shadow-xs">
+              {merchant.name}
+            </h1>
+            <p className="text-xs text-slate-400 font-medium mt-1">
+              {merchant.kind}
+            </p>
+
+            {/* Fila de métricas clave */}
+            <div className="flex flex-wrap items-center gap-3 pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs font-bold text-slate-500">
+              <span className="flex items-center gap-1 text-amber-500">
+                <Star className="w-4 h-4 fill-amber-400" />
+                <strong className={isDarkMode ? 'text-white' : 'text-slate-900'}>
+                  {merchant.rating}
+                </strong>
+                <span className="text-slate-400 font-medium">(250+)</span>
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <span>{merchant.time} min</span>
+              </span>
+              <span>•</span>
+              <span
+                className={`font-black ${
+                  isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
+                }`}
+              >
+                {merchant.fee === 0 ? 'Envío gratis' : money(merchant.fee)}
+              </span>
+            </div>
+
+            {/* Aviso de horario con detección en tiempo real */}
+            <div
+              className={`mt-3 p-3 rounded-2xl flex items-center justify-between gap-3 text-xs ${
+                isOpen
+                  ? isDarkMode
+                    ? 'bg-emerald-950/40 border border-emerald-800/60 text-emerald-300'
+                    : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                  : isDarkMode
+                  ? 'bg-rose-950/40 border border-rose-800/60 text-rose-300'
+                  : 'bg-rose-50 border border-rose-200 text-rose-800'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Clock className="w-4 h-4 shrink-0" />
+                <div className="min-w-0">
+                  <span className="font-black block leading-tight">
+                    {isOpen ? '¡Abierto para domicilios!' : 'Restaurante cerrado en este momento'}
+                  </span>
+                  <span className="text-[11px] opacity-80 truncate block">
+                    Horario: {scheduleText}
+                  </span>
+                </div>
+              </div>
+
+              {!isOpen && (
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0">
+                  Cerrado
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Catálogo de platos y especialidades */}
+      <div className="p-4 space-y-4">
+        <div className="flex items-center justify-between pt-1">
+          <div>
+            <h2
+              className={`text-base font-black uppercase tracking-wider ${
+                isDarkMode ? 'text-white' : 'text-slate-900'
+              }`}
+            >
+              Menú y Especialidades
+            </h2>
+            <p className="text-xs text-slate-400 font-medium">
+              {restaurantDishes.length} platos disponibles para ordenar
+            </p>
+          </div>
+        </div>
+
+        {restaurantDishes.length === 0 ? (
+          <div
+            className={`text-center py-12 px-4 rounded-3xl border ${
+              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'
+            }`}
+          >
+            <Store className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
+            <p className="text-xs font-bold text-slate-400">
+              No hay productos registrados en este restaurante todavía.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {restaurantDishes.map((dish) => {
+              const qty = cartItems[dish.id] || 0;
+              const isLiked = !!likedDishes[dish.id];
+
+              return (
+                <div
+                  key={`menu-dish-${dish.id}`}
+                  onClick={() => onSelectDish(dish)}
+                  className={`tap flex items-center gap-3 p-3.5 rounded-2xl border shadow-sm transition-all cursor-pointer ${
+                    isDarkMode
+                      ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {/* Foto con botón de Me Gusta */}
+                  <div className="relative shrink-0">
+                    <div className="h-20 w-20 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800">
+                      <img
+                        src={dish.img}
+                        alt={dish.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => onToggleLike(dish.id, e)}
+                      className={`tap absolute -top-1.5 -right-1.5 h-7 w-7 rounded-full shadow-md border grid place-items-center cursor-pointer active:scale-90 transition-all z-10 ${
+                        isLiked
+                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-500'
+                          : isDarkMode
+                          ? 'bg-slate-800/95 border-slate-700 text-slate-300 hover:text-white'
+                          : 'bg-white/95 border-slate-200/90 text-slate-500 hover:text-rose-500'
+                      }`}
+                      title={isLiked ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+                    >
+                      <Heart
+                        className={`w-3.5 h-3.5 ${
+                          isLiked ? 'fill-rose-500 text-rose-500' : 'stroke-[2.2]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Descripción del plato */}
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-black text-xs sm:text-sm truncate leading-tight">
+                      {dish.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5 leading-snug">
+                      {dish.desc}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <span
+                        className={`text-xs font-black ${
+                          isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
+                        }`}
+                      >
+                        {money(dish.price)}
+                      </span>
+                      {dish.original_price && (
+                        <span className="text-[10px] text-slate-400 line-through">
+                          {money(dish.original_price)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Botón de añadir al carrito */}
+                  <button
+                    type="button"
+                    onClick={(e) => onAddToCart(dish.id, dish.name, e)}
+                    disabled={!isOpen}
+                    className={`tap relative h-10 w-10 rounded-2xl grid place-items-center shrink-0 shadow-md transition-all ${
+                      isOpen
+                        ? 'bg-teal-600 hover:bg-teal-700 text-white cursor-pointer active:scale-95'
+                        : 'bg-slate-300 dark:bg-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                    }`}
+                    title={isOpen ? 'Agregar al pedido' : 'Restaurante cerrado'}
+                  >
+                    <Plus className="w-5 h-5 stroke-[2.5]" />
+                    {qty > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 h-4.5 min-w-4.5 px-1 rounded-full bg-rose-500 text-white font-black text-[9px] grid place-items-center shadow-xs">
+                        {qty}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Barra flotante de carrito dentro del restaurante */}
+      {cartCount > 0 && onOpenCart && (
+        <div className="fixed bottom-6 left-4 right-4 z-50 max-w-lg mx-auto pointer-events-auto">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="tap w-full h-14 rounded-2xl bg-slate-950 text-white shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-between px-4 sm:px-5 border border-emerald-500/30 cursor-pointer active:scale-98 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div className="h-9 w-9 rounded-xl bg-emerald-500 text-slate-950 grid place-items-center font-black">
+                  <ShoppingCart className="w-4 h-4" />
+                </div>
+                <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-rose-500 text-white font-black text-[9px] grid place-items-center shadow-xs">
+                  {cartCount}
+                </span>
+              </div>
+              <div className="text-left">
+                <span className="text-xs font-black block leading-tight">Ver pedido</span>
+                <span className="text-[10px] text-slate-400">
+                  {cartCount} {cartCount === 1 ? 'producto' : 'productos'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="font-black text-sm text-emerald-400">
+                {money(cartTotal)}
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </div>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ==========================================
 // 2. SUBCOMPONENTES REUTILIZABLES
 // ==========================================
@@ -344,6 +739,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onViewOrderTracking,
   userOrders = [],
 }) => {
+  // Restaurante seleccionado para la vista independiente
+  const [currentMerchant, setCurrentMerchant] = useState<Merchant | null>(null);
+
   // Carrusel de banners auto-play cada 3s
   const [activeBannerIdx, setActiveBannerIdx] = useState<number>(0);
   const bannerScrollRef = useRef<HTMLDivElement>(null);
@@ -517,6 +915,26 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   const previousOrders = useMemo(() => {
     return userOrders.filter((o) => o.order_type === 'domicilio').slice(0, 4);
   }, [userOrders]);
+
+  // Si el usuario seleccionó un restaurante, mostramos su vista independiente con su menú
+  if (currentMerchant) {
+    return (
+      <RestaurantDetailView
+        merchant={currentMerchant}
+        dishes={dishes}
+        isDarkMode={isDarkMode}
+        onBack={() => setCurrentMerchant(null)}
+        onSelectDish={onSelectDish}
+        onAddToCart={onAddToCart}
+        cartItems={cartItems}
+        likedDishes={likedDishes}
+        onToggleLike={onToggleLike}
+        cartCount={cartCount}
+        cartTotal={cartTotal}
+        onOpenCart={onOpenCart}
+      />
+    );
+  }
 
   return (
     <div
@@ -845,72 +1263,79 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             />
 
             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-              {nearbyRestaurants.map((merchant, idx) => (
-                <div
-                  key={`nearby-${merchant.id}`}
-                  onClick={() => onSelectMerchant(merchant)}
-                  className={`tap shrink-0 w-[185px] sm:w-[200px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
-                    isDarkMode
-                      ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div>
-                    <div className="relative h-28 rounded-xl overflow-hidden mb-2">
-                      <img
-                        src={merchant.img}
-                        alt={merchant.name}
-                        loading="lazy"
-                        className="w-full h-full object-cover"
-                      />
-                      {/* Badge Top N */}
-                      <span className="absolute top-1.5 left-1.5 bg-slate-950/90 text-amber-400 border border-amber-400/30 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
-                        <Flame className="w-2.5 h-2.5 fill-amber-400 text-amber-400" /> Top {idx + 1}
-                      </span>
+              {nearbyRestaurants.map((merchant, idx) => {
+                const { isOpen, statusText } = checkRestaurantOpen(merchant);
 
-                      {/* Badge Abierto / Cerrado */}
-                      <span
-                        className={`absolute top-1.5 right-1.5 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs ${
-                          merchant.isOpen !== false
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {merchant.isOpen !== false ? 'Abierto' : 'Cerrado'}
-                      </span>
-
-                      {merchant.promo && (
-                        <span className="absolute bottom-1.5 left-1.5 bg-slate-950/85 backdrop-blur-xs text-amber-400 font-black text-[9px] px-2 py-0.5 rounded-full">
-                          {merchant.promo}
+                return (
+                  <div
+                    key={`nearby-${merchant.id}`}
+                    onClick={() => {
+                      setCurrentMerchant(merchant);
+                      onSelectMerchant(merchant);
+                    }}
+                    className={`tap shrink-0 w-[185px] sm:w-[200px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
+                      isDarkMode
+                        ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                        : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div>
+                      <div className="relative h-28 rounded-xl overflow-hidden mb-2">
+                        <img
+                          src={merchant.img}
+                          alt={merchant.name}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                        {/* Badge Top N */}
+                        <span className="absolute top-1.5 left-1.5 bg-slate-950/90 text-amber-400 border border-amber-400/30 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
+                          <Flame className="w-2.5 h-2.5 fill-amber-400 text-amber-400" /> Top {idx + 1}
                         </span>
-                      )}
+
+                        {/* Badge Abierto / Cerrado dinámico según hora actual */}
+                        <span
+                          className={`absolute top-1.5 right-1.5 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs ${
+                            isOpen
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-rose-500 text-white'
+                          }`}
+                        >
+                          {statusText}
+                        </span>
+
+                        {merchant.promo && (
+                          <span className="absolute bottom-1.5 left-1.5 bg-slate-950/85 backdrop-blur-xs text-amber-400 font-black text-[9px] px-2 py-0.5 rounded-full">
+                            {merchant.promo}
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="text-xs font-black truncate">{merchant.name}</h4>
+                      <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                        {merchant.kind}
+                      </p>
                     </div>
 
-                    <h4 className="text-xs font-black truncate">{merchant.name}</h4>
-                    <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
-                      {merchant.kind}
-                    </p>
+                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500">
+                      <span className="flex items-center gap-0.5 text-amber-500">
+                        <Star className="w-3 h-3 fill-amber-400" /> {merchant.rating}
+                      </span>
+                      <span>•</span>
+                      <span className="flex items-center gap-0.5">
+                        <Clock className="w-3 h-3 text-slate-400" /> {merchant.time} min
+                      </span>
+                      <span>•</span>
+                      <span
+                        className={`font-black ${
+                          isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
+                        }`}
+                      >
+                        {merchant.fee === 0 ? 'Gratis' : money(merchant.fee)}
+                      </span>
+                    </div>
                   </div>
-
-                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500">
-                    <span className="flex items-center gap-0.5 text-amber-500">
-                      <Star className="w-3 h-3 fill-amber-400" /> {merchant.rating}
-                    </span>
-                    <span>•</span>
-                    <span className="flex items-center gap-0.5">
-                      <Clock className="w-3 h-3 text-slate-400" /> {merchant.time} min
-                    </span>
-                    <span>•</span>
-                    <span
-                      className={`font-black ${
-                        isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
-                      }`}
-                    >
-                      {merchant.fee === 0 ? 'Gratis' : money(merchant.fee)}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1186,46 +1611,52 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
           />
 
           <div className="space-y-3">
-            {paginatedRestaurants.map((merchant) => (
-              <div
-                key={`all-rest-${merchant.id}`}
-                onClick={() => onSelectMerchant(merchant)}
-                className={`tap rounded-3xl border shadow-sm cursor-pointer overflow-hidden transition-all ${
-                  isDarkMode
-                    ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
-                    : 'bg-white border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {/* Portada */}
-                <div className="relative h-36 sm:h-44 w-full overflow-hidden">
-                  <img
-                    src={merchant.img}
-                    alt={merchant.name}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+            {paginatedRestaurants.map((merchant) => {
+              const { isOpen, statusText } = checkRestaurantOpen(merchant);
 
-                  {/* Badges superiores */}
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                    <span
-                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm ${
-                        merchant.isOpen !== false
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-slate-800 text-slate-300'
-                      }`}
-                    >
-                      {merchant.isOpen !== false ? 'Abierto ahora' : 'Cerrado'}
-                    </span>
-                    {merchant.promo && (
-                      <span className="text-[10px] font-black bg-rose-500 text-white px-2 py-0.5 rounded-full shadow-sm">
-                        {merchant.promo}
+              return (
+                <div
+                  key={`all-rest-${merchant.id}`}
+                  onClick={() => {
+                    setCurrentMerchant(merchant);
+                    onSelectMerchant(merchant);
+                  }}
+                  className={`tap rounded-3xl border shadow-sm cursor-pointer overflow-hidden transition-all ${
+                    isDarkMode
+                      ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {/* Portada */}
+                  <div className="relative h-36 sm:h-44 w-full overflow-hidden">
+                    <img
+                      src={merchant.img}
+                      alt={merchant.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+
+                    {/* Badges superiores */}
+                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm ${
+                          isOpen
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-rose-500 text-white'
+                        }`}
+                      >
+                        {statusText}
                       </span>
-                    )}
-                  </div>
+                      {merchant.promo && (
+                        <span className="text-[10px] font-black bg-rose-500 text-white px-2 py-0.5 rounded-full shadow-sm">
+                          {merchant.promo}
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Rating sobre la imagen */}
-                  <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white">
+                    {/* Rating sobre la imagen */}
+                    <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white">
                     <div>
                       <h3 className="font-black text-sm sm:text-base leading-tight drop-shadow-sm">
                         {merchant.name}
@@ -1264,8 +1695,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   </span>
                 </div>
               </div>
-            ))}
-          </div>
+            );
+          })}
+        </div>
 
           {/* Botón Cargar Más / Paginación Infinita */}
           {visibleRestaurantsCount < allRestaurantsFiltered.length && (

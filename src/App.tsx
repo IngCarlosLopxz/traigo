@@ -112,6 +112,11 @@ export interface Merchant {
   img: string;
   promo?: string;
   isOpen?: boolean;
+  openingHours?: {
+    open: number; // e.g. 11 for 11:00 AM
+    close: number; // e.g. 23 for 11:00 PM
+    label?: string; // e.g. "11:00 AM - 11:00 PM"
+  };
   menu: MenuItem[];
 }
 
@@ -193,6 +198,7 @@ const MERCHANTS: Merchant[] = [
     price: 18900,
     img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=75",
     promo: "Envío gratis",
+    openingHours: { open: 11, close: 23, label: "11:00 AM - 11:00 PM" },
     menu: [
       { id: "bl-1", name: "Classic Double Smash", desc: "Doble carne madurada 100g, queso cheddar fundido, cebolla caramelizada y salsa de la casa", price: 23900, img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=70" },
       { id: "bl-2", name: "Bacon Truffle Burger", desc: "Carne angus, tocineta ahumada crujiente, mayonesa trufada en pan brioche", price: 28500, img: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=400&q=70" },
@@ -211,6 +217,7 @@ const MERCHANTS: Merchant[] = [
     fee: 3500,
     price: 32000,
     img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=75",
+    openingHours: { open: 12, close: 23, label: "12:00 PM - 11:00 PM" },
     menu: [
       { id: "sz-1", name: "Combo Zen 20 Piezas", desc: "Salmón roll, Philadelphia roll, Nigiris de atún fresco y palmitos crocantes", price: 38000, img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=70" },
       { id: "sz-2", name: "Poke Bowl Salmón Fresco", desc: "Arroz shari, salmón, aguacate hass, edamames, algas nori y salsa ponzu", price: 32000, img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=70" },
@@ -229,6 +236,7 @@ const MERCHANTS: Merchant[] = [
     price: 24500,
     img: "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=800&q=75",
     promo: "2x1 hoy",
+    openingHours: { open: 12, close: 23, label: "12:00 PM - 11:00 PM" },
     menu: [
       { id: "pn-1", name: "Pizza Margarita Napolitana", desc: "Masa madre 48h, salsa pomodoro San Marzano, mozzarella fresca y albahaca", price: 24500, img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=70" },
       { id: "pn-2", name: "Pizza Pepperoni Picante", desc: "Pepperoni importado, queso mozzarella hilado y toque de orégano campesino", price: 29000, img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=400&q=70" },
@@ -246,6 +254,7 @@ const MERCHANTS: Merchant[] = [
     fee: 1500,
     price: 12000,
     img: "https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=75",
+    openingHours: { open: 6, close: 21, label: "6:00 AM - 9:00 PM" },
     menu: [
       { id: "ac-1", name: "Arepa de Chócolo con Queso", desc: "Arepa dulce de maíz tierno con abundante queso campesino derretido", price: 11500, img: "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=400&q=70" },
       { id: "ac-2", name: "Arepa Rellena con Pollo y Aguacate", desc: "Arepa blanca asada rellena de pechuga desmechada con guiso criollo", price: 14500, img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70" },
@@ -264,6 +273,7 @@ const MERCHANTS: Merchant[] = [
     price: 16500,
     img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=75",
     promo: "Envío rápido",
+    openingHours: { open: 12, close: 23, label: "12:00 PM - 11:00 PM" },
     menu: [
       { id: "tp-1", name: "Tacos al Pastor x3", desc: "Carne marinada con piña asada, cilantro fresco y cebolla en tortilla de maíz", price: 16500, img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=400&q=70" },
       { id: "tp-2", name: "Quesadilla con Guacamole", desc: "Tortilla de trigo tostada con abundante queso fundido y guacamole", price: 13900, img: "https://images.unsplash.com/photo-1541544741938-0af808871cc0?auto=format&fit=crop&w=400&q=70" }
@@ -281,6 +291,7 @@ const MERCHANTS: Merchant[] = [
     price: 38000,
     img: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=800&q=75",
     promo: "Recomendado",
+    openingHours: { open: 12, close: 23, label: "12:00 PM - 11:00 PM" },
     menu: [
       { id: "bf-1", name: "Bife de Chorizo Angus", desc: "Corte premium 350g con papas rústicas y mantequilla de hierbas", price: 42000, img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=400&q=70" },
       { id: "bf-2", name: "Pasta Trufada con Hongos", desc: "Fettuccine en crema de trufas negras y champiñones salteados", price: 34500, img: "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=400&q=70" }
@@ -296,6 +307,7 @@ const MERCHANTS: Merchant[] = [
     fee: 4000,
     price: 15000,
     img: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=70",
+    openingHours: { open: 6, close: 22, label: "6:00 AM - 10:00 PM" },
     menu: [
       { id: "se-1", name: "Pack Desayuno Básico", desc: "Leche entera 1L + Huevos x12 + Pan tajado integral", price: 17800, img: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=70" },
       { id: "se-2", name: "Canasta Frutas Frescas", desc: "Manzanas, bananos y naranjas seleccionadas (1.5 kg)", price: 14200, img: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=70" },
@@ -312,6 +324,7 @@ const MERCHANTS: Merchant[] = [
     fee: 2000,
     price: 9500,
     img: "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=600&q=70",
+    openingHours: { open: 0, close: 24, label: "24 Horas" },
     menu: [
       { id: "fv-1", name: "Kit Alivio Rápido", desc: "Acetaminofén 500mg x10 + Suero oral rehidratante sabor fresa", price: 9500, img: "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=400&q=70" },
       { id: "fv-2", name: "Bloqueador Solar SPF 50+", desc: "Protector solar facial toque seco sin grasa 50ml", price: 34900, img: "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=70" },
@@ -327,6 +340,7 @@ const MERCHANTS: Merchant[] = [
     fee: 5000,
     price: 45000,
     img: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=600&q=70",
+    openingHours: { open: 8, close: 19, label: "8:00 AM - 7:00 PM" },
     menu: [
       { id: "fl-1", name: "Ramo Rosas Rojas x12", desc: "Rosas frescas de exportación con follaje verde y dedicatoria", price: 45000, img: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=400&q=70" },
       { id: "fl-2", name: "Caja Chocolates Premium Ferrero", desc: "Caja de regalo de bombones x16 unidades", price: 28000, img: "https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=400&q=70" },
@@ -343,6 +357,7 @@ const MERCHANTS: Merchant[] = [
     price: 8900,
     img: "https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=600&q=70",
     promo: "Desde",
+    openingHours: { open: 7, close: 21, label: "7:00 AM - 9:00 PM" },
     menu: [
       { id: "en-1", name: "Servicio de Entrega Básica", desc: "Paquetes y sobres de hasta 3 kg con mensajero en moto", price: 8900, img: "https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=400&q=70" },
     ]
@@ -357,6 +372,7 @@ const MERCHANTS: Merchant[] = [
     fee: 0,
     price: 6500,
     img: "https://images.unsplash.com/photo-1607083206968-13611e3d76db?auto=format&fit=crop&w=600&q=70",
+    openingHours: { open: 7, close: 21, label: "7:00 AM - 9:00 PM" },
     menu: [
       { id: "en-2", name: "Recogida Programada", desc: "Recogida puntual con seguimiento en tiempo real y código PIN", price: 6500, img: "https://images.unsplash.com/photo-1607083206968-13611e3d76db?auto=format&fit=crop&w=400&q=70" },
     ]
@@ -372,7 +388,7 @@ const MERCHANTS: Merchant[] = [
     price: 22000,
     img: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=75",
     promo: "Envío gratis",
-    isOpen: true,
+    openingHours: { open: 10, close: 22, label: "10:00 AM - 10:00 PM" },
     menu: [
       { id: "po-1", name: "Medio Pollo Asado Criollo", desc: "Acompañado de papas saladas, arepa y plátano asado con queso", price: 22000, img: "https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=400&q=70" },
       { id: "po-2", name: "Combo Alitas BBQ x10", desc: "10 alitas crujientes bañadas en salsa BBQ ahumada con bastones de apio", price: 26000, img: "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=400&q=70" },
@@ -389,7 +405,7 @@ const MERCHANTS: Merchant[] = [
     price: 13500,
     img: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=75",
     promo: "Postre del día",
-    isOpen: true,
+    openingHours: { open: 8, close: 20, label: "8:00 AM - 8:00 PM" },
     menu: [
       { id: "dp-1", name: "Cheesecake de Frutos Rojos", desc: "Base crocante de galleta con crema de queso suave y coulis de frutos del bosque", price: 13500, img: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=400&q=70" },
       { id: "dp-2", name: "Brownie Melcochudo con Helado", desc: "Brownie tibio de chocolate 70% cacao con helado de vainilla artesanal", price: 12500, img: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=400&q=70" },
@@ -406,7 +422,7 @@ const MERCHANTS: Merchant[] = [
     price: 28000,
     img: "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=800&q=75",
     promo: "Envío gratis",
-    isOpen: true,
+    openingHours: { open: 0, close: 24, label: "24 Horas" },
     menu: [
       { id: "li-1", name: "Vino Tinto Malbec Reserva", desc: "Botella 750ml cosecha seleccionada, cuerpo medio y notas a frutos negros", price: 39000, img: "https://images.unsplash.com/photo-1506377247377-2a5b3b417ebb?auto=format&fit=crop&w=400&q=70" },
       { id: "li-2", name: "Six Pack Corona Extra", desc: "6 botellas 355ml frías listas para disfrutar con limones incluidos", price: 28000, img: "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=400&q=70" },
