@@ -1,11 +1,20 @@
 import React, { useState } from 'react';
-import { Search, X, Star, Plus, Store, Heart, Sparkles } from 'lucide-react';
+import { Search, X, Star, Plus, Store, Heart, Sparkles, ShoppingCart } from 'lucide-react';
 import type { Dish, Merchant } from '../App';
 
 // Banners promocionales dinámicos de alto impacto visual
 const PROMO_BANNERS = [
   {
-    id: 'banner-1',
+    id: 'banner-sushi',
+    title: 'Combo Familiar Sushi Zen',
+    subtitle: 'Envío gratis directo a tu puerta hoy',
+    tag: 'POPULAR',
+    bgGradient: 'from-blue-950 to-slate-900',
+    accentColor: '#10B981',
+    image: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=600&q=80',
+  },
+  {
+    id: 'banner-promo',
     title: '50% Dcto en tu Primer Pedido',
     subtitle: 'Aplica en restaurantes aliados seleccionados',
     tag: 'PROMO FLASH',
@@ -14,16 +23,7 @@ const PROMO_BANNERS = [
     image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
   },
   {
-    id: 'banner-2',
-    title: 'Combo Familiar Sushi Zen',
-    subtitle: 'Envío gratis directo a tu puerta hoy',
-    tag: 'POPULAR',
-    bgGradient: 'from-blue-950 to-slate-900',
-    accentColor: '#3B82F6',
-    image: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=600&q=80',
-  },
-  {
-    id: 'banner-3',
+    id: 'banner-dessert',
     title: 'Postres & Cafés Especiales',
     subtitle: 'Recibe en menos de 20 minutos con Traigo',
     tag: 'RECOMENDADO',
@@ -48,6 +48,8 @@ interface DomiciliosViewProps {
   likedDishes: { [id: string]: boolean };
   onToggleLike: (dishId: string, e: React.MouseEvent) => void;
   onOpenMenu?: () => void;
+  cartCount?: number;
+  onOpenCart?: () => void;
 }
 
 export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
@@ -64,6 +66,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   cartItems,
   likedDishes,
   onToggleLike,
+  cartCount = 0,
+  onOpenCart,
 }) => {
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
 
@@ -98,16 +102,13 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
       }`}
     >
-      {/* 1. ENCABEZADO Y BUSCADOR STICKY CON FONDO SÓLIDO */}
-      <div
-        className={`sticky top-0 z-20 flex items-center gap-2.5 pt-1 pb-3 mb-3 -mx-4 px-4 transition-colors ${
-          isDarkMode ? 'bg-slate-950' : 'bg-slate-50'
-        }`}
-      >
-
+      {/* 1. ENCABEZADO Y BUSCADOR (SIN FONDO CUADRADO, BORDE SUTIL) */}
+      <div className="sticky top-0 z-20 flex items-center gap-2 pt-1 pb-3 mb-3 transition-colors">
         <div
-          className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border shadow-xs transition-all ${
-            isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+          className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border transition-all ${
+            isDarkMode
+              ? 'bg-slate-900 border-slate-800 text-white'
+              : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
           }`}
         >
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
@@ -128,6 +129,18 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             </button>
           )}
         </div>
+
+        {cartCount > 0 && onOpenCart && (
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="tap shrink-0 h-11 px-3.5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
+            title="Ver carrito"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>{cartCount}</span>
+          </button>
+        )}
       </div>
 
       {/* 2. COMPONENTE DE BANNERS DESLIZABLES (CAROUSEL / HORIZONTAL SCROLL) */}
@@ -166,14 +179,21 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             ))}
           </div>
 
-          {/* Indicadores de Banners */}
+          {/* Indicadores de Banners con sombra suave (box-shadow) */}
           <div className="flex justify-center items-center gap-1.5 mt-2.5">
             {PROMO_BANNERS.map((_, i) => (
               <span
                 key={i}
-                className={`h-1 rounded-full transition-all duration-300 ${
-                  activeBannerIdx === i ? 'w-5 bg-emerald-500' : 'w-1.5 bg-slate-700/60'
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  activeBannerIdx === i
+                    ? 'w-6 bg-emerald-500'
+                    : isDarkMode
+                    ? 'w-2 bg-slate-600'
+                    : 'w-2 bg-slate-300'
                 }`}
+                style={{
+                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.22)',
+                }}
               />
             ))}
           </div>
@@ -209,7 +229,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       {!foodSearch.trim() && (selectedCategory === 'todas' || selectedCategory === 'tiendas') && (
         <div className="mb-6">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-black uppercase tracking-wider flex items-center gap-1.5">
+            <h2 className={`text-sm font-black uppercase tracking-wider flex items-center gap-1.5 ${
+              isDarkMode ? 'text-white' : 'text-slate-900'
+            }`}>
               <Store className="w-4 h-4 text-emerald-500" />
               <span>Locales Aliados</span>
             </h2>
@@ -234,14 +256,31 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     </span>
                   )}
                 </div>
-                <h4 className="text-xs font-black truncate">{merchant.name}</h4>
-                <p className="text-[10px] text-slate-400 font-medium truncate">{merchant.kind}</p>
-                <div className="flex items-center gap-2 mt-1.5 text-[10px] font-bold text-slate-500">
-                  <span className="flex items-center gap-0.5 text-amber-500">
-                    <Star className="w-3 h-3 fill-amber-400" /> {merchant.rating}
-                  </span>
-                  <span>•</span>
-                  <span>{merchant.time} min</span>
+                <h4 className={`text-xs font-black truncate ${
+                  isDarkMode ? 'text-white' : 'text-slate-900'
+                }`}>
+                  {merchant.name}
+                </h4>
+                <p className={`text-[10px] font-medium truncate ${
+                  isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                }`}>
+                  {merchant.kind}
+                </p>
+                <div className="flex items-center justify-between mt-1.5 text-[10px] font-bold text-slate-500">
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-0.5 text-amber-500">
+                      <Star className="w-3 h-3 fill-amber-400" /> {merchant.rating}
+                    </span>
+                    <span>•</span>
+                    <span>{merchant.time} min</span>
+                  </div>
+                  {merchant.fee !== undefined && (
+                    <span className={`font-black ${
+                      isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
+                    }`}>
+                      {merchant.fee === 0 ? 'Gratis' : money(merchant.fee)}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -254,7 +293,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-black uppercase tracking-wider flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-emerald-500" />
-            <span>
+            <span className={isDarkMode ? 'text-white' : 'text-slate-900'}>
               {selectedCategory === 'guardadas'
                 ? 'Platos Guardados'
                 : foodSearch
@@ -266,9 +305,15 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         </div>
 
         {filteredDishes.length === 0 ? (
-          <div className="text-center py-12 px-4 rounded-3xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className={`text-center py-12 px-4 rounded-3xl border ${
+            isDarkMode
+              ? 'bg-slate-900 border-slate-800'
+              : 'bg-slate-100 border-slate-200'
+          }`}>
             <Store className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
-            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+            <p className={`text-xs font-bold ${
+              isDarkMode ? 'text-slate-300' : 'text-slate-600'
+            }`}>
               No se encontraron platos en esta categoría
             </p>
           </div>
@@ -288,34 +333,52 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <div className="relative h-20 w-20 rounded-xl overflow-hidden shrink-0">
+                  {/* Imagen circular del plato */}
+                  <div className={`relative h-18 w-18 rounded-full overflow-hidden shrink-0 border shadow-xs ${
+                    isDarkMode ? 'border-slate-700/80' : 'border-slate-200/80'
+                  }`}>
                     <img src={dish.img} alt={dish.name} className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={(e) => onToggleLike(dish.id, e)}
-                      className="tap absolute top-1.5 right-1.5 p-1 rounded-full bg-slate-900/60 backdrop-blur-xs text-white"
+                      className="tap absolute top-1 right-1 p-1 rounded-full bg-slate-900/60 backdrop-blur-xs text-white"
+                      title="Guardar favorito"
                     >
                       <Heart
-                        className={`w-3.5 h-3.5 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
+                        className={`w-3 h-3 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
                       />
                     </button>
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-black text-xs truncate leading-tight">{dish.name}</h3>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">{dish.restaurant_name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5 font-normal">
+                    <h3 className={`font-black text-xs truncate leading-tight ${
+                      isDarkMode ? 'text-white' : 'text-slate-900'
+                    }`}>
+                      {dish.name}
+                    </h3>
+                    <p className={`text-[11px] truncate mt-0.5 font-medium ${
+                      isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                    }`}>
+                      {dish.restaurant_name}
+                    </p>
+                    <p className={`text-[11px] line-clamp-1 mt-0.5 font-normal ${
+                      isDarkMode ? 'text-slate-400' : 'text-slate-600'
+                    }`}>
                       {dish.desc}
                     </p>
-                    <span className="inline-block text-xs font-black text-emerald-500 mt-1">
+                    <span className={`inline-block text-xs font-black mt-1 ${
+                      isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
+                    }`}>
                       {money(dish.price)}
                     </span>
                   </div>
 
+                  {/* Botón '+' de color verde azulado (Teal) */}
                   <button
                     type="button"
                     onClick={(e) => onAddToCart(dish.id, dish.name, e)}
-                    className="tap relative h-9 w-9 rounded-xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white dark:text-slate-950 grid place-items-center shrink-0 shadow-md cursor-pointer"
+                    className="tap relative h-9 w-9 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white grid place-items-center shrink-0 shadow-md cursor-pointer transition-all"
+                    title="Agregar al pedido"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
                     {qty > 0 && (

@@ -20,6 +20,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { useAppPermissions } from "./hooks/useAppPermissions";
 import { BottomNavBar } from "./components/BottomNavBar";
 import { DomiciliosView } from "./components/DomiciliosView";
+import { CarrosView } from "./components/CarrosView";
 
 import {
   CarFront,
@@ -66,7 +67,7 @@ import {
   Shield,
 } from "lucide-react";
 
-type Mode = "ride" | "food";
+type Mode = "ride" | "food" | "cars";
 type FoodCategory = "comida" | "tiendas" | "envios";
 type SheetSnap = "full" | "mid" | "peek";
 
@@ -621,6 +622,8 @@ function CustomerView() {
   const { user, profile, signOut, updateProfile } = useAuth();
   const [mode, setMode] = useState<Mode>("ride");
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
+  const [rideVehicle, setRideVehicle] = useState<"moto" | "carro">("moto");
+  const [isSelectingPax, setIsSelectingPax] = useState<boolean>(false);
   const [selectedFoodType, setSelectedFoodType] = useState<string>("todas");
   const [merchants, setMerchants] = useState<Merchant[]>(MERCHANTS);
   const [dishes, setDishes] = useState<Dish[]>(INITIAL_DISHES);
@@ -1691,8 +1694,12 @@ function CustomerView() {
 
   // PEDIR VIAJE: Registra la solicitud en Supabase y mantiene el estado de búsqueda 'loading'
   // HASTA que un conductor real acepte el viaje (UPDATE en DB con status='confirmado' y driver_id no nulo)
-  const handleConfirmClick = async () => {
+  const handleConfirmClick = async (selectedPax?: "1" | "2" | "more") => {
     if (confirmState !== "idle") return;
+
+    const chosenPax = selectedPax || passengers;
+    if (selectedPax) setPassengers(selectedPax);
+    setIsSelectingPax(false);
 
     const activeCoords = userCoordsRef.current || userCoords;
     if (!activeCoords) {
@@ -1702,7 +1709,7 @@ function CustomerView() {
     }
 
     setConfirmState("loading");
-    showToast("📡 Buscando mototaxi cercano disponible…");
+    showToast(rideVehicle === "carro" ? "📡 Buscando carro cercano disponible…" : "📡 Buscando moto cercana disponible…");
 
     if (mapInstance.current) {
       renderUserMarker(mapInstance.current, true, activeCoords);
@@ -1711,16 +1718,18 @@ function CustomerView() {
       mapInstance.current.flyTo({ center: activeCoords, zoom: 15.5, duration: 800, essential: true });
     }
 
-    const rideFare = passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000;
+    const rideFare = rideVehicle === "carro"
+      ? (chosenPax === "1" ? 14000 : chosenPax === "2" ? 16500 : 20000)
+      : (chosenPax === "1" ? 10000 : chosenPax === "2" ? 12500 : 15000);
 
     if (user) {
       try {
         const { data: newOrder, error } = await supabase
           .from("orders")
           .insert({
-            order_type: "motocarro",
+            order_type: rideVehicle === "carro" ? "carro" : "motocarro",
             client_id: user.id,
-            description: `Viaje en Motocarro (${passengers === "more" ? "+2 personas" : `${passengers} persona`})`,
+            description: `Viaje en ${rideVehicle === "carro" ? "Carro" : "Moto"} (${chosenPax === "more" ? "+2 personas" : `${chosenPax} persona`})`,
             pickup_address: "Punto de recogida",
             dropoff_address: "Destino solicitado",
             contact_phone: profile?.phone || "300 123 4567",
@@ -1801,6 +1810,7 @@ function CustomerView() {
     }
     setActiveRideOrder(null);
     setConfirmState("idle");
+    setIsSelectingPax(false);
     showToast("Viaje cancelado");
     const activeCoords = userCoordsRef.current || userCoords;
     if (mapInstance.current && activeCoords) {
@@ -1901,82 +1911,131 @@ function CustomerView() {
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
         {/* ENCABEZADO FLOTANTE: DIV DE PEDIR VIAJE COMPACTO ARRIBA */}
-        <header className="absolute top-0 inset-x-0 z-30 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          <div className="flex flex-col gap-2 pointer-events-auto">
-            {/* Tarjeta flotante compacta de Pedir Viaje en la parte de arriba */}
+        <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
+          <div className="flex flex-col items-center pointer-events-auto max-w-md mx-auto w-full">
+            {/* Contenedor tipo Isla Dinámica que se expande con animación fluida de resorte */}
             {mode === "ride" && confirmState !== "done" && (
-              <div
-                className={`w-full p-2.5 rounded-3xl shadow-float border transition-colors ${
-                  isDarkMode
-                    ? "bg-slate-900/95 border-slate-800 text-white shadow-[0_12px_36px_rgba(0,0,0,0.5)]"
-                    : "bg-white/95 border-slate-200/90 text-slate-900 shadow-[0_12px_36px_rgba(15,23,42,0.14)]"
+              <motion.div
+                layout
+                transition={{
+                  type: "spring",
+                  stiffness: 400,
+                  damping: 30,
+                  mass: 0.8,
+                }}
+                className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl border border-slate-800 bg-slate-950 text-white transition-colors ${
+                  confirmState === "loading" || isSelectingPax
+                    ? "w-full max-w-sm rounded-[28px] p-3"
+                    : "w-full max-w-[340px] rounded-full p-1"
                 }`}
               >
-                {/* Selector de personas compacto */}
-                <div className="flex gap-1.5 mb-2">
-                  {[
-                    { id: "1", label: "1 persona" },
-                    { id: "2", label: "2 personas" },
-                    { id: "more", label: "+2 personas" },
-                  ].map((tab) => {
-                    const on = passengers === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        disabled={confirmState === "loading"}
-                        onClick={() => {
-                          setPassengers(tab.id as any);
-                          showToast(`Pasajeros: ${tab.label}`);
-                        }}
-                        className={`tap flex-1 flex items-center justify-center gap-1 h-8 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
-                          on
-                            ? isDarkMode
-                              ? "bg-emerald-500 text-slate-950 shadow-xs"
-                              : "bg-slate-950 text-white shadow-xs"
-                            : isDarkMode
-                            ? "bg-slate-800/80 text-slate-300 hover:bg-slate-800"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        <Users className="h-3 w-3" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Botón Pedir Viaje Compacto */}
-                <button
-                  id="btn-confirm"
-                  type="button"
-                  onClick={handleConfirmClick}
-                  disabled={confirmState === "loading"}
-                  className={`tap w-full h-11 rounded-2xl text-[13px] font-black shadow-md flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] cursor-pointer ${
-                    confirmState === "loading"
-                      ? isDarkMode
-                        ? "bg-slate-800 text-slate-400"
-                        : "bg-slate-800 text-white"
-                      : isDarkMode
-                      ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20"
-                      : "bg-slate-950 hover:bg-black text-white"
-                  }`}
-                >
+                <AnimatePresence mode="wait" initial={false}>
                   {confirmState === "loading" ? (
-                    <>
-                      <svg className="h-4 w-4 animate-spin text-brand-400" viewBox="0 0 24 24" fill="none">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".3" strokeWidth="3" />
-                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                      </svg>
-                      <span>Buscando conductor cercano…</span>
-                    </>
+                    <motion.div
+                      key="loading"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      transition={{ duration: 0.2 }}
+                      className="flex items-center justify-between gap-2 px-2 py-1"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <svg className="h-4 w-4 animate-spin text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".3" strokeWidth="3" />
+                          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                        </svg>
+                        <span className="text-xs font-black truncate text-white">
+                          Buscando {rideVehicle === "carro" ? "carro" : "moto"}…
+                        </span>
+                        <span className="text-xs font-extrabold text-emerald-400 shrink-0">
+                          · {money(rideVehicle === "carro" ? (passengers === "1" ? 14000 : passengers === "2" ? 16500 : 20000) : (passengers === "1" ? 10000 : passengers === "2" ? 12500 : 15000))}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCancelRide}
+                        className="tap p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                        title="Cancelar búsqueda"
+                      >
+                        <X className="h-3.5 w-3.5 text-white" />
+                      </button>
+                    </motion.div>
+                  ) : isSelectingPax ? (
+                    <motion.div
+                      key="selecting"
+                      initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                      transition={{ duration: 0.2 }}
+                      className="space-y-2.5"
+                    >
+                      {/* Cabecera de selección con botón de cerrar */}
+                      <div className="flex items-center justify-between px-1">
+                        <div className="flex items-center gap-1.5 text-slate-200">
+                          <Users className="h-3.5 w-3.5 text-white" />
+                          <span className="text-xs font-black tracking-wide text-white">
+                            ¿Cuántas personas viajan en {rideVehicle === "carro" ? "carro" : "moto"}?
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsSelectingPax(false)}
+                          className="tap p-1 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                          title="Cerrar"
+                        >
+                          <X className="h-3.5 w-3.5 text-white" />
+                        </button>
+                      </div>
+
+                      {/* Opciones de personas: al hacer clic pide el viaje directamente mostrando el precio a lo último */}
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: "1" as const, label: "1 persona", price: rideVehicle === "carro" ? 14000 : 10000 },
+                          { id: "2" as const, label: "2 personas", price: rideVehicle === "carro" ? 16500 : 12500 },
+                          { id: "more" as const, label: "+2 personas", price: rideVehicle === "carro" ? 20000 : 15000 },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleConfirmClick(opt.id)}
+                            className="tap group flex flex-col items-center justify-center py-2.5 px-1.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all duration-200 cursor-pointer active:scale-95 shadow-sm"
+                          >
+                            <span className="text-xs font-black text-white">{opt.label}</span>
+                            <span className="text-[11px] font-black text-emerald-400 mt-0.5">
+                              {money(opt.price)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
                   ) : (
-                    <span>
-                      Pedir viaje · {money(passengers === "1" ? 12000 : passengers === "2" ? 14500 : 18000)}
-                    </span>
+                    <motion.div
+                      key="collapsed"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      transition={{ duration: 0.2 }}
+                      className="w-full flex justify-center"
+                    >
+                      <button
+                        id="btn-confirm"
+                        type="button"
+                        onClick={() => setIsSelectingPax(true)}
+                        className="tap w-full h-12 px-8 min-w-[280px] rounded-full flex items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 hover:bg-slate-900 active:scale-95 text-white"
+                      >
+                        {rideVehicle === "carro" ? (
+                          <CarFront className="h-4.5 w-4.5 text-white shrink-0" />
+                        ) : (
+                          <Bike className="h-4.5 w-4.5 text-white shrink-0" />
+                        )}
+                        <span className="text-[14px] font-black tracking-wide">
+                          Pedir {rideVehicle === "carro" ? "Carro" : "Moto"}
+                        </span>
+                      </button>
+                    </motion.div>
                   )}
-                </button>
-              </div>
+                </AnimatePresence>
+              </motion.div>
             )}
           </div>
         </header>
@@ -4364,10 +4423,29 @@ function CustomerView() {
           />
         )}
 
+        {/* VISTA INDEPENDIENTE DE CARROS (AGENDA DE VIAJES Y RUTAS LARGAS) */}
+        {mode === "cars" && (
+          <CarrosView
+            isDarkMode={isDarkMode}
+            onOpenMenu={() => setDrawerOpen(true)}
+            showToast={showToast}
+          />
+        )}
+
         {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA */}
         <BottomNavBar
-          activeTab={mode === "ride" ? "viajes" : "domicilios"}
-          onTabChange={(tab) => handleModeChange(tab === "viajes" ? "ride" : "food")}
+          activeTab={mode === "food" ? "domicilios" : (mode === "cars" ? "carros" : "motos")}
+          onTabChange={(tab) => {
+            if (tab === "domicilios") {
+              handleModeChange("food");
+            } else if (tab === "carros") {
+              handleModeChange("cars");
+            } else {
+              setRideVehicle("moto");
+              handleModeChange("ride");
+              showToast("🛵 Servicio de Motos seleccionado");
+            }
+          }}
           onOpenMenu={() => setDrawerOpen(true)}
           hasActiveRide={confirmState === "done"}
           hasActiveDelivery={!!activeFoodOrder}
