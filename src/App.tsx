@@ -22,6 +22,7 @@ import { BottomNavBar } from "./components/BottomNavBar";
 import { DomiciliosView } from "./components/DomiciliosView";
 import { CarrosView } from "./components/CarrosView";
 import { EntregasView } from "./components/EntregasView";
+import { CustomerMessagesModal } from "./components/CustomerMessagesModal";
 
 import {
   Menu,
@@ -1124,10 +1125,13 @@ function CustomerView() {
     }
   }, [viewingDish?.id]);
 
+  // Modal de mensajes y llamadas con cada conductor (estilo motocarro)
+  const [messagesModalOpen, setMessagesModalOpen] = useState<boolean>(false);
+
   // Modal de chat en pantalla completa con el conductor o domiciliario
   const [chatOpen, setChatOpen] = useState<boolean>(false);
-  const [chatTitle, setChatTitle] = useState<string>("Juan Pablo Pérez");
-  const [chatSubtitle, setChatSubtitle] = useState<string>("Chevrolet Onix · UER 482");
+  const [chatTitle] = useState<string>("Juan Pablo Pérez");
+  const [chatSubtitle] = useState<string>("Chevrolet Onix · UER 482");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     { id: "1", sender: "driver", text: "¡Hola! Ya voy en camino con tu servicio.", time: "Hace 2 min" },
     { id: "2", sender: "driver", text: "Estoy doblando cerca, llego en unos minutos.", time: "Hace 1 min" },
@@ -2364,6 +2368,47 @@ function CustomerView() {
               </motion.div>
             </div>
           )}
+
+          {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
+          {mode === "ride" && (
+            <AnimatePresence mode="popLayout" initial={false}>
+              {!isSelectingPax && confirmState !== "loading" && (
+                <motion.div
+                  layout
+                  key="header-messages-container"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 260,
+                    damping: 24,
+                    mass: 0.8,
+                    opacity: { duration: 0.12 },
+                  }}
+                  className="shrink-0 ml-2.5"
+                  style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMessagesModalOpen(true)}
+                    aria-label="Mensajes y llamadas"
+                    title="Mensajes y llamadas con conductores"
+                    style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
+                    className="tap w-12 h-12 shrink-0 aspect-square rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 relative"
+                  >
+                    <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
+                    {confirmState === "done" && (
+                      <span className="absolute top-2.5 right-2.5 flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
+                      </span>
+                    )}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          )}
         </motion.div>
       </header>
 
@@ -2523,16 +2568,14 @@ function CustomerView() {
                       </button>
                       <button
                         onClick={() => {
-                          setChatTitle("Juan Pablo Pérez");
-                          setChatSubtitle("En camino · Chevrolet Onix (UER 482)");
-                          setChatOpen(true);
+                          setMessagesModalOpen(true);
                         }}
                         className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors ${
                           isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
                         }`}
                       >
                         <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
-                        <span>Mensaje</span>
+                        <span>Mensajes</span>
                       </button>
                       <button
                         onClick={handleCancelRide}
@@ -4364,6 +4407,7 @@ function CustomerView() {
               {/* Menú de navegación que abre vistas independientes (PAGOS Y BILLETERA ELIMINADO) */}
               <nav className="mt-5 space-y-1 flex-1 overflow-y-auto no-scrollbar">
                 {[
+                  { icon: MessageSquare, label: "Mensajes y Llamadas" },
                   { icon: Award, label: "Puntos Abo Pass" },
                   { icon: History, label: "Mis viajes" },
                   { icon: Receipt, label: "Mis pedidos" },
@@ -4374,6 +4418,11 @@ function CustomerView() {
                   <button
                     key={i}
                     onClick={() => {
+                      if (item.label === "Mensajes y Llamadas") {
+                        setDrawerOpen(false);
+                        setMessagesModalOpen(true);
+                        return;
+                      }
                       if (item.label === "Puntos Abo Pass" || item.label === "Mis viajes" || item.label === "Mis pedidos") {
                         fetchOrders();
                       }
@@ -4907,6 +4956,24 @@ function CustomerView() {
           onOpenMenu={() => setDrawerOpen(true)}
           hasActiveRide={confirmState === "done"}
           hasActiveDelivery={!!activeFoodOrder}
+        />
+
+        {/* MODAL / PANTALLA DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
+        <CustomerMessagesModal
+          isOpen={messagesModalOpen}
+          onClose={() => setMessagesModalOpen(false)}
+          isDarkMode={isDarkMode}
+          activeRideDriver={
+            confirmState === "done"
+              ? {
+                  name: "Juan Pablo Pérez",
+                  avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
+                  vehicle: "Chevrolet Onix · UER 482",
+                  phone: "300 123 4567",
+                }
+              : null
+          }
+          showToast={showToast}
         />
 
       </div>

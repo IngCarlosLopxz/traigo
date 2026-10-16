@@ -70,8 +70,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
       className="fixed left-0 right-0 z-40 select-none pointer-events-auto flex items-center justify-center px-4"
       style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
     >
-      {/* Contenedor Barra: 4 íconos perfectamente simétricos y centrados */}
-      <div className="relative grid grid-cols-4 place-items-center w-full max-w-[280px] sm:max-w-[300px] h-14 p-1.5 bg-white rounded-full border border-slate-200/80 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+      {/* Contenedor Barra: 4 íconos perfectamente simétricos con selector alargado */}
+      <div className="relative grid grid-cols-4 place-items-center w-full max-w-[300px] sm:max-w-[320px] h-14 p-1.5 bg-white rounded-full border border-slate-200/80 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
         {tabs.map((tab) => {
           const IconComponent = tab.icon;
           return (
@@ -85,8 +85,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               onClick={tab.onClick}
               className="relative z-10 w-full h-full flex items-center justify-center p-0 m-0 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-95 transition-transform"
             >
-              {/* Contenedor circular del ícono y del selector negro perfectamente centrado */}
-              <div className="relative flex items-center justify-center w-11 h-11 rounded-full">
+              {/* Contenedor alargado tipo cápsula del selector negro (no redondo sino alargado como antes) */}
+              <div className="relative flex items-center justify-center w-[56px] h-[38px] rounded-full">
                 {tab.isActive && (
                   <motion.div
                     layoutId="bottom-nav-active-pill"
@@ -105,7 +105,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 {/* Indicador de servicio activo */}
                 {tab.hasDot && (
                   <span
-                    className="absolute top-1 right-1 z-20 flex h-2 w-2"
+                    className="absolute top-1 right-2 z-20 flex h-2 w-2"
                     aria-label={tab.dotLabel}
                   >
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
