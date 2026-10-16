@@ -46,7 +46,6 @@ import {
   Heart,
   Star,
   Clock,
-  ShoppingCart,
   CircleCheck,
   Sparkles,
   Users,
@@ -3482,29 +3481,6 @@ function CustomerView() {
         </motion.div>
         )}
 
-        {/* PILL / BARRA DEL CARRITO (CARGA EL CARRITO DENTRO DEL PANEL) */}
-        {cartCount > 0 && mode === "food" && !viewingCart && (
-          <button
-            id="cart-pill"
-            onClick={() => {
-              setViewingCart(true);
-              setSheetSnap("full", true);
-            }}
-            className="cart-pill tap absolute left-4 right-4 bottom-[max(env(safe-area-inset-bottom),82px)] z-50 h-16 rounded-3xl bg-slate-900 hover:bg-black text-white shadow-float flex items-center justify-between px-5 transition-all duration-300 cursor-pointer"
-          >
-            <span className="flex items-center gap-3">
-              <span className="relative">
-                <ShoppingCart className="h-6 w-6" />
-                <span id="cart-count" className="absolute -top-2 -right-2 h-5 min-w-5 px-1 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black grid place-items-center shadow-xs">
-                  {cartCount}
-                </span>
-              </span>
-              <span className="font-bold text-[15px]">Ver carrito</span>
-            </span>
-            <span id="cart-total" className="font-extrabold text-[15px] text-emerald-400">{money(cartTotal)}</span>
-          </button>
-        )}
-
         {/* CHAT EN PANTALLA COMPLETA CON EL CONDUCTOR O DOMICILIARIO */}
         {chatOpen && (
           <div className={`absolute inset-0 z-50 flex flex-col fade-in ${
@@ -4899,6 +4875,183 @@ function CustomerView() {
           )}
         </AnimatePresence>
 
+        {/* MODAL / PANTALLA COMPLETA DEL CARRITO DE COMPRAS (ACCESIBLE GLOBALMENTE) */}
+        <AnimatePresence>
+          {viewingCart && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+              onClick={() => setViewingCart(false)}
+            >
+              <motion.div
+                initial={{ y: "100%", opacity: 0.5 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: "100%", opacity: 0 }}
+                transition={{ type: "spring", damping: 28, stiffness: 320 }}
+                onClick={(e) => e.stopPropagation()}
+                className={`w-full max-w-lg max-h-[92dvh] rounded-t-[32px] sm:rounded-[32px] border-0 shadow-2xl flex flex-col overflow-hidden relative ${
+                  isDarkMode ? "bg-slate-900 text-white" : "bg-white text-slate-900"
+                }`}
+              >
+                {/* Cabecera del modal de carrito */}
+                <div className={`p-4 sm:p-5 border-b flex items-center justify-between shrink-0 ${
+                  isDarkMode ? "border-slate-800" : "border-slate-100"
+                }`}>
+                  <button
+                    type="button"
+                    onClick={() => setViewingCart(false)}
+                    className={`tap flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-xl transition-colors cursor-pointer ${
+                      isDarkMode ? "text-slate-300 hover:bg-slate-800" : "text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    <span>Volver</span>
+                  </button>
+                  <div className="text-center">
+                    <h3 className="font-black text-base leading-tight">Tu Carrito</h3>
+                    <p className={`text-[11px] font-semibold ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                      {cartCount} {cartCount === 1 ? "producto" : "productos"}
+                    </p>
+                  </div>
+                  {cartCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCartItems({});
+                        showToast("Carrito vaciado");
+                        setViewingCart(false);
+                      }}
+                      className="tap text-slate-400 hover:text-rose-500 p-2 rounded-xl transition-colors cursor-pointer"
+                      title="Vaciar carrito"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    <div className="w-8" />
+                  )}
+                </div>
+
+                {/* Contenido con scroll */}
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 overscroll-contain">
+                  {cartCount === 0 ? (
+                    <div className="py-16 text-center text-slate-400 font-medium">
+                      <ShoppingBag className="h-16 w-16 mx-auto mb-3 opacity-30 stroke-[1.5]" />
+                      <p className="text-sm font-bold text-slate-500 dark:text-slate-400">Tu carrito está vacío</p>
+                      <p className="text-xs text-slate-400 mt-1">Explora deliciosos platos y agrégalos a tu orden</p>
+                      <button
+                        type="button"
+                        onClick={() => setViewingCart(false)}
+                        className="mt-5 px-6 py-2.5 bg-slate-900 hover:bg-black text-white rounded-2xl text-xs font-black transition-transform active:scale-95 cursor-pointer shadow-soft"
+                      >
+                        Explorar comidas
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-3">
+                        {Object.entries(cartItems).map(([dishId, qty]) => {
+                          const dish = getDishById(dishId);
+                          if (!dish) return null;
+                          return (
+                            <div
+                              key={dishId}
+                              className={`flex items-center gap-3 p-3 rounded-2xl border transition-all ${
+                                isDarkMode
+                                  ? "bg-slate-800/90 border-slate-700 text-white"
+                                  : "bg-slate-50 border-slate-100 text-slate-900"
+                              }`}
+                            >
+                              <img
+                                src={dish.img}
+                                alt={dish.name}
+                                className="h-14 w-14 rounded-xl object-cover shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="font-extrabold text-sm truncate">{dish.name}</p>
+                                <p className="text-xs text-slate-400 truncate">{dish.restaurant_name}</p>
+                                <p className="text-xs font-black text-emerald-500 mt-1">{money(dish.price * qty)}</p>
+                              </div>
+                              <div className={`flex items-center gap-2 rounded-xl px-2 py-1 border shadow-2xs ${
+                                isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"
+                              }`}>
+                                <button
+                                  type="button"
+                                  onClick={(e) => removeFromCart(dishId, e)}
+                                  className="tap text-slate-400 hover:text-rose-500 p-0.5 cursor-pointer"
+                                >
+                                  <Minus className="h-3.5 w-3.5" />
+                                </button>
+                                <span className={`font-black text-xs min-w-4 text-center ${isDarkMode ? "text-white" : "text-slate-900"}`}>{qty}</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => addToCart(dishId, dish.name, e)}
+                                  className="tap text-slate-400 hover:text-slate-900 dark:hover:text-white p-0.5 cursor-pointer"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeEntireItemFromCart(dishId)}
+                                className="tap p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                title="Eliminar producto"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Resumen de costos */}
+                      <div className={`p-4 rounded-2xl space-y-2 text-xs font-semibold border ${
+                        isDarkMode
+                          ? "bg-slate-800/80 border-slate-700 text-slate-300"
+                          : "bg-slate-50 border-slate-100 text-slate-600"
+                      }`}>
+                        <div className="flex justify-between">
+                          <span>Subtotal productos ({cartCount} {cartCount === 1 ? "ítem" : "ítems"})</span>
+                          <span className={`font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{money(cartTotal)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Tarifa de entrega</span>
+                          <span className="font-bold text-emerald-500">Gratis</span>
+                        </div>
+                        <div className="flex justify-between pt-2 border-t border-slate-200/40 text-sm font-extrabold">
+                          <span className={isDarkMode ? "text-white" : "text-slate-900"}>Total a pagar</span>
+                          <span className="text-emerald-500 text-base">{money(cartTotal)}</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Footer fijo con botón de confirmación */}
+                {cartCount > 0 && (
+                  <div className={`p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t shrink-0 ${
+                    isDarkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-100 bg-white"
+                  }`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleConfirmOrder();
+                        setViewingCart(false);
+                      }}
+                      className="tap w-full h-13 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-sm shadow-float flex items-center justify-center gap-2 active:scale-98 transition-all cursor-pointer"
+                    >
+                      <CircleCheck className="h-5 w-5 text-emerald-400" />
+                      <span>Confirmar y Pagar ({money(cartTotal)})</span>
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* VISTA INDEPENDIENTE DE DOMICILIOS CON BANNERS DESLIZABLES */}
         {mode === "food" && (
           <DomiciliosView
@@ -4930,7 +5083,6 @@ function CustomerView() {
             cartTotal={cartTotal}
             onOpenCart={() => {
               setViewingCart(true);
-              setSheetSnap("full", true);
             }}
             onMerchantActiveChange={setIsRestaurantDetailOpen}
           />
@@ -4955,8 +5107,8 @@ function CustomerView() {
         )}
 
         {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA (4 ÍCONOS) */}
-        {/* Se oculta al ver el detalle de un plato o al ingresar al menú/detalle de un restaurante */}
-        {!viewingDish && !isRestaurantDetailOpen && (
+        {/* Se oculta al ver el detalle de un plato, al ingresar al menú/detalle de un restaurante o al abrir el carrito */}
+        {!viewingDish && !isRestaurantDetailOpen && !viewingCart && (
           <BottomNavBar
             activeTab={
               mode === "food"
