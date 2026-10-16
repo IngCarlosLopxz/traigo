@@ -1,12 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Bike, UtensilsCrossed, CarFront, Package } from 'lucide-react';
+import { Bike, Utensils, Car, Package } from 'lucide-react';
 
 export type NavTab = 'motos' | 'domicilios' | 'comida' | 'carros' | 'entregas' | 'servicios';
 
-interface BottomNavBarProps {
-  activeTab: NavTab;
-  onTabChange: (tab: NavTab) => void;
+export interface BottomNavBarProps {
+  activeTab?: NavTab;
+  onTabChange?: (tab: NavTab) => void;
   onOpenMenu?: () => void;
   hasActiveRide?: boolean;
   hasActiveDelivery?: boolean;
@@ -14,102 +14,118 @@ interface BottomNavBarProps {
 }
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
-  activeTab,
+  activeTab: controlledActiveTab,
   onTabChange,
   hasActiveRide = false,
   hasActiveDelivery = false,
   hasActivePackageDelivery = false,
 }) => {
-  const isMotosActive = activeTab === 'motos';
-  const isComidaActive = activeTab === 'domicilios' || activeTab === 'comida';
-  const isCarrosActive = activeTab === 'carros';
-  const isEntregasActive = activeTab === 'entregas' || activeTab === 'servicios';
+  // Estado interno para interactividad independiente (Motos activa por defecto)
+  const [internalTab, setInternalTab] = useState<NavTab>('motos');
 
-  const tabs = useMemo(() => [
-    {
-      id: 'motos' as NavTab,
-      label: 'Motos',
-      isActive: isMotosActive,
-      onClick: () => onTabChange('motos'),
-      icon: Bike,
-      hasDot: hasActiveRide,
-      dotLabel: 'Viaje en curso',
-    },
-    {
-      id: 'domicilios' as NavTab,
-      label: 'Comida',
-      isActive: isComidaActive,
-      onClick: () => onTabChange('domicilios'),
-      icon: UtensilsCrossed,
-      hasDot: hasActiveDelivery,
-      dotLabel: 'Pedido en curso',
-    },
-    {
-      id: 'carros' as NavTab,
-      label: 'Carros',
-      isActive: isCarrosActive,
-      onClick: () => onTabChange('carros'),
-      icon: CarFront,
-      hasDot: false,
-      dotLabel: '',
-    },
-    {
-      id: 'entregas' as NavTab,
-      label: 'Envíos',
-      isActive: isEntregasActive,
-      onClick: () => onTabChange('entregas'),
-      icon: Package,
-      hasDot: hasActivePackageDelivery,
-      dotLabel: 'Envío activo',
-    },
-  ], [isMotosActive, isComidaActive, isCarrosActive, isEntregasActive, hasActiveRide, hasActiveDelivery, hasActivePackageDelivery, onTabChange]);
+  const currentTab = controlledActiveTab !== undefined ? controlledActiveTab : internalTab;
+
+  const handleSelectTab = (tabId: NavTab) => {
+    setInternalTab(tabId);
+    onTabChange?.(tabId);
+  };
+
+  const isMotosActive = currentTab === 'motos';
+  const isComidaActive = currentTab === 'comida' || currentTab === 'domicilios';
+  const isCarrosActive = currentTab === 'carros';
+  const isEntregasActive = currentTab === 'entregas' || currentTab === 'servicios';
+
+  const navItems = useMemo(
+    () => [
+      {
+        id: 'motos' as NavTab,
+        label: 'Motos',
+        icon: Bike,
+        isActive: isMotosActive,
+        hasDot: hasActiveRide,
+        dotLabel: 'Viaje activo',
+      },
+      {
+        id: 'comida' as NavTab,
+        label: 'Comida',
+        icon: Utensils,
+        isActive: isComidaActive,
+        hasDot: hasActiveDelivery,
+        dotLabel: 'Pedido activo',
+      },
+      {
+        id: 'carros' as NavTab,
+        label: 'Carros',
+        icon: Car,
+        isActive: isCarrosActive,
+        hasDot: false,
+        dotLabel: '',
+      },
+      {
+        id: 'entregas' as NavTab,
+        label: 'Envíos',
+        icon: Package,
+        isActive: isEntregasActive,
+        hasDot: hasActivePackageDelivery,
+        dotLabel: 'Envío activo',
+      },
+    ],
+    [
+      isMotosActive,
+      isComidaActive,
+      isCarrosActive,
+      isEntregasActive,
+      hasActiveRide,
+      hasActiveDelivery,
+      hasActivePackageDelivery,
+    ]
+  );
 
   return (
     <nav
-      aria-label="Navegación principal de servicios"
-      className="fixed left-0 right-0 z-40 select-none pointer-events-auto flex items-center justify-center px-4 gpu-layer"
-      style={{
-        bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-        transform: 'translate3d(0, 0, 0)',
-      }}
+      role="tablist"
+      aria-label="Navegación de servicios"
+      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 select-none pointer-events-auto"
     >
-      {/* Contenedor Barra: 4 íconos con aceleración GPU composited */}
-      <div className="relative grid grid-cols-4 items-center w-[calc(100%-24px)] max-w-[380px] sm:max-w-[420px] h-[54px] sm:h-[58px] p-1.5 bg-white rounded-full border border-slate-200/80 shadow-[0_8px_24px_rgba(0,0,0,0.12)] gap-1 gpu-layer">
-        {tabs.map((tab) => {
-          const IconComponent = tab.icon;
+      {/* Contenedor flotante tipo cápsula (pill design) - Fondo blanco sólido, sin glassmorphism */}
+      <div className="w-[340px] max-w-[calc(100vw-32px)] bg-white border border-gray-100 shadow-2xl rounded-full px-2 py-2 flex items-center justify-between">
+        {navItems.map((item) => {
+          const Icon = item.icon;
           return (
             <button
-              key={tab.id}
+              key={item.id}
               type="button"
               role="tab"
-              aria-selected={tab.isActive}
-              aria-label={tab.label}
-              title={tab.label}
-              onClick={tab.onClick}
-              className="tap relative z-10 w-full h-full flex items-center justify-center p-0 m-0 rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.98] transition-transform"
+              aria-selected={item.isActive}
+              aria-label={item.label}
+              title={item.label}
+              onClick={() => handleSelectTab(item.id)}
+              className={`relative flex-1 h-11 flex items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black active:scale-95 ${
+                item.isActive ? 'text-white' : 'text-gray-500 hover:text-black'
+              }`}
             >
-              {/* Selector negro ocupando todo el espacio del ítem seleccionado */}
-              {tab.isActive && (
+              {/* Píldora negra activa sólida con transición animada suave */}
+              {item.isActive && (
                 <motion.div
-                  layoutId="bottom-nav-active-pill"
-                  className="absolute inset-0 bg-slate-950 rounded-full shadow-sm gpu-layer"
-                  transition={{ type: 'tween', duration: 0.18, ease: [0.25, 1, 0.5, 1] }}
+                  layoutId="active-pill"
+                  className="absolute inset-0 bg-black rounded-full"
+                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                 />
               )}
 
-              {/* Ícono centrado dentro del selector */}
-              <IconComponent
-                className={`relative z-10 w-[22px] h-[22px] shrink-0 transition-colors duration-150 ${
-                  tab.isActive ? 'text-white stroke-[2.3]' : 'text-slate-600 hover:text-slate-900 stroke-[2]'
+              {/* Ícono centrado */}
+              <Icon
+                className={`relative z-10 w-5 h-5 shrink-0 transition-colors duration-200 ${
+                  item.isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'
                 }`}
                 aria-hidden="true"
               />
 
-              {/* Indicador de servicio activo */}
-              {tab.hasDot && (
+              {/* Indicador sutil de servicio activo si aplica */}
+              {item.hasDot && (
                 <span
                   className="absolute top-2 right-3 z-20 flex h-2 w-2"
-                  aria-label={tab.dotLabel}
+                  aria-label={item.dotLabel}
                 >
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 ring-white" />
@@ -122,4 +138,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
     </nav>
   );
 });
+
 BottomNavBar.displayName = 'BottomNavBar';
+
+export default BottomNavBar;
