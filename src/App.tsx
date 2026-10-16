@@ -1113,6 +1113,7 @@ function CustomerView() {
 
   // Subvistas en Domicilios: catálogo de restaurante seleccionado o vista de carrito
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
+  const [isRestaurantDetailOpen, setIsRestaurantDetailOpen] = useState<boolean>(false);
   const [viewingCart, setViewingCart] = useState<boolean>(false);
   const [viewingDish, setViewingDish] = useState<Dish | null>(null);
   const [dishImageIndex, setDishImageIndex] = useState<number>(0);
@@ -1884,6 +1885,7 @@ function CustomerView() {
   const handleModeChange = useCallback((newMode: Mode) => {
     setMode(newMode);
     setSelectedMerchant(null);
+    setIsRestaurantDetailOpen(false);
     setViewingCart(false);
     setSheetSnap("mid", true, newMode);
 
@@ -4930,6 +4932,7 @@ function CustomerView() {
               setViewingCart(true);
               setSheetSnap("full", true);
             }}
+            onMerchantActiveChange={setIsRestaurantDetailOpen}
           />
         )}
 
@@ -4952,21 +4955,24 @@ function CustomerView() {
         )}
 
         {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA (4 ÍCONOS) */}
-        <BottomNavBar
-          activeTab={
-            mode === "food"
-              ? "domicilios"
-              : mode === "cars"
-              ? "carros"
-              : mode === "delivery"
-              ? "entregas"
-              : "motos"
-          }
-          onTabChange={handleBottomNavChange}
-          onOpenMenu={handleOpenDrawer}
-          hasActiveRide={confirmState === "done"}
-          hasActiveDelivery={!!activeFoodOrder}
-        />
+        {/* Se oculta al ver el detalle de un plato o al ingresar al menú/detalle de un restaurante */}
+        {!viewingDish && !isRestaurantDetailOpen && (
+          <BottomNavBar
+            activeTab={
+              mode === "food"
+                ? "domicilios"
+                : mode === "cars"
+                ? "carros"
+                : mode === "delivery"
+                ? "entregas"
+                : "motos"
+            }
+            onTabChange={handleBottomNavChange}
+            onOpenMenu={handleOpenDrawer}
+            hasActiveRide={confirmState === "done"}
+            hasActiveDelivery={!!activeFoodOrder}
+          />
+        )}
 
         {/* MODAL / PANTALLA DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
         <CustomerMessagesModal

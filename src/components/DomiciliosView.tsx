@@ -718,6 +718,7 @@ export interface DomiciliosViewProps {
   onViewOrderTracking?: () => void;
   userOrders?: Order[];
   isLoading?: boolean;
+  onMerchantActiveChange?: (isActive: boolean) => void;
 }
 
 export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
@@ -741,6 +742,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onViewOrderTracking,
   userOrders = [],
   isLoading,
+  onMerchantActiveChange,
 }) => {
   // Estado de carga para suavizar la transición desde otras pestañas (Motos, Carros)
   const [internalLoading, setInternalLoading] = useState<boolean>(true);
@@ -757,6 +759,10 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
   // Restaurante seleccionado para la vista independiente
   const [currentMerchant, setCurrentMerchant] = useState<Merchant | null>(null);
+
+  useEffect(() => {
+    onMerchantActiveChange?.(!!currentMerchant);
+  }, [currentMerchant, onMerchantActiveChange]);
 
   // Carrusel de banners auto-play cada 3s
   const [activeBannerIdx, setActiveBannerIdx] = useState<number>(0);
