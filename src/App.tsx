@@ -3669,24 +3669,56 @@ function CustomerView() {
           </div>
         )}
 
-        {/* DRAWER LATERAL DE NAVEGACIÓN Y VISTAS DIFERENTES */}
-        <div
-          id="backdrop"
-          onClick={() => {
-            setDrawerOpen(false);
-            setActiveDrawerView(null);
-          }}
-          className={`backdrop absolute inset-0 z-50 bg-slate-900/50 transition-opacity duration-300 ${
-            drawerOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-          }`}
-        />
+        {/* DRAWER LATERAL DE NAVEGACIÓN Y VISTAS DIFERENTES CON EXPANSIÓN DESDE EL BOTÓN DE LAS 3 RAYAS */}
+        <AnimatePresence>
+          {drawerOpen && (
+            <>
+              <motion.div
+                key="drawer-backdrop"
+                id="backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setActiveDrawerView(null);
+                }}
+                className="backdrop fixed inset-0 z-50 bg-slate-900/50 pointer-events-auto"
+              />
 
-        <aside
-          id="drawer"
-          className={`drawer absolute inset-0 w-full h-full z-[60] transition-transform duration-300 ease-out flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar ${
-            isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
-          } ${drawerOpen ? "translate-x-0" : "-translate-x-full"}`}
-        >
+              <motion.aside
+                key="drawer-panel"
+                id="drawer"
+                initial={{
+                  opacity: 0,
+                  scale: 0.08,
+                  borderRadius: "9999px",
+                }}
+                animate={{
+                  opacity: 1,
+                  scale: 1,
+                  borderRadius: "0px",
+                }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.08,
+                  borderRadius: "9999px",
+                }}
+                transition={{
+                  type: "spring",
+                  stiffness: 260,
+                  damping: 24,
+                  mass: 0.8,
+                  opacity: { duration: 0.16 },
+                }}
+                style={{
+                  transformOrigin: "40px 40px",
+                }}
+                className={`drawer fixed inset-0 w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer ${
+                  isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
+                }`}
+              >
           {activeDrawerView ? (
             /* VISTA DETALLADA DENTRO DEL DRAWER */
             <div className="flex-1 flex flex-col fade-in">
@@ -4497,7 +4529,10 @@ function CustomerView() {
               </button>
             </>
           )}
-        </aside>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
 
         {/* MODAL DE RECORTE CIRCULAR ESTILO WHATSAPP PARA FOTO DE PERFIL */}
         {cropModalOpen && (

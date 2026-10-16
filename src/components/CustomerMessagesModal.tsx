@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
   Search,
@@ -284,8 +285,6 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   }, [selectedConversation?.messages]);
 
-  if (!isOpen) return null;
-
   // Registrar llamada saliente
   const handleMakeCall = (driverName: string, phone: string, vehicle: string, avatar?: string) => {
     const now = new Date();
@@ -425,11 +424,39 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
   });
 
   return (
-    <div
-      className={`fixed inset-0 z-50 flex flex-col select-none animate-in fade-in duration-200 ${
-        isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
-      }`}
-    >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="customer-messages-modal-window"
+          initial={{
+            opacity: 0,
+            scale: 0.08,
+            borderRadius: '9999px',
+          }}
+          animate={{
+            opacity: 1,
+            scale: 1,
+            borderRadius: '0px',
+          }}
+          exit={{
+            opacity: 0,
+            scale: 0.08,
+            borderRadius: '9999px',
+          }}
+          transition={{
+            type: 'spring',
+            stiffness: 260,
+            damping: 24,
+            mass: 0.8,
+            opacity: { duration: 0.16 },
+          }}
+          style={{
+            transformOrigin: 'calc(100% - 40px) 40px',
+          }}
+          className={`fixed inset-0 z-50 flex flex-col select-none overflow-hidden gpu-layer ${
+            isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+          }`}
+        >
       {/* ======================================================== */}
       {/* VISTA A: DETALLE DEL CHAT CON UN CONDUCTOR ESPECÍFICO */}
       {/* ======================================================== */}
@@ -870,7 +897,9 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           )}
         </div>
       )}
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 });
 CustomerMessagesModal.displayName = 'CustomerMessagesModal';
