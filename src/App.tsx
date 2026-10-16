@@ -1043,16 +1043,19 @@ function CustomerView() {
     try {
       const { data, error } = await supabase
         .from("orders")
-        .select(`
-          id, client_id, driver_id, status, amount, order_type,
-          origin_name, destination_name, pickup_address, delivery_address,
-          items, payment_method, created_at
-        `)
+        .select("*")
         .eq("client_id", user.id)
         .order("created_at", { ascending: false })
         .limit(20);
       if (!error && data) {
-        setUserOrders(data as unknown as Order[]);
+        const normalized = data.map((o: any) => ({
+          ...o,
+          origin_name: o.origin_name || o.pickup_address,
+          destination_name: o.destination_name || o.dropoff_address,
+          delivery_address: o.delivery_address || o.dropoff_address,
+          items: o.items || o.description,
+        }));
+        setUserOrders(normalized as unknown as Order[]);
       }
     } catch (err) {
       console.warn("Aviso fetch orders:", err);
@@ -5470,9 +5473,9 @@ export default function App() {
           </p>
         </div>
 
-        {/* Footer: Creado por LeapCol © Copyright */}
+        {/* Footer: Creado por Leapcol © Copyright */}
         <div className="absolute bottom-6 inset-x-0 text-center text-[11px] text-slate-400 font-medium px-4">
-          <span>Creado por <strong className="text-slate-700 font-bold">LeapCol</strong> © 2026. Todos los derechos reservados.</span>
+          <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong> © 2026. Todos los derechos reservados.</span>
         </div>
       </div>
     );

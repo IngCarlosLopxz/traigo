@@ -725,30 +725,32 @@ export const MotocarroDashboard: React.FC = () => {
 
         const { data: finished } = await supabase
           .from("orders")
-          .select("id, amount, status, created_at, origin_name, destination_name")
+          .select("id, amount, status, created_at, pickup_address, dropoff_address")
           .eq("driver_id", user.id)
           .eq("status", "finalizado")
           .order("created_at", { ascending: false })
           .limit(20);
 
         if (finished) {
-          setCompletedRides(finished as unknown as Order[]);
+          const normFin = finished.map((r: any) => ({
+            ...r,
+            origin_name: r.origin_name || r.pickup_address,
+            destination_name: r.destination_name || r.dropoff_address,
+          }));
+          setCompletedRides(normFin as unknown as Order[]);
           const todayStr = new Date().toISOString().split("T")[0];
-          const todayRides = finished.filter((r) => r.created_at?.startsWith(todayStr));
+          const todayRides = normFin.filter((r) => r.created_at?.startsWith(todayStr));
           const totalEarn = todayRides.reduce((sum: number, r) => sum + (Number(r.amount) || 0), 0);
           setEarningsToday(totalEarn);
           setRidesCountToday(todayRides.length);
         }
       }
 
-      // Traer solo los pedidos de motocarro solicitados con columnas estrictamente requeridas
+      // Traer solo los pedidos de motocarro solicitados con columnas seguras
       const { data: requested } = await supabase
         .from("orders")
         .select(`
-          id, client_id, driver_id, status, amount, order_type,
-          origin_name, destination_name, origin_lat, origin_lng, destination_lat, destination_lng,
-          pickup_address, delivery_address, pickup_lat, pickup_lng, destination_latitude, destination_longitude,
-          payment_method, created_at,
+          *,
           client:profiles!orders_client_id_fkey(id, full_name, phone, avatar_url)
         `)
         .eq("order_type", "motocarro")
@@ -756,7 +758,12 @@ export const MotocarroDashboard: React.FC = () => {
         .order("created_at", { ascending: false })
         .limit(10);
 
-      const pending = (requested as unknown as Order[]) || [];
+      const pending = (requested as unknown as Order[])?.map((p: any) => ({
+        ...p,
+        origin_name: p.origin_name || p.pickup_address,
+        destination_name: p.destination_name || p.dropoff_address,
+        delivery_address: p.delivery_address || p.dropoff_address,
+      })) || [];
 
       // No sobreescribir ni mostrar solicitudes si ya hay una carrera en curso
       const currentActive = activeRideRef.current;

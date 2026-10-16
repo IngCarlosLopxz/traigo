@@ -30,31 +30,45 @@ export const RepartidorDashboard: React.FC = () => {
       if (user) {
         const { data: myOrder } = await supabase
           .from("orders")
-          .select(`
-            id, client_id, driver_id, status, amount, order_type,
-            origin_name, destination_name, origin_lat, origin_lng, destination_lat, destination_lng,
-            pickup_address, delivery_address, items, payment_method, created_at
-          `)
+          .select("*")
           .eq("driver_id", user.id)
           .in("status", ["confirmado", "en_camino", "en_sitio"])
           .maybeSingle();
 
-        setActiveOrder((myOrder as unknown as Order) || null);
+        if (myOrder) {
+          const norm = {
+            ...myOrder,
+            origin_name: (myOrder as any).origin_name || (myOrder as any).pickup_address,
+            destination_name: (myOrder as any).destination_name || (myOrder as any).dropoff_address,
+            delivery_address: (myOrder as any).delivery_address || (myOrder as any).dropoff_address,
+            items: (myOrder as any).items || (myOrder as any).description,
+          };
+          setActiveOrder(norm as unknown as Order);
+        } else {
+          setActiveOrder(null);
+        }
       }
 
       const { data: requested } = await supabase
         .from("orders")
-        .select(`
-          id, client_id, status, amount, order_type,
-          origin_name, destination_name, origin_lat, origin_lng, destination_lat, destination_lng,
-          pickup_address, delivery_address, items, payment_method, created_at
-        `)
+        .select("*")
         .eq("order_type", "domicilio")
         .eq("status", "solicitado")
         .order("created_at", { ascending: false })
         .limit(15);
 
-      setAvailableOrders((requested as unknown as Order[]) || []);
+      if (requested) {
+        const normReq = requested.map((o: any) => ({
+          ...o,
+          origin_name: o.origin_name || o.pickup_address,
+          destination_name: o.destination_name || o.dropoff_address,
+          delivery_address: o.delivery_address || o.dropoff_address,
+          items: o.items || o.description,
+        }));
+        setAvailableOrders(normReq as unknown as Order[]);
+      } else {
+        setAvailableOrders([]);
+      }
     } catch (err: any) {
       console.error("Error al cargar pedidos:", err);
     } finally {
