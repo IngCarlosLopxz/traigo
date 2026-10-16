@@ -1943,16 +1943,16 @@ function CustomerView() {
             }}
             className="flex items-start pointer-events-auto max-w-md mx-auto w-full"
           >
-            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) SE OCULTA FLUIDAMENTE AL EXPANDIR EL SELECTOR */}
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) SE OCULTA FLUIDAMENTE SIN DEFORMARSE */}
             {mode === "ride" && (
-              <AnimatePresence initial={false}>
+              <AnimatePresence mode="popLayout" initial={false}>
                 {!isSelectingPax && confirmState !== "loading" && (
-                  <motion.button
+                  <motion.div
                     layout
-                    key="header-menu-btn"
-                    initial={{ opacity: 0, scale: 0.8, width: 0, marginRight: 0 }}
-                    animate={{ opacity: 1, scale: 1, width: "auto", marginRight: 10 }}
-                    exit={{ opacity: 0, scale: 0.8, width: 0, marginRight: 0 }}
+                    key="header-menu-container"
+                    initial={{ opacity: 0, scale: 0.8, marginRight: 0 }}
+                    animate={{ opacity: 1, scale: 1, marginRight: 10 }}
+                    exit={{ opacity: 0, scale: 0.8, marginRight: 0 }}
                     transition={{
                       type: "spring",
                       stiffness: 260,
@@ -1960,20 +1960,24 @@ function CustomerView() {
                       mass: 0.8,
                       opacity: { duration: 0.12 },
                     }}
-                    type="button"
-                    onClick={() => setDrawerOpen(true)}
-                    aria-label="Abrir menú"
-                    className="tap shrink-0 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 overflow-hidden"
+                    className="shrink-0 aspect-square"
                   >
-                    <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
-                  </motion.button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerOpen(true)}
+                      aria-label="Abrir menú"
+                      className="tap w-12 h-12 shrink-0 aspect-square rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
+                    </button>
+                  </motion.div>
                 )}
               </AnimatePresence>
             )}
 
             {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO (OCUPA EL 100% AL EXPANDIRSE) */}
             {mode === "ride" && confirmState !== "done" && (
-              <div className="flex-1 min-w-0">
+              <div ref={paxSelectorRef} className="flex-1 min-w-0">
                 <motion.div
                   layout
                   transition={{
