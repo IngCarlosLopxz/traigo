@@ -80,7 +80,7 @@ interface ActiveFoodOrderItem {
   price: number;
 }
 
-interface ActiveFoodOrder {
+export interface ActiveFoodOrder {
   id: string;
   items: ActiveFoodOrderItem[];
   restaurantName: string;
@@ -110,6 +110,7 @@ export interface Merchant {
   price: number;
   img: string;
   promo?: string;
+  isOpen?: boolean;
   menu: MenuItem[];
 }
 
@@ -359,6 +360,57 @@ const MERCHANTS: Merchant[] = [
       { id: "en-2", name: "Recogida Programada", desc: "Recogida puntual con seguimiento en tiempo real y código PIN", price: 6500, img: "https://images.unsplash.com/photo-1607083206968-13611e3d76db?auto=format&fit=crop&w=400&q=70" },
     ]
   },
+  {
+    id: 12,
+    cat: "comida",
+    name: "Pollos Don Campo",
+    kind: "Pollo asado, broaster & combos",
+    rating: 4.8,
+    time: "20-30",
+    fee: 0,
+    price: 22000,
+    img: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=75",
+    promo: "Envío gratis",
+    isOpen: true,
+    menu: [
+      { id: "po-1", name: "Medio Pollo Asado Criollo", desc: "Acompañado de papas saladas, arepa y plátano asado con queso", price: 22000, img: "https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=400&q=70" },
+      { id: "po-2", name: "Combo Alitas BBQ x10", desc: "10 alitas crujientes bañadas en salsa BBQ ahumada con bastones de apio", price: 26000, img: "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=400&q=70" },
+    ]
+  },
+  {
+    id: 13,
+    cat: "comida",
+    name: "Dulce Pecado Pastelería",
+    kind: "Tortas, Cheesecakes & Postres",
+    rating: 4.9,
+    time: "15-25",
+    fee: 2000,
+    price: 13500,
+    img: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=75",
+    promo: "Postre del día",
+    isOpen: true,
+    menu: [
+      { id: "dp-1", name: "Cheesecake de Frutos Rojos", desc: "Base crocante de galleta con crema de queso suave y coulis de frutos del bosque", price: 13500, img: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=400&q=70" },
+      { id: "dp-2", name: "Brownie Melcochudo con Helado", desc: "Brownie tibio de chocolate 70% cacao con helado de vainilla artesanal", price: 12500, img: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=400&q=70" },
+    ]
+  },
+  {
+    id: 14,
+    cat: "comida",
+    name: "Licor Express 24/7",
+    kind: "Cervezas, Vinos & Licores Fríos",
+    rating: 4.7,
+    time: "15-25",
+    fee: 0,
+    price: 28000,
+    img: "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=800&q=75",
+    promo: "Envío gratis",
+    isOpen: true,
+    menu: [
+      { id: "li-1", name: "Vino Tinto Malbec Reserva", desc: "Botella 750ml cosecha seleccionada, cuerpo medio y notas a frutos negros", price: 39000, img: "https://images.unsplash.com/photo-1506377247377-2a5b3b417ebb?auto=format&fit=crop&w=400&q=70" },
+      { id: "li-2", name: "Six Pack Corona Extra", desc: "6 botellas 355ml frías listas para disfrutar con limones incluidos", price: 28000, img: "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=400&q=70" },
+    ]
+  },
 ];
 
 export interface Dish {
@@ -368,14 +420,18 @@ export interface Dish {
   name: string;
   desc: string;
   price: number;
+  original_price?: number;
+  discount?: string;
   img: string;
   images?: string[];
-  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas" | "pollo" | "postres" | "bebidas" | "desayunos" | "mercado" | "licores" | string;
+  dishCategory?: "hamburguesas" | "pizza" | "sushi" | "pollo" | "arepas" | "saludable" | "postres" | "bebidas" | "desayunos" | "mercado" | "licores" | string;
   ingredients?: string[];
   prep_time?: string;
   is_trending?: boolean;
   is_bestseller?: boolean;
   likes_count: number;
+  rating?: number;
 }
 
 export const FOOD_FILTER_TYPES = [
@@ -610,6 +666,136 @@ export const INITIAL_DISHES: Dish[] = [
     is_trending: false,
     is_bestseller: false,
     likes_count: 120,
+    rating: 4.9,
+  },
+  {
+    id: "po-1",
+    restaurant_id: 12,
+    restaurant_name: "Pollos Don Campo",
+    name: "Medio Pollo Asado Dorado",
+    desc: "Acompañado de papas saladas al vapor, arepa de maíz y plátano asado con queso",
+    price: 22000,
+    original_price: 25900,
+    discount: "15% OFF",
+    img: "https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=800&q=75",
+    category: "pollo",
+    dishCategory: "pollo",
+    ingredients: ["Medio pollo marinado en hierbas campesinas", "4 papas saladas", "Arepa campesina", "Plátano maduro asado"],
+    prep_time: "18-25 min",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 275,
+    rating: 4.8,
+  },
+  {
+    id: "po-2",
+    restaurant_id: 12,
+    restaurant_name: "Pollos Don Campo",
+    name: "Combo Alitas BBQ Crujientes x10",
+    desc: "10 alitas bañadas en salsa BBQ ahumada de la casa con bastones de apio y dip ranch",
+    price: 26000,
+    original_price: 31000,
+    discount: "16% OFF",
+    img: "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=800&q=75",
+    category: "pollo",
+    dishCategory: "pollo",
+    ingredients: ["10 piezas de alitas crujientes", "Salsa BBQ artesanal ahumada", "Bastones de apio y zanahoria", "Salsa Ranch casera"],
+    prep_time: "15-20 min",
+    is_trending: true,
+    is_bestseller: false,
+    likes_count: 198,
+    rating: 4.7,
+  },
+  {
+    id: "dp-1",
+    restaurant_id: 13,
+    restaurant_name: "Dulce Pecado Pastelería",
+    name: "Cheesecake Horneado de Frutos Rojos",
+    desc: "Base crocante de galleta con crema de queso suave y coulis artesanal de moras y fresas",
+    price: 13500,
+    original_price: 16000,
+    discount: "15% OFF",
+    img: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=800&q=75",
+    category: "postres",
+    dishCategory: "postres",
+    ingredients: ["Queso crema Philadelphia", "Base de galleta graham artesanal", "Frutos rojos silvestres", "Miel natural"],
+    prep_time: "8-12 min",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 315,
+    rating: 4.9,
+  },
+  {
+    id: "dp-2",
+    restaurant_id: 13,
+    restaurant_name: "Dulce Pecado Pastelería",
+    name: "Brownie Melcochudo con Helado",
+    desc: "Brownie tibio con centro húmedo de chocolate 70% cacao acompañado de helado de vainilla",
+    price: 12500,
+    img: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=800&q=75",
+    category: "postres",
+    dishCategory: "postres",
+    ingredients: ["Chocolate fino de aroma 70%", "Nueces tostadas", "Mantequilla fresca", "Helado de vainilla en rama"],
+    prep_time: "10-15 min",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 240,
+    rating: 4.9,
+  },
+  {
+    id: "li-1",
+    restaurant_id: 14,
+    restaurant_name: "Licor Express 24/7",
+    name: "Vino Tinto Malbec Reserva 750ml",
+    desc: "Botella de vino tinto argentino cuerpo medio con aromas a ciruela y toque de roble",
+    price: 39000,
+    original_price: 45000,
+    discount: "Promo",
+    img: "https://images.unsplash.com/photo-1506377247377-2a5b3b417ebb?auto=format&fit=crop&w=800&q=75",
+    category: "licores",
+    dishCategory: "licores",
+    ingredients: ["Uva Malbec 100%", "Crianza 8 meses en barrica", "Graduación 13.5%"],
+    prep_time: "5-10 min",
+    is_trending: false,
+    is_bestseller: true,
+    likes_count: 142,
+    rating: 4.8,
+  },
+  {
+    id: "li-2",
+    restaurant_id: 14,
+    restaurant_name: "Licor Express 24/7",
+    name: "Six Pack Corona Extra 355ml",
+    desc: "6 cervezas Corona Extra heladas en botella de vidrio con limones frescos de cortesía",
+    price: 28000,
+    img: "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=800&q=75",
+    category: "licores",
+    dishCategory: "licores",
+    ingredients: ["6 botellas cerveza rubia Corona 355ml", "Limones frescos cortados"],
+    prep_time: "5-10 min",
+    is_trending: true,
+    is_bestseller: false,
+    likes_count: 180,
+    rating: 4.7,
+  },
+  {
+    id: "des-1",
+    restaurant_id: 4,
+    restaurant_name: "Arepas & Café",
+    name: "Desayuno Campesino Completo",
+    desc: "Huevos al gusto, arepa con queso, chocolate caliente espumoso y queso campesino fresco",
+    price: 16500,
+    original_price: 19500,
+    discount: "15% OFF",
+    img: "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=800&q=75",
+    category: "desayunos",
+    dishCategory: "desayunos",
+    ingredients: ["2 huevos campesinos frescos", "Arepa con mantequilla y sal", "Chocolate artesanal caliente", "Porción de queso campesino"],
+    prep_time: "15-20 min",
+    is_trending: true,
+    is_bestseller: true,
+    likes_count: 228,
+    rating: 4.9,
   },
 ];
 
@@ -4640,6 +4826,18 @@ function CustomerView() {
             likedDishes={likedDishes}
             onToggleLike={(dishId, e) => handleToggleLike(dishId, e)}
             onOpenMenu={() => setDrawerOpen(true)}
+            activeFoodOrder={activeFoodOrder}
+            onViewOrderTracking={() => {
+              setSheetSnap("full", true);
+              setViewingCart(false);
+            }}
+            userOrders={userOrders}
+            cartCount={cartCount}
+            cartTotal={cartTotal}
+            onOpenCart={() => {
+              setViewingCart(true);
+              setSheetSnap("full", true);
+            }}
           />
         )}
 
