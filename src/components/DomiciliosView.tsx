@@ -9,8 +9,6 @@ import {
   Sparkles,
   ShoppingCart,
   Flame,
-  ChevronDown,
-  Bell,
   Clock,
   Bike,
   Copy,
@@ -19,7 +17,6 @@ import {
   Compass,
   ArrowRight,
   ChevronRight,
-  Menu,
 } from 'lucide-react';
 import type { Dish, Merchant, ActiveFoodOrder } from '../App';
 import type { Order } from '../types/database.types';
@@ -392,7 +389,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   cartItems,
   likedDishes,
   onToggleLike,
-  onOpenMenu,
   cartCount = 0,
   cartTotal = 0,
   onOpenCart,
@@ -400,19 +396,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onViewOrderTracking,
   userOrders = [],
 }) => {
-  // Dirección de entrega simulada editable
-  const [deliveryAddress, setDeliveryAddress] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('traigo_delivery_address') || 'Cra. 11 #93-07, Chicó';
-    }
-    return 'Cra. 11 #93-07, Chicó';
-  });
-  const [isChangingAddress, setIsChangingAddress] = useState<boolean>(false);
-  const [tempAddress, setTempAddress] = useState<string>('');
-
-  // Notificaciones
-  const [showNotificationsModal, setShowNotificationsModal] = useState<boolean>(false);
-
   // Filtros rápidos activos combinables
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
 
@@ -464,17 +447,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     setTimeout(() => {
       setCopiedCoupon(null);
     }, 2500);
-  };
-
-  // Guardar dirección
-  const handleSaveAddress = () => {
-    if (tempAddress.trim()) {
-      setDeliveryAddress(tempAddress.trim());
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('traigo_delivery_address', tempAddress.trim());
-      }
-    }
-    setIsChangingAddress(false);
   };
 
   // Filtrado y deduplicación inteligente
@@ -629,7 +601,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       }`}
     >
       {/* ======================================================== */}
-      {/* 1. ENCABEZADO FIJO: DIRECCIÓN, NOTIFICACIONES Y BUSCADOR */}
+      {/* 1. ENCABEZADO FIJO: BUSCADOR Y CARRITO */}
       {/* ======================================================== */}
       <header
         className={`sticky top-0 z-40 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 border-b backdrop-blur-md transition-colors ${
@@ -638,208 +610,46 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             : 'bg-white/95 border-slate-200/90 shadow-2xs'
         }`}
       >
-        {/* Fila 1: Selector de Dirección + Notificaciones + Carrito */}
-        <div className="flex items-center justify-between gap-2 mb-2.5">
-          {/* Dirección Tocable */}
-          <button
-            type="button"
-            onClick={() => {
-              setTempAddress(deliveryAddress);
-              setIsChangingAddress(true);
-            }}
-            className="tap flex items-center gap-1.5 text-left max-w-[70%] sm:max-w-[75%] cursor-pointer group"
+        <div className="flex items-center gap-2.5">
+          <div
+            className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border transition-all ${
+              isDarkMode
+                ? 'bg-slate-900 border-slate-800 text-white focus-within:border-emerald-500'
+                : 'bg-slate-100/90 border-slate-200 text-slate-900 shadow-2xs focus-within:border-emerald-500 focus-within:bg-white'
+            }`}
           >
-            <div className="h-7 w-7 rounded-full bg-emerald-500/15 text-emerald-500 grid place-items-center shrink-0">
-              <Bike className="w-3.5 h-3.5 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block leading-none">
-                Entregar en
-              </span>
-              <div className="flex items-center gap-1">
-                <span className="text-xs sm:text-[13px] font-black truncate leading-tight group-hover:text-emerald-500 transition-colors">
-                  {deliveryAddress}
-                </span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 group-hover:translate-y-0.5 transition-transform" />
-              </div>
-            </div>
-          </button>
-
-          {/* Acciones Header: Menú (3 rayas) + Notificaciones + Carrito */}
-          <div className="flex items-center gap-1.5">
-            {onOpenMenu && (
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              value={foodSearch}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Buscar hamburguesas, pizza, sushi, pollo..."
+              className="w-full bg-transparent outline-none text-xs font-semibold placeholder:text-slate-400 select-text"
+            />
+            {foodSearch && (
               <button
                 type="button"
-                onClick={onOpenMenu}
-                className={`tap h-9 w-9 rounded-2xl border grid place-items-center transition-colors ${
-                  isDarkMode
-                    ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
-                    : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 shadow-2xs'
-                }`}
-                title="Menú principal"
+                onClick={() => onSearchChange('')}
+                className="tap text-slate-400 hover:text-slate-600 dark:hover:text-white"
               >
-                <Menu className="w-4 h-4 stroke-[2.2]" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowNotificationsModal(true)}
-              className={`tap h-9 w-9 rounded-2xl border grid place-items-center relative transition-colors ${
-                isDarkMode
-                  ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
-                  : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 shadow-2xs'
-              }`}
-              title="Notificaciones"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
-            </button>
-
-            {cartCount > 0 && onOpenCart && (
-              <button
-                type="button"
-                onClick={onOpenCart}
-                className="tap h-9 px-3 rounded-2xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
-                title="Ver carrito"
-              >
-                <ShoppingCart className="w-4 h-4" />
-                <span>{cartCount}</span>
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
-        </div>
 
-        {/* Fila 2: Buscador que se mantiene visible al hacer scroll */}
-        <div
-          className={`flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border transition-all ${
-            isDarkMode
-              ? 'bg-slate-900 border-slate-800 text-white focus-within:border-emerald-500'
-              : 'bg-slate-100/90 border-slate-200 text-slate-900 shadow-2xs focus-within:border-emerald-500 focus-within:bg-white'
-          }`}
-        >
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <input
-            type="text"
-            value={foodSearch}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar hamburguesas, pizza, sushi, pollo..."
-            className="w-full bg-transparent outline-none text-xs font-semibold placeholder:text-slate-400 select-text"
-          />
-          {foodSearch && (
+          {cartCount > 0 && onOpenCart && (
             <button
               type="button"
-              onClick={() => onSearchChange('')}
-              className="tap text-slate-400 hover:text-slate-600 dark:hover:text-white"
+              onClick={onOpenCart}
+              className="tap h-11 px-3.5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Ver carrito"
             >
-              <X className="w-4 h-4" />
+              <ShoppingCart className="w-4 h-4" />
+              <span>{cartCount}</span>
             </button>
           )}
         </div>
       </header>
-
-      {/* Modal / Diálogo para cambiar dirección */}
-      {isChangingAddress && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-          <div
-            className={`w-full max-w-md p-5 rounded-3xl border shadow-2xl ${
-              isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-black uppercase tracking-wider">Cambiar dirección de entrega</h3>
-              <button
-                type="button"
-                onClick={() => setIsChangingAddress(false)}
-                className="tap text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-400 mb-3">
-              Ingresa tu dirección exacta para calcular tiempos y tarifas de domiciliarios en tiempo real.
-            </p>
-            <input
-              type="text"
-              value={tempAddress}
-              onChange={(e) => setTempAddress(e.target.value)}
-              placeholder="Ej: Calle 72 # 10-34 Apto 302"
-              className={`w-full h-11 px-3.5 rounded-2xl border text-xs font-bold outline-none mb-4 ${
-                isDarkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-              }`}
-            />
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setIsChangingAddress(false)}
-                className="tap flex-1 h-11 rounded-2xl border border-slate-200 dark:border-slate-800 font-bold text-xs"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveAddress}
-                className="tap flex-1 h-11 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs shadow-md"
-              >
-                Guardar Dirección
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal de Notificaciones */}
-      {showNotificationsModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div
-            className={`w-full max-w-sm p-5 rounded-3xl border shadow-2xl ${
-              isDarkMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-black flex items-center gap-2">
-                <Bell className="w-4 h-4 text-emerald-500" /> Notificaciones
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowNotificationsModal(false)}
-                className="tap text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="space-y-2.5 my-3">
-              <div
-                className={`p-3 rounded-2xl border text-xs ${
-                  isDarkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-emerald-50/70 border-emerald-200/60'
-                }`}
-              >
-                <p className="font-bold text-emerald-600 dark:text-emerald-400">Cupón activado 🎉</p>
-                <p className="text-slate-500 dark:text-slate-300 text-[11px] mt-0.5">
-                  Usa el código <strong className="font-black">BIENVENIDO</strong> para 50% de descuento en tu primer pedido.
-                </p>
-              </div>
-              <div
-                className={`p-3 rounded-2xl border text-xs ${
-                  isDarkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <p className="font-bold">Restaurantes nuevos en tu zona</p>
-                <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
-                  Pollos Don Campo y Dulce Pecado ya están disponibles para entrega rápida.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowNotificationsModal(false)}
-              className="tap w-full h-10 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-black text-xs mt-1"
-            >
-              Entendido
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ======================================================== */}
       {/* CUERPO PRINCIPAL CON TODAS LAS SECCIONES ORGANIZADAS */}
