@@ -2382,7 +2382,9 @@ function CustomerView() {
               : "bg-white text-slate-800 hover:bg-slate-50"
           }`}
           style={{
-            bottom: confirmState === "done" && mode === "ride" ? "265px" : "88px"
+            bottom: confirmState === "done" && mode === "ride" 
+              ? "calc(265px + env(safe-area-inset-bottom, 0px))" 
+              : "calc(92px + env(safe-area-inset-bottom, 0px))"
           }}
           aria-label="Mi ubicación real"
           title={
