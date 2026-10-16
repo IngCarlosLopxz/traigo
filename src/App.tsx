@@ -2238,33 +2238,32 @@ function CustomerView() {
                   layout
                   transition={{
                     type: "spring",
-                    stiffness: 260,
-                    damping: 24,
-                    mass: 0.8,
+                    stiffness: 300,
+                    damping: 30,
                   }}
-                  className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full ${
+                  className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full rounded-[24px] ${
                     confirmState === "loading" || isSelectingPax
-                      ? "rounded-3xl p-3"
-                      : "h-12 rounded-full p-1 flex items-center"
+                      ? "p-3"
+                      : "h-12 p-1 flex items-center"
                   }`}
                 >
                 <AnimatePresence mode="popLayout" initial={false}>
                   {confirmState === "loading" ? (
                     <motion.div
                       key="loading"
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      initial={{ opacity: 0, scale: 0.94 }}
                       animate={{
                         opacity: 1,
                         scale: 1,
                         transition: {
-                          opacity: { duration: 0.18, ease: "easeOut" },
-                          scale: { type: "spring", stiffness: 260, damping: 24, mass: 0.8 },
+                          opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+                          scale: { type: "spring", stiffness: 300, damping: 30 },
                         },
                       }}
                       exit={{
                         opacity: 0,
-                        scale: 0.95,
-                        transition: { duration: 0.1, ease: "easeOut" },
+                        scale: 0.94,
+                        transition: { duration: 0.12, ease: [0.16, 1, 0.3, 1] },
                       }}
                       className="w-full flex items-center justify-between gap-2 px-2 py-1 select-none whitespace-nowrap"
                     >
@@ -2292,19 +2291,19 @@ function CustomerView() {
                   ) : isSelectingPax ? (
                     <motion.div
                       key="selecting"
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      initial={{ opacity: 0, scale: 0.94 }}
                       animate={{
                         opacity: 1,
                         scale: 1,
                         transition: {
-                          opacity: { duration: 0.18, ease: "easeOut" },
-                          scale: { type: "spring", stiffness: 260, damping: 24, mass: 0.8 },
+                          opacity: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
+                          scale: { type: "spring", stiffness: 300, damping: 30 },
                         },
                       }}
                       exit={{
                         opacity: 0,
-                        scale: 0.95,
-                        transition: { duration: 0.1, ease: "easeOut" },
+                        scale: 0.94,
+                        transition: { duration: 0.12, ease: [0.16, 1, 0.3, 1] },
                       }}
                       className="w-full space-y-2.5 select-none"
                     >
@@ -2350,19 +2349,19 @@ function CustomerView() {
                   ) : (
                     <motion.div
                       key="collapsed"
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      initial={{ opacity: 0, scale: 0.94 }}
                       animate={{
                         opacity: 1,
                         scale: 1,
                         transition: {
-                          opacity: { duration: 0.18, ease: "easeOut" },
-                          scale: { type: "spring", stiffness: 260, damping: 24, mass: 0.8 },
+                          opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+                          scale: { type: "spring", stiffness: 300, damping: 30 },
                         },
                       }}
                       exit={{
                         opacity: 0,
-                        scale: 0.95,
-                        transition: { duration: 0.1, ease: "easeOut" },
+                        scale: 0.94,
+                        transition: { duration: 0.1, ease: [0.16, 1, 0.3, 1] },
                       }}
                       className="w-full h-full flex justify-center items-center whitespace-nowrap select-none"
                     >
@@ -3693,7 +3692,7 @@ function CustomerView() {
                 initial={{
                   opacity: 0,
                   scale: 0.08,
-                  borderRadius: "9999px",
+                  borderRadius: "24px",
                 }}
                 animate={{
                   opacity: 1,
@@ -3703,14 +3702,13 @@ function CustomerView() {
                 exit={{
                   opacity: 0,
                   scale: 0.08,
-                  borderRadius: "9999px",
+                  borderRadius: "24px",
                 }}
                 transition={{
                   type: "spring",
-                  stiffness: 260,
-                  damping: 24,
-                  mass: 0.8,
-                  opacity: { duration: 0.16 },
+                  stiffness: 300,
+                  damping: 30,
+                  opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
                 }}
                 style={{
                   transformOrigin: "40px 40px",

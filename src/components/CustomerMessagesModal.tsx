@@ -431,7 +431,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           initial={{
             opacity: 0,
             scale: 0.08,
-            borderRadius: '9999px',
+            borderRadius: '24px',
           }}
           animate={{
             opacity: 1,
@@ -441,14 +441,13 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           exit={{
             opacity: 0,
             scale: 0.08,
-            borderRadius: '9999px',
+            borderRadius: '24px',
           }}
           transition={{
             type: 'spring',
-            stiffness: 260,
-            damping: 24,
-            mass: 0.8,
-            opacity: { duration: 0.16 },
+            stiffness: 300,
+            damping: 30,
+            opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
           }}
           style={{
             transformOrigin: 'calc(100% - 40px) 40px',
