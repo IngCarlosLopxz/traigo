@@ -3679,13 +3679,10 @@ function CustomerView() {
               <motion.aside
                 key="drawer-panel"
                 id="drawer"
-                style={{
-                  transformOrigin: "36px 36px",
-                }}
-                initial={{ opacity: 0, scale: 0.15 }}
+                initial={{ clipPath: "circle(0% at 36px 36px)", opacity: 0 }}
                 animate={{
+                  clipPath: "circle(150% at 36px 36px)",
                   opacity: 1,
-                  scale: 1,
                   transition: {
                     type: "spring",
                     stiffness: 350,
@@ -3694,10 +3691,10 @@ function CustomerView() {
                   },
                 }}
                 exit={{
+                  clipPath: "circle(0% at 36px 36px)",
                   opacity: 0,
-                  scale: 0.15,
                   transition: {
-                    duration: 0.2,
+                    duration: 0.22,
                     ease: [0.32, 0.72, 0, 1],
                   },
                 }}
