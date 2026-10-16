@@ -25,15 +25,15 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
       aria-label="Navegación principal"
       className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 select-none pointer-events-auto flex items-center justify-center max-w-[96vw]"
     >
-      {/* Contenedor Barra: Dividido en 3 columnas exactamente iguales (33.33% cada una) */}
-      <div className="relative grid grid-cols-3 items-center h-13 sm:h-14 w-[310px] sm:w-[350px] p-1.5 bg-white border border-slate-200/90 rounded-full shadow-[0_14px_40px_rgba(15,23,42,0.18)]">
-        {/* Pestaña 1: Motos (33.33%) */}
+      {/* Contenedor Barra: Cápsula exterior redondeada con padding simétrico para que los botones mantengan bordes redondeados */}
+      <div className="relative grid grid-cols-3 items-center h-14 sm:h-16 w-[340px] sm:w-[385px] max-w-[95vw] p-1 bg-white border border-slate-200/90 rounded-full shadow-[0_16px_45px_rgba(15,23,42,0.2)]">
+        {/* Pestaña 1: Motos (33.33%) con botón y fondo redondeado */}
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'motos'}
           onClick={() => onTabChange('motos')}
-          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-1.5 sm:gap-2 rounded-full text-xs sm:text-[13px] font-black tracking-tight transition-colors duration-200 cursor-pointer ${
+          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-2 rounded-full text-sm sm:text-base font-black tracking-tight transition-colors duration-200 cursor-pointer ${
             activeTab === 'motos'
               ? 'text-white'
               : 'text-slate-600 hover:text-slate-900'
@@ -42,14 +42,14 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           {activeTab === 'motos' && (
             <motion.div
               layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-sm"
-              transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+              className="absolute inset-0 bg-slate-950 rounded-full shadow-md"
+              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
             />
           )}
 
-          <span className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-2">
+          <span className="relative z-10 flex items-center justify-center gap-2">
             <Bike
-              className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${
+              className={`w-5 h-5 sm:w-5.5 sm:h-5.5 ${
                 activeTab === 'motos'
                   ? 'text-white stroke-[2.5]'
                   : 'text-slate-600 stroke-2'
@@ -60,20 +60,20 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 
           {/* Indicador de viaje activo */}
           {hasActiveRide && (
-            <span className="absolute top-2 right-2.5 z-20 flex h-2 w-2">
+            <span className="absolute top-2.5 right-3 z-20 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 ring-white" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
             </span>
           )}
         </button>
 
-        {/* Pestaña 2: Comida (33.33%) */}
+        {/* Pestaña 2: Comida (33.33%) con botón y fondo redondeado */}
         <button
           type="button"
           role="tab"
           aria-selected={isComidaActive}
           onClick={() => onTabChange('domicilios')}
-          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-1.5 sm:gap-2 rounded-full text-xs sm:text-[13px] font-black tracking-tight transition-colors duration-200 cursor-pointer ${
+          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-2 rounded-full text-sm sm:text-base font-black tracking-tight transition-colors duration-200 cursor-pointer ${
             isComidaActive
               ? 'text-white'
               : 'text-slate-600 hover:text-slate-900'
@@ -82,14 +82,14 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           {isComidaActive && (
             <motion.div
               layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-sm"
-              transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+              className="absolute inset-0 bg-slate-950 rounded-full shadow-md"
+              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
             />
           )}
 
-          <span className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-2">
+          <span className="relative z-10 flex items-center justify-center gap-2">
             <UtensilsCrossed
-              className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${
+              className={`w-5 h-5 sm:w-5.5 sm:h-5.5 ${
                 isComidaActive
                   ? 'text-white stroke-[2.5]'
                   : 'text-slate-600 stroke-2'
@@ -100,20 +100,20 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 
           {/* Indicador de pedido activo */}
           {hasActiveDelivery && (
-            <span className="absolute top-2 right-2.5 z-20 flex h-2 w-2">
+            <span className="absolute top-2.5 right-3 z-20 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 ring-white" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
             </span>
           )}
         </button>
 
-        {/* Pestaña 3: Carros (33.33%) */}
+        {/* Pestaña 3: Carros (33.33%) con botón y fondo redondeado */}
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'carros'}
           onClick={() => onTabChange('carros')}
-          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-1.5 sm:gap-2 rounded-full text-xs sm:text-[13px] font-black tracking-tight transition-colors duration-200 cursor-pointer ${
+          className={`tap relative z-10 h-full w-full flex items-center justify-center gap-2 rounded-full text-sm sm:text-base font-black tracking-tight transition-colors duration-200 cursor-pointer ${
             activeTab === 'carros'
               ? 'text-white'
               : 'text-slate-600 hover:text-slate-900'
@@ -122,14 +122,14 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           {activeTab === 'carros' && (
             <motion.div
               layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-sm"
-              transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+              className="absolute inset-0 bg-slate-950 rounded-full shadow-md"
+              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
             />
           )}
 
-          <span className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-2">
+          <span className="relative z-10 flex items-center justify-center gap-2">
             <CarFront
-              className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${
+              className={`w-5 h-5 sm:w-5.5 sm:h-5.5 ${
                 activeTab === 'carros'
                   ? 'text-white stroke-[2.5]'
                   : 'text-slate-600 stroke-2'
