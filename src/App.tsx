@@ -21,6 +21,7 @@ import { useAppPermissions } from "./hooks/useAppPermissions";
 import { BottomNavBar } from "./components/BottomNavBar";
 import { DomiciliosView } from "./components/DomiciliosView";
 import { CarrosView } from "./components/CarrosView";
+import { EntregasView } from "./components/EntregasView";
 
 import {
   Menu,
@@ -69,7 +70,7 @@ import {
   Shield,
 } from "lucide-react";
 
-type Mode = "ride" | "food" | "cars";
+type Mode = "ride" | "food" | "cars" | "delivery";
 type FoodCategory = "comida" | "tiendas" | "envios";
 type SheetSnap = "full" | "mid" | "peek";
 
@@ -4850,14 +4851,33 @@ function CustomerView() {
           />
         )}
 
+        {/* VISTA INDEPENDIENTE DE ENTREGAS (ENVÍOS DE PAQUETES Y MENSAJERÍA) */}
+        {mode === "delivery" && (
+          <EntregasView
+            isDarkMode={isDarkMode}
+            onOpenMenu={() => setDrawerOpen(true)}
+            showToast={showToast}
+          />
+        )}
+
         {/* BARRA DE NAVEGACIÓN INFERIOR FLOTANTE TIPO PÍLDORA BLANCA */}
         <BottomNavBar
-          activeTab={mode === "food" ? "domicilios" : (mode === "cars" ? "carros" : "motos")}
+          activeTab={
+            mode === "food"
+              ? "domicilios"
+              : mode === "cars"
+              ? "carros"
+              : mode === "delivery"
+              ? "entregas"
+              : "motos"
+          }
           onTabChange={(tab) => {
-            if (tab === "domicilios") {
+            if (tab === "domicilios" || tab === "comida") {
               handleModeChange("food");
             } else if (tab === "carros") {
               handleModeChange("cars");
+            } else if (tab === "entregas") {
+              handleModeChange("delivery");
             } else {
               setRideVehicle("moto");
               handleModeChange("ride");
