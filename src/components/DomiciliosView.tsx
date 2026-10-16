@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Search, X, Star, Plus, Store, Heart, Sparkles, ShoppingCart } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Search, X, Star, Plus, Store, Heart, Sparkles, ShoppingCart, Flame, Award } from 'lucide-react';
 import type { Dish, Merchant } from '../App';
 
 // Banners promocionales dinámicos de alto impacto visual
@@ -70,6 +70,31 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onOpenCart,
 }) => {
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
+  const bannerScrollRef = useRef<HTMLDivElement>(null);
+  const isInteractingRef = useRef(false);
+
+  // Auto-avance del carrusel de banners cada 3 segundos
+  useEffect(() => {
+    if (PROMO_BANNERS.length <= 1) return;
+
+    const interval = setInterval(() => {
+      if (isInteractingRef.current) return;
+      setActiveBannerIdx((prev) => {
+        const next = (prev + 1) % PROMO_BANNERS.length;
+        const container = bannerScrollRef.current;
+        if (container) {
+          const itemWidth = container.clientWidth * 0.88 + 12;
+          container.scrollTo({
+            left: next * itemWidth,
+            behavior: 'smooth',
+          });
+        }
+        return next;
+      });
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   const categories = [
     { id: 'todas', label: 'Todo' },
@@ -78,6 +103,20 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     { id: 'tiendas', label: 'Supermercados' },
     { id: 'guardadas', label: 'Favoritos' },
   ];
+
+  // Productos más vendidos (bestsellers o con mayor número de likes)
+  const bestSellers = useMemo(() => {
+    return dishes
+      .filter((d) => d.is_bestseller || (d.likes_count && d.likes_count > 250))
+      .slice(0, 8);
+  }, [dishes]);
+
+  // Top Restaurantes ordenados por rating (más de 4.7 estrellas)
+  const topMerchants = useMemo(() => {
+    return [...merchants]
+      .filter((m) => m.cat === 'comida')
+      .sort((a, b) => b.rating - a.rating);
+  }, [merchants]);
 
   // Filtrado de platos según categoría y búsqueda
   const filteredDishes = dishes.filter((dish) => {
@@ -95,6 +134,18 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   });
 
   const money = (n: number) => '$' + n.toLocaleString('es-CO');
+
+  const scrollToBanner = (idx: number) => {
+    setActiveBannerIdx(idx);
+    const container = bannerScrollRef.current;
+    if (container) {
+      const itemWidth = container.clientWidth * 0.88 + 12;
+      container.scrollTo({
+        left: idx * itemWidth,
+        behavior: 'smooth',
+      });
+    }
+  };
 
   return (
     <div
@@ -143,14 +194,40 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
       </div>
 
-      {/* 2. COMPONENTE DE BANNERS DESLIZABLES (CAROUSEL / HORIZONTAL SCROLL) */}
+      {/* 2. COMPONENTE DE BANNERS DESLIZABLES CON AUTO-PLAY CADA 3 SEGUNDOS */}
       {!foodSearch.trim() && (
-        <div className="mb-5">
-          <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1">
+        <div
+          className="mb-5"
+          onTouchStart={() => {
+            isInteractingRef.current = true;
+          }}
+          onTouchEnd={() => {
+            setTimeout(() => {
+              isInteractingRef.current = false;
+            }, 2000);
+          }}
+          onMouseEnter={() => {
+            isInteractingRef.current = true;
+          }}
+          onMouseLeave={() => {
+            isInteractingRef.current = false;
+          }}
+        >
+          <div
+            ref={bannerScrollRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const idx = Math.round(el.scrollLeft / (el.clientWidth * 0.88 + 12));
+              if (idx !== activeBannerIdx && idx >= 0 && idx < PROMO_BANNERS.length) {
+                setActiveBannerIdx(idx);
+              }
+            }}
+            className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1"
+          >
             {PROMO_BANNERS.map((banner, idx) => (
               <div
                 key={banner.id}
-                onClick={() => setActiveBannerIdx(idx)}
+                onClick={() => scrollToBanner(idx)}
                 className={`tap snap-center shrink-0 w-[88%] sm:w-[320px] rounded-3xl p-4.5 overflow-hidden relative shadow-lg cursor-pointer bg-gradient-to-br ${banner.bgGradient} text-white flex flex-col justify-between min-h-[145px] border border-slate-800`}
               >
                 <div className="relative z-10 max-w-[62%]">
@@ -179,17 +256,20 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             ))}
           </div>
 
-          {/* Indicadores de Banners con sombra suave (box-shadow) */}
+          {/* Indicadores de Banners con clic directo y sombra */}
           <div className="flex justify-center items-center gap-1.5 mt-2.5">
             {PROMO_BANNERS.map((_, i) => (
-              <span
+              <button
                 key={i}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
+                type="button"
+                onClick={() => scrollToBanner(i)}
+                aria-label={`Banner ${i + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                   activeBannerIdx === i
                     ? 'w-6 bg-emerald-500'
                     : isDarkMode
-                    ? 'w-2 bg-slate-600'
-                    : 'w-2 bg-slate-300'
+                    ? 'w-2 bg-slate-600 hover:bg-slate-500'
+                    : 'w-2 bg-slate-300 hover:bg-slate-400'
                 }`}
                 style={{
                   boxShadow: '0 1px 3px rgba(0, 0, 0, 0.22)',
@@ -225,24 +305,121 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         </div>
       </div>
 
-      {/* 4. SECCIÓN: RESTAURANTES Y TIENDAS DESTACADAS */}
-      {!foodSearch.trim() && (selectedCategory === 'todas' || selectedCategory === 'tiendas') && (
+      {/* 4. SECCIÓN: PRODUCTOS MÁS VENDIDOS (CARRUSEL HORIZONTAL ELEGANTE) */}
+      {!foodSearch.trim() && selectedCategory === 'todas' && bestSellers.length > 0 && (
         <div className="mb-6">
           <div className="flex items-center justify-between mb-3">
             <h2 className={`text-sm font-black uppercase tracking-wider flex items-center gap-1.5 ${
               isDarkMode ? 'text-white' : 'text-slate-900'
             }`}>
-              <Store className="w-4 h-4 text-emerald-500" />
-              <span>Locales Aliados</span>
+              <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
+              <span>Productos Más Vendidos</span>
             </h2>
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">
+              Top Ventas
+            </span>
           </div>
 
           <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-            {merchants.map((merchant) => (
+            {bestSellers.map((dish) => {
+              const qty = cartItems[dish.id] || 0;
+              const isLiked = !!likedDishes[dish.id];
+
+              return (
+                <div
+                  key={`bestseller-${dish.id}`}
+                  onClick={() => onSelectDish(dish)}
+                  className={`tap shrink-0 w-[170px] sm:w-[185px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
+                    isDarkMode
+                      ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    {/* Imagen del plato con badge flotante de favorito y etiqueta TOP */}
+                    <div className="relative h-28 rounded-xl overflow-hidden mb-2">
+                      <img src={dish.img} alt={dish.name} className="w-full h-full object-cover" />
+                      <span className="absolute top-1.5 left-1.5 bg-amber-500 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-0.5">
+                        <Flame className="w-2.5 h-2.5 fill-slate-950" /> TOP
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => onToggleLike(dish.id, e)}
+                        className={`tap absolute top-1.5 right-1.5 h-6.5 w-6.5 rounded-full shadow-sm border grid place-items-center cursor-pointer active:scale-90 transition-all z-10 ${
+                          isLiked
+                            ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-500'
+                            : 'bg-white/95 dark:bg-slate-900/90 border-slate-200/90 dark:border-slate-700 text-slate-500 hover:text-rose-500'
+                        }`}
+                        title={isLiked ? 'Quitar de favoritos' : 'Guardar en favoritos'}
+                      >
+                        <Heart
+                          className={`w-3.5 h-3.5 transition-colors ${
+                            isLiked ? 'fill-rose-500 text-rose-500' : 'stroke-[2.2]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <h4 className={`text-xs font-black truncate leading-tight ${
+                      isDarkMode ? 'text-white' : 'text-slate-900'
+                    }`}>
+                      {dish.name}
+                    </h4>
+                    <p className={`text-[10px] font-medium truncate mt-0.5 ${
+                      isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                    }`}>
+                      {dish.restaurant_name}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between mt-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                    <span className={`text-xs font-black ${
+                      isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
+                    }`}>
+                      {money(dish.price)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => onAddToCart(dish.id, dish.name, e)}
+                      className="tap relative h-7.5 w-7.5 rounded-lg bg-teal-600 hover:bg-teal-700 active:scale-90 text-white grid place-items-center shadow-xs cursor-pointer transition-all"
+                      title="Agregar al pedido"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      {qty > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 h-3.5 min-w-3.5 px-0.5 rounded-full bg-rose-500 text-white font-black text-[8px] grid place-items-center">
+                          {qty}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 5. SECCIÓN: TOP RESTAURANTES (RESTAURANTES MEJOR CALIFICADOS) */}
+      {!foodSearch.trim() && (selectedCategory === 'todas' || selectedCategory === 'comida_rapida' || selectedCategory === 'gourmet') && topMerchants.length > 0 && (
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className={`text-sm font-black uppercase tracking-wider flex items-center gap-1.5 ${
+              isDarkMode ? 'text-white' : 'text-slate-900'
+            }`}>
+              <Award className="w-4 h-4 text-emerald-500" />
+              <span>Top Restaurantes</span>
+            </h2>
+            <span className="text-[10px] font-bold text-slate-400 flex items-center gap-0.5">
+              Mejor valorados
+            </span>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            {topMerchants.map((merchant, rank) => (
               <div
                 key={merchant.id}
                 onClick={() => onSelectMerchant(merchant)}
-                className={`tap shrink-0 w-[160px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all ${
+                className={`tap shrink-0 w-[165px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all ${
                   isDarkMode
                     ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
                     : 'bg-white border-slate-200 hover:border-slate-300'
@@ -250,8 +427,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               >
                 <div className="relative h-24 rounded-xl overflow-hidden mb-2">
                   <img src={merchant.img} alt={merchant.name} className="w-full h-full object-cover" />
+                  <span className="absolute top-1.5 left-1.5 bg-slate-950/85 backdrop-blur-xs text-amber-400 font-black text-[9px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                    #{rank + 1}
+                  </span>
                   {merchant.promo && (
-                    <span className="absolute top-1.5 left-1.5 bg-emerald-500 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full">
+                    <span className="absolute bottom-1.5 left-1.5 bg-emerald-500 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full">
                       {merchant.promo}
                     </span>
                   )}
