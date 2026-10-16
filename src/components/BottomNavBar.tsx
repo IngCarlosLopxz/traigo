@@ -70,8 +70,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
       className="fixed left-0 right-0 z-40 select-none pointer-events-auto flex items-center justify-center px-4"
       style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
     >
-      {/* Contenedor Barra: 4 íconos distribuidos uniformemente con selector negro que ocupa todo el espacio y margen blanco mínimo */}
-      <div className="relative grid grid-cols-4 items-center w-full max-w-[320px] sm:max-w-[340px] h-[50px] sm:h-[54px] p-1 bg-white rounded-full border border-slate-200/80 shadow-[0_8px_24px_rgba(0,0,0,0.12)] gap-0.5 sm:gap-1">
+      {/* Contenedor Barra: 4 íconos con barra más ancha, selector negro alargado que ocupa todo el espacio */}
+      <div className="relative grid grid-cols-4 items-center w-[calc(100%-24px)] max-w-[380px] sm:max-w-[420px] h-[54px] sm:h-[58px] p-1.5 bg-white rounded-full border border-slate-200/80 shadow-[0_8px_24px_rgba(0,0,0,0.12)] gap-1">
         {tabs.map((tab) => {
           const IconComponent = tab.icon;
           return (
