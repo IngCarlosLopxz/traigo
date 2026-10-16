@@ -909,9 +909,13 @@ function CustomerView() {
   const [viewingCart, setViewingCart] = useState<boolean>(false);
   const [viewingDish, setViewingDish] = useState<Dish | null>(null);
   const [dishImageIndex, setDishImageIndex] = useState<number>(0);
+  const dishCarouselRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDishImageIndex(0);
+    if (dishCarouselRef.current) {
+      dishCarouselRef.current.scrollLeft = 0;
+    }
   }, [viewingDish?.id]);
 
   // Modal de chat en pantalla completa con el conductor o domiciliario
@@ -4372,77 +4376,95 @@ function CustomerView() {
                   }`} />
                 </div>
 
-                {/* Contenedor de la Imagen Grande con Swipe / Carrusel de Fotos si tiene múltiples fotos */}
+                {/* Contenedor de la Imagen Grande con Scroll Snap Nativo de Alta Fluidez */}
                 {(() => {
                   const dishImages = (viewingDish.images && viewingDish.images.length > 0)
                     ? viewingDish.images
                     : [viewingDish.img];
                   const hasMultipleImages = dishImages.length > 1;
 
+                  const scrollToImage = (idx: number) => {
+                    if (dishCarouselRef.current) {
+                      const containerWidth = dishCarouselRef.current.clientWidth;
+                      dishCarouselRef.current.scrollTo({
+                        left: idx * containerWidth,
+                        behavior: "smooth",
+                      });
+                      setDishImageIndex(idx);
+                    }
+                  };
+
                   return (
                     <div className={`relative w-full h-72 sm:h-80 md:h-84 overflow-hidden shrink-0 select-none ${
                       isDarkMode ? "bg-slate-900" : "bg-white"
                     }`}>
-                      {/* Carrusel Deslizable con Gestos Táctiles (Swipe hacia los lados con el dedo) */}
-                      <div className="w-full h-full relative overflow-hidden">
-                        <motion.div
-                          className="flex h-full w-full"
-                          animate={{ x: `-${dishImageIndex * 100}%` }}
-                          transition={{ type: "spring", stiffness: 350, damping: 32, mass: 0.8 }}
-                          drag={hasMultipleImages ? "x" : false}
-                          dragConstraints={{ left: 0, right: 0 }}
-                          dragElastic={0.25}
-                          onDragEnd={(_e, info) => {
-                            if (!hasMultipleImages) return;
-                            const swipeThreshold = 40;
-                            const velocityThreshold = 250;
-                            if ((info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) && dishImageIndex < dishImages.length - 1) {
-                              setDishImageIndex((prev) => prev + 1);
-                            } else if ((info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) && dishImageIndex > 0) {
-                              setDishImageIndex((prev) => prev - 1);
+                      {/* Contenedor de Scroll Snap Nativo (60fps en móvil, sin trabarse a la mitad) */}
+                      <div
+                        ref={dishCarouselRef}
+                        onScroll={(e) => {
+                          if (!hasMultipleImages) return;
+                          const el = e.currentTarget;
+                          if (el.clientWidth > 0) {
+                            const newIdx = Math.round(el.scrollLeft / el.clientWidth);
+                            if (newIdx !== dishImageIndex && newIdx >= 0 && newIdx < dishImages.length) {
+                              setDishImageIndex(newIdx);
                             }
-                          }}
-                        >
-                          {dishImages.map((imgSrc, idx) => (
-                            <div key={idx} className="w-full h-full shrink-0 relative">
-                              <img
-                                src={imgSrc}
-                                alt={`${viewingDish.name} - foto ${idx + 1}`}
-                                className="w-full h-full object-cover select-none pointer-events-none"
-                                style={{
-                                  maskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
-                                  WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
-                                }}
-                                draggable={false}
-                              />
-                            </div>
-                          ))}
-                        </motion.div>
+                          }
+                        }}
+                        className={`flex w-full h-full ${
+                          hasMultipleImages
+                            ? "overflow-x-auto snap-x snap-mandatory scroll-smooth touch-pan-x no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                            : "overflow-hidden"
+                        }`}
+                      >
+                        {dishImages.map((imgSrc, idx) => (
+                          <div
+                            key={idx}
+                            className="w-full h-full shrink-0 snap-center snap-always relative"
+                          >
+                            <img
+                              src={imgSrc}
+                              alt={`${viewingDish.name} - foto ${idx + 1}`}
+                              className="w-full h-full object-cover select-none pointer-events-none"
+                              style={{
+                                maskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                                WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                              }}
+                              draggable={false}
+                            />
+                          </div>
+                        ))}
                       </div>
 
-                      {/* Puntos Indicadores del Carrusel (Solo si tiene más de 1 foto) */}
+                      {/* Puntos Indicadores del Carrusel (Sincronizados en tiempo real) */}
                       {hasMultipleImages && (
-                        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/10 shadow-lg pointer-events-none">
+                        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/10 shadow-lg">
                           {dishImages.map((_, i) => (
-                            <span
+                            <button
                               key={i}
-                              className={`h-1.5 rounded-full transition-all duration-300 shadow-sm ${
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                scrollToImage(i);
+                              }}
+                              aria-label={`Ver foto ${i + 1}`}
+                              className={`h-1.5 rounded-full transition-all duration-300 shadow-sm cursor-pointer ${
                                 i === dishImageIndex
                                   ? "w-4 bg-emerald-400"
-                                  : "w-1.5 bg-white/60"
+                                  : "w-1.5 bg-white/60 hover:bg-white"
                               }`}
                             />
                           ))}
                         </div>
                       )}
 
-                      {/* Flechas táctiles para pasar fotos (Solo si tiene más de 1 foto) */}
+                      {/* Flechas de navegación rápida */}
                       {hasMultipleImages && dishImageIndex > 0 && (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setDishImageIndex((prev) => Math.max(0, prev - 1));
+                            scrollToImage(Math.max(0, dishImageIndex - 1));
                           }}
                           className="tap absolute left-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-slate-950/50 hover:bg-slate-950/75 backdrop-blur-md text-white grid place-items-center shadow-md active:scale-90 transition-all cursor-pointer border border-white/10"
                           aria-label="Foto anterior"
@@ -4456,7 +4478,7 @@ function CustomerView() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setDishImageIndex((prev) => Math.min(dishImages.length - 1, prev + 1));
+                            scrollToImage(Math.min(dishImages.length - 1, dishImageIndex + 1));
                           }}
                           className="tap absolute right-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-slate-950/50 hover:bg-slate-950/75 backdrop-blur-md text-white grid place-items-center shadow-md active:scale-90 transition-all cursor-pointer border border-white/10"
                           aria-label="Siguiente foto"
