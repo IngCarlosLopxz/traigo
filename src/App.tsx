@@ -1911,56 +1911,67 @@ function CustomerView() {
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
-        {/* ENCABEZADO FLOTANTE: BOTÓN DE 3 RAYAS ARRIBA A LA IZQUIERDA Y PEDIR MOTO CENTRADO */}
+        {/* ENCABEZADO FLOTANTE: FILA FLEX CON MENÚ A LA IZQUIERDA Y PEDIR MOTO A LA MISMA ALTURA */}
         <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) ARRIBA A LA IZQUIERDA */}
-          {mode === "ride" && (
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Abrir menú"
-              className="tap pointer-events-auto absolute left-3.5 top-[max(env(safe-area-inset-top),14px)] z-40 h-11 w-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center cursor-pointer active:scale-95 transition-all hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <Menu className="h-5 w-5 stroke-[2.2]" />
-            </button>
-          )}
-
-          <div className="flex justify-center pointer-events-auto max-w-md mx-auto w-full">
-            {/* Contenedor tipo Isla Dinámica que se expande con animación fluida de resorte */}
-            {mode === "ride" && confirmState !== "done" && (
-              <motion.div
-                layout
-                transition={{
-                  type: "spring",
-                  stiffness: 400,
-                  damping: 30,
-                  mass: 0.8,
-                }}
-                className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl border border-slate-800 bg-slate-950 text-white transition-colors ${
-                  confirmState === "loading" || isSelectingPax
-                    ? "w-full max-w-sm rounded-[28px] p-3"
-                    : "w-auto min-w-[210px] max-w-[270px] sm:max-w-[310px] rounded-full p-1"
-                }`}
+          <div className="flex items-center pointer-events-auto max-w-md mx-auto w-full gap-2.5">
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) A LA MISMA ALTURA */}
+            {mode === "ride" && (
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Abrir menú"
+                className="tap shrink-0 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center cursor-pointer active:scale-95 transition-all hover:bg-slate-50 dark:hover:bg-slate-800"
               >
-                <AnimatePresence mode="wait" initial={false}>
+                <Menu className="h-5 w-5 stroke-[2.2]" />
+              </button>
+            )}
+
+            {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO ALINEADA A LA MISMA ALTURA */}
+            {mode === "ride" && confirmState !== "done" && (
+              <div className="flex-1 min-w-0">
+                <motion.div
+                  layout
+                  transition={{
+                    type: "spring",
+                    stiffness: 260,
+                    damping: 24,
+                    mass: 0.8,
+                  }}
+                  className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl border border-slate-800/80 bg-slate-950 text-white will-change-[width,height,border-radius] w-full ${
+                    confirmState === "loading" || isSelectingPax
+                      ? "rounded-3xl p-3"
+                      : "rounded-full p-1"
+                  }`}
+                >
+                <AnimatePresence mode="popLayout" initial={false}>
                   {confirmState === "loading" ? (
                     <motion.div
                       key="loading"
                       initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ duration: 0.2 }}
-                      className="flex items-center justify-between gap-2 px-2 py-1"
+                      animate={{
+                        opacity: 1,
+                        scale: 1,
+                        transition: {
+                          opacity: { duration: 0.18, ease: "easeOut" },
+                          scale: { type: "spring", stiffness: 260, damping: 24, mass: 0.8 },
+                        },
+                      }}
+                      exit={{
+                        opacity: 0,
+                        scale: 0.95,
+                        transition: { duration: 0.1, ease: "easeOut" },
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2 py-1 select-none whitespace-nowrap"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <svg className="h-4 w-4 animate-spin text-white shrink-0" viewBox="0 0 24 24" fill="none">
                           <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".3" strokeWidth="3" />
                           <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                         </svg>
-                        <span className="text-xs font-black truncate text-white">
+                        <span className="text-xs font-black truncate text-white whitespace-nowrap">
                           Buscando {rideVehicle === "carro" ? "carro" : "moto"}…
                         </span>
-                        <span className="text-xs font-extrabold text-emerald-400 shrink-0">
+                        <span className="text-xs font-extrabold text-emerald-400 shrink-0 whitespace-nowrap">
                           · {money(rideVehicle === "carro" ? (passengers === "1" ? 14000 : passengers === "2" ? 16500 : 20000) : (passengers === "1" ? 10000 : passengers === "2" ? 12500 : 15000))}
                         </span>
                       </div>
@@ -1976,24 +1987,34 @@ function CustomerView() {
                   ) : isSelectingPax ? (
                     <motion.div
                       key="selecting"
-                      initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                      transition={{ duration: 0.2 }}
-                      className="space-y-2.5"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{
+                        opacity: 1,
+                        scale: 1,
+                        transition: {
+                          opacity: { duration: 0.18, ease: "easeOut" },
+                          scale: { type: "spring", stiffness: 260, damping: 24, mass: 0.8 },
+                        },
+                      }}
+                      exit={{
+                        opacity: 0,
+                        scale: 0.95,
+                        transition: { duration: 0.1, ease: "easeOut" },
+                      }}
+                      className="w-full space-y-2.5 select-none"
                     >
                       {/* Cabecera de selección con botón de cerrar */}
-                      <div className="flex items-center justify-between px-1">
-                        <div className="flex items-center gap-1.5 text-slate-200">
-                          <Users className="h-3.5 w-3.5 text-white" />
-                          <span className="text-xs font-black tracking-wide text-white">
+                      <div className="flex items-center justify-between px-1 gap-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 text-slate-200 min-w-0">
+                          <Users className="h-3.5 w-3.5 text-white shrink-0" />
+                          <span className="text-xs font-black tracking-wide text-white truncate">
                             ¿Cuántas personas viajan en {rideVehicle === "carro" ? "carro" : "moto"}?
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setIsSelectingPax(false)}
-                          className="tap p-1 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="tap p-1 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                           title="Cerrar"
                         >
                           <X className="h-3.5 w-3.5 text-white" />
@@ -2001,7 +2022,7 @@ function CustomerView() {
                       </div>
 
                       {/* Opciones de personas: al hacer clic pide el viaje directamente mostrando el precio a lo último */}
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-3 gap-2 w-full">
                         {[
                           { id: "1" as const, label: "1 persona", price: rideVehicle === "carro" ? 14000 : 10000 },
                           { id: "2" as const, label: "2 personas", price: rideVehicle === "carro" ? 16500 : 12500 },
@@ -2011,10 +2032,10 @@ function CustomerView() {
                             key={opt.id}
                             type="button"
                             onClick={() => handleConfirmClick(opt.id)}
-                            className="tap group flex flex-col items-center justify-center py-2.5 px-1.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all duration-200 cursor-pointer active:scale-95 shadow-sm"
+                            className="tap group flex flex-col items-center justify-center py-2.5 px-1.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm whitespace-nowrap"
                           >
-                            <span className="text-xs font-black text-white">{opt.label}</span>
-                            <span className="text-[11px] font-black text-emerald-400 mt-0.5">
+                            <span className="text-xs font-black text-white whitespace-nowrap">{opt.label}</span>
+                            <span className="text-[11px] font-black text-emerald-400 mt-0.5 whitespace-nowrap">
                               {money(opt.price)}
                             </span>
                           </button>
@@ -2025,23 +2046,33 @@ function CustomerView() {
                     <motion.div
                       key="collapsed"
                       initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ duration: 0.2 }}
-                      className="w-full flex justify-center"
+                      animate={{
+                        opacity: 1,
+                        scale: 1,
+                        transition: {
+                          opacity: { duration: 0.18, ease: "easeOut" },
+                          scale: { type: "spring", stiffness: 260, damping: 24, mass: 0.8 },
+                        },
+                      }}
+                      exit={{
+                        opacity: 0,
+                        scale: 0.95,
+                        transition: { duration: 0.1, ease: "easeOut" },
+                      }}
+                      className="w-full flex justify-center items-center whitespace-nowrap select-none"
                     >
                       <button
                         id="btn-confirm"
                         type="button"
                         onClick={() => setIsSelectingPax(true)}
-                        className="tap w-full h-12 px-8 min-w-[280px] rounded-full flex items-center justify-center gap-2.5 cursor-pointer transition-all duration-200 hover:bg-slate-900 active:scale-95 text-white"
+                        className="tap w-full h-11 sm:h-12 px-6 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 hover:bg-slate-900 active:scale-98 text-white whitespace-nowrap"
                       >
                         {rideVehicle === "carro" ? (
                           <CarFront className="h-4.5 w-4.5 text-white shrink-0" />
                         ) : (
                           <Bike className="h-4.5 w-4.5 text-white shrink-0" />
                         )}
-                        <span className="text-[14px] font-black tracking-wide">
+                        <span className="text-[14px] font-black tracking-wide whitespace-nowrap">
                           Pedir {rideVehicle === "carro" ? "Carro" : "Moto"}
                         </span>
                       </button>
@@ -2049,9 +2080,10 @@ function CustomerView() {
                   )}
                 </AnimatePresence>
               </motion.div>
-            )}
-          </div>
-        </header>
+            </div>
+          )}
+        </div>
+      </header>
 
         {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR Y ANIMACIÓN DE CARGA / CHECKMARK */}
         {mode === "ride" && (
