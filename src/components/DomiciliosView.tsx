@@ -12,7 +12,6 @@ import {
   Clock,
   Bike,
   RotateCcw,
-  Compass,
   ArrowRight,
   ChevronRight,
 } from 'lucide-react';
@@ -623,59 +622,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 3. CATEGORÍAS CON ÍCONO CIRCULAR EN SCROLL HORIZONTAL */}
-        {/* ======================================================== */}
-        <div>
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1">
-            {FOOD_CATEGORIES.map((cat) => {
-              const isSelected = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`tap shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all cursor-pointer min-w-[70px] ${
-                    isSelected ? 'scale-102' : 'opacity-80 hover:opacity-100'
-                  }`}
-                >
-                  {/* Círculo con Ícono SVG en diseño minimalista elegante */}
-                  <div
-                    className={`h-13 w-13 rounded-2xl grid place-items-center transition-all ${
-                      isSelected
-                        ? isDarkMode
-                          ? 'bg-emerald-500 text-slate-950 shadow-md ring-2 ring-emerald-400/40 ring-offset-2 ring-offset-slate-950'
-                          : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900/20 ring-offset-2 ring-offset-white'
-                        : isDarkMode
-                        ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
-                        : 'bg-white border border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
-                    }`}
-                  >
-                    {cat.renderIcon({
-                      className: `w-5 h-5 stroke-[2] transition-transform ${isSelected ? 'scale-110' : ''}`,
-                      isSelected,
-                    })}
-                  </div>
-                  <span
-                    className={`text-[11px] text-center whitespace-nowrap transition-colors ${
-                      isSelected
-                        ? isDarkMode
-                          ? 'text-emerald-400 font-black'
-                          : 'text-slate-950 font-black'
-                        : isDarkMode
-                        ? 'text-slate-400 font-semibold'
-                        : 'text-slate-600 font-semibold'
-                    }`}
-                  >
-                    {cat.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ======================================================== */}
-        {/* 4. PROMOCIONES: CARRUSEL DE BANNERS */}
+        {/* 2. PROMOCIONES: CARRUSEL DE BANNERS (ARRIBA) */}
         {/* ======================================================== */}
         {!foodSearch.trim() && (
           <div className="space-y-3">
@@ -776,7 +723,59 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 6. "PIDE DE NUEVO" (SOLO SI TIENE HISTORIAL) */}
+        {/* 3. CATEGORÍAS CON ÍCONO CIRCULAR (DEBAJO DE LOS BANNERS) */}
+        {/* ======================================================== */}
+        <div>
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1">
+            {FOOD_CATEGORIES.map((cat) => {
+              const isSelected = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => onSelectCategory(cat.id)}
+                  className={`tap shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all cursor-pointer min-w-[70px] ${
+                    isSelected ? 'scale-102' : 'opacity-80 hover:opacity-100'
+                  }`}
+                >
+                  {/* Círculo con Ícono SVG en diseño minimalista elegante */}
+                  <div
+                    className={`h-13 w-13 rounded-2xl grid place-items-center transition-all ${
+                      isSelected
+                        ? isDarkMode
+                          ? 'bg-emerald-500 text-slate-950 shadow-md ring-2 ring-emerald-400/40 ring-offset-2 ring-offset-slate-950'
+                          : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900/20 ring-offset-2 ring-offset-white'
+                        : isDarkMode
+                        ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                        : 'bg-white border border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
+                    }`}
+                  >
+                    {cat.renderIcon({
+                      className: `w-5 h-5 stroke-[2] transition-transform ${isSelected ? 'scale-110' : ''}`,
+                      isSelected,
+                    })}
+                  </div>
+                  <span
+                    className={`text-[11px] text-center whitespace-nowrap transition-colors ${
+                      isSelected
+                        ? isDarkMode
+                          ? 'text-emerald-400 font-black'
+                          : 'text-slate-950 font-black'
+                        : isDarkMode
+                        ? 'text-slate-400 font-semibold'
+                        : 'text-slate-600 font-semibold'
+                    }`}
+                  >
+                    {cat.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ======================================================== */}
+        {/* 4. "PIDE DE NUEVO" (SOLO SI TIENE HISTORIAL) */}
         {/* ======================================================== */}
         {previousOrders.length > 0 && !foodSearch.trim() && (
           <div>
@@ -834,15 +833,15 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 7. "CERCA DE TI · 20–30 MIN" (TARJETAS DE RESTAURANTES) */}
+        {/* 5. "RESTAURANTES MÁS UTILIZADOS" (TOP VENTAS Y POPULARES) */}
         {/* ======================================================== */}
         {nearbyRestaurants.length > 0 && (
           <div>
             <SectionHeader
-              title="Cerca de ti · 20–30 min"
-              subtitle="Restaurantes locales con entrega rápida garantizada"
-              icon={<Compass className="w-4 h-4 text-emerald-500" />}
-              badge="RÁPIDO"
+              title="Restaurantes más utilizados"
+              subtitle="Los favoritos con mayor volumen de pedidos y entregas en tu zona"
+              icon={<Flame className="w-4 h-4 text-emerald-500" />}
+              badge="MÁS PEDIDOS"
               isDarkMode={isDarkMode}
             />
 
