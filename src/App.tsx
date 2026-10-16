@@ -23,6 +23,7 @@ import { DomiciliosView } from "./components/DomiciliosView";
 import { CarrosView } from "./components/CarrosView";
 
 import {
+  Menu,
   CarFront,
   UtensilsCrossed,
   Store,
@@ -1910,9 +1911,21 @@ function CustomerView() {
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
-        {/* ENCABEZADO FLOTANTE: DIV DE PEDIR VIAJE COMPACTO ARRIBA */}
+        {/* ENCABEZADO FLOTANTE: BOTÓN DE 3 RAYAS ARRIBA Y DIV DE PEDIR MOTO */}
         <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          <div className="flex flex-col items-center pointer-events-auto max-w-md mx-auto w-full">
+          <div className="flex flex-col items-center pointer-events-auto max-w-md mx-auto w-full gap-2">
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) ARRIBA DE PEDIR MOTO */}
+            {mode === "ride" && (
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Abrir menú"
+                className="tap h-11 w-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center cursor-pointer active:scale-95 transition-all hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Menu className="h-5 w-5 stroke-[2.2]" />
+              </button>
+            )}
+
             {/* Contenedor tipo Isla Dinámica que se expande con animación fluida de resorte */}
             {mode === "ride" && confirmState !== "done" && (
               <motion.div
@@ -4443,7 +4456,6 @@ function CustomerView() {
             } else {
               setRideVehicle("moto");
               handleModeChange("ride");
-              showToast("🛵 Servicio de Motos seleccionado");
             }
           }}
           onOpenMenu={() => setDrawerOpen(true)}
