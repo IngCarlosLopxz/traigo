@@ -2197,7 +2197,7 @@ function CustomerView() {
                     transition={{
                       type: "spring",
                       stiffness: 280,
-                      damping: 20,
+                      damping: 36,
                       mass: 0.8,
                     }}
                     className="shrink-0 bg-transparent rounded-full"
@@ -2226,9 +2226,9 @@ function CustomerView() {
                   layout
                   transition={{
                     type: "spring",
-                    stiffness: 280,
+                    stiffness: 240,
                     damping: 26,
-                    mass: 0.8,
+                    mass: 0.9,
                   }}
                   className={`overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.55)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full rounded-[24px] ${
                     confirmState === "loading" || isSelectingPax
@@ -2240,19 +2240,19 @@ function CustomerView() {
                   {confirmState === "loading" ? (
                     <motion.div
                       key="loading"
-                      initial={{ opacity: 0, scale: 0.94 }}
+                      initial={{ opacity: 0, scale: 0.95 }}
                       animate={{
                         opacity: 1,
                         scale: 1,
                         transition: {
-                          opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
-                          scale: { type: "spring", stiffness: 280, damping: 26 },
+                          opacity: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
+                          scale: { type: "spring", stiffness: 240, damping: 26 },
                         },
                       }}
                       exit={{
                         opacity: 0,
-                        scale: 0.94,
-                        transition: { duration: 0.12, ease: [0.16, 1, 0.3, 1] },
+                        scale: 0.95,
+                        transition: { duration: 0.14, ease: [0.16, 1, 0.3, 1] },
                       }}
                       className="w-full flex items-center justify-between gap-2 px-2 py-1 select-none whitespace-nowrap"
                     >
@@ -2280,19 +2280,19 @@ function CustomerView() {
                   ) : isSelectingPax ? (
                     <motion.div
                       key="selecting"
-                      initial={{ opacity: 0, scale: 0.94 }}
+                      initial={{ opacity: 0, scale: 0.95 }}
                       animate={{
                         opacity: 1,
                         scale: 1,
                         transition: {
-                          opacity: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
-                          scale: { type: "spring", stiffness: 280, damping: 26 },
+                          opacity: { duration: 0.22, ease: [0.16, 1, 0.3, 1] },
+                          scale: { type: "spring", stiffness: 240, damping: 26 },
                         },
                       }}
                       exit={{
                         opacity: 0,
-                        scale: 0.94,
-                        transition: { duration: 0.12, ease: [0.16, 1, 0.3, 1] },
+                        scale: 0.95,
+                        transition: { duration: 0.14, ease: [0.16, 1, 0.3, 1] },
                       }}
                       className="w-full space-y-3 select-none"
                     >
@@ -2338,19 +2338,19 @@ function CustomerView() {
                   ) : (
                     <motion.div
                       key="collapsed"
-                      initial={{ opacity: 0, scale: 0.94 }}
+                      initial={{ opacity: 0, scale: 0.95 }}
                       animate={{
                         opacity: 1,
                         scale: 1,
                         transition: {
-                          opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
-                          scale: { type: "spring", stiffness: 280, damping: 26 },
+                          opacity: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
+                          scale: { type: "spring", stiffness: 240, damping: 26 },
                         },
                       }}
                       exit={{
                         opacity: 0,
-                        scale: 0.94,
-                        transition: { duration: 0.1, ease: [0.16, 1, 0.3, 1] },
+                        scale: 0.95,
+                        transition: { duration: 0.12, ease: [0.16, 1, 0.3, 1] },
                       }}
                       className="w-full h-full flex justify-center items-center whitespace-nowrap select-none"
                     >
@@ -2385,7 +2385,7 @@ function CustomerView() {
                   transition={{
                     type: "spring",
                     stiffness: 280,
-                    damping: 20,
+                    damping: 36,
                     mass: 0.8,
                   }}
                   className="shrink-0 bg-transparent rounded-full ml-2.5"
@@ -3679,7 +3679,7 @@ function CustomerView() {
                 transition={{
                   type: "spring",
                   stiffness: 280,
-                  damping: 20,
+                  damping: 36,
                   mass: 0.8,
                 }}
                 className={`drawer fixed inset-0 w-screen w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer ${

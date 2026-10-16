@@ -432,7 +432,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           transition={{
             type: "spring",
             stiffness: 280,
-            damping: 20,
+            damping: 36,
             mass: 0.8,
           }}
           className={`fixed inset-0 w-screen w-full h-full z-50 flex flex-col select-none overflow-hidden gpu-layer ${
