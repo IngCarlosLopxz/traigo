@@ -428,21 +428,25 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       {isOpen && (
         <motion.div
           key="customer-messages-modal-window"
-          initial={{ opacity: 0, scale: 0.96 }}
+          style={{
+            transformOrigin: 'calc(100% - 36px) 36px',
+          }}
+          initial={{ opacity: 0, scale: 0.15 }}
           animate={{
             opacity: 1,
             scale: 1,
             transition: {
               type: 'spring',
-              stiffness: 380,
-              damping: 30,
+              stiffness: 350,
+              damping: 28,
+              mass: 0.8,
             },
           }}
           exit={{
             opacity: 0,
-            scale: 0.96,
+            scale: 0.15,
             transition: {
-              duration: 0.16,
+              duration: 0.2,
               ease: [0.32, 0.72, 0, 1],
             },
           }}

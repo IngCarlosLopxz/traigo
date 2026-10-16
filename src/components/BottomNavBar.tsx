@@ -104,13 +104,18 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                 item.isActive ? 'text-white' : 'text-gray-500 hover:text-black'
               }`}
             >
-              {/* Píldora negra activa sólida con transición animada de solo posición para no distorsionar */}
+              {/* Píldora negra activa sólida con transición animada suave y puramente horizontal */}
               {item.isActive && (
                 <motion.div
                   layoutId="active-pill"
                   layout="position"
-                  className="absolute inset-0 bg-black rounded-full"
-                  transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                  className="absolute inset-0 bg-black rounded-full pointer-events-none"
+                  transition={{
+                    type: 'spring',
+                    stiffness: 400,
+                    damping: 32,
+                    mass: 0.8,
+                  }}
                 />
               )}
 

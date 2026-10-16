@@ -2186,17 +2186,8 @@ function CustomerView() {
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
         {/* ENCABEZADO FLOTANTE: ALINEACIÓN PERFECTA Y MORPHING COMPARTIDO */}
-        <header className="absolute top-0 inset-x-0 z-30 px-3 sm:px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          <motion.div
-            layout
-            transition={{
-              type: "spring",
-              stiffness: 280,
-              damping: 26,
-              mass: 0.8,
-            }}
-            className="flex items-start pointer-events-auto w-full max-w-lg mx-auto"
-          >
+        <header className="absolute top-0 inset-x-0 z-30 px-3 sm:px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none bg-transparent">
+          <div className="flex items-start pointer-events-auto w-full max-w-lg mx-auto bg-transparent">
             {/* BOTÓN DE LAS 3 RAYAS (MENÚ DE USUARIO) */}
             {mode === "ride" && (
               <AnimatePresence initial={false}>
@@ -2211,7 +2202,7 @@ function CustomerView() {
                       damping: 26,
                       mass: 0.8,
                     }}
-                    className="shrink-0 overflow-hidden"
+                    className="shrink-0 bg-transparent"
                   >
                     <button
                       type="button"
@@ -2401,7 +2392,7 @@ function CustomerView() {
                     damping: 26,
                     mass: 0.8,
                   }}
-                  className="shrink-0 overflow-hidden"
+                  className="shrink-0 bg-transparent"
                 >
                   <button
                     type="button"
@@ -2426,7 +2417,7 @@ function CustomerView() {
               )}
             </AnimatePresence>
           )}
-        </motion.div>
+        </div>
       </header>
 
         {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR Y ANIMACIÓN DE CARGA / CHECKMARK */}
@@ -3688,21 +3679,25 @@ function CustomerView() {
               <motion.aside
                 key="drawer-panel"
                 id="drawer"
-                initial={{ opacity: 0, scale: 0.96 }}
+                style={{
+                  transformOrigin: "36px 36px",
+                }}
+                initial={{ opacity: 0, scale: 0.15 }}
                 animate={{
                   opacity: 1,
                   scale: 1,
                   transition: {
                     type: "spring",
-                    stiffness: 380,
-                    damping: 30,
+                    stiffness: 350,
+                    damping: 28,
+                    mass: 0.8,
                   },
                 }}
                 exit={{
                   opacity: 0,
-                  scale: 0.96,
+                  scale: 0.15,
                   transition: {
-                    duration: 0.16,
+                    duration: 0.2,
                     ease: [0.32, 0.72, 0, 1],
                   },
                 }}
