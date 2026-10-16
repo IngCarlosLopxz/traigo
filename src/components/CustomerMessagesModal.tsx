@@ -427,27 +427,29 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          layoutId="customer-messages-panel"
           key="customer-messages-modal-window"
-          transition={{
-            type: 'spring',
-            stiffness: 300,
-            damping: 30,
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{
+            opacity: 1,
+            scale: 1,
+            transition: {
+              type: 'spring',
+              stiffness: 380,
+              damping: 30,
+            },
           }}
-          style={{
-            borderRadius: 28,
+          exit={{
+            opacity: 0,
+            scale: 0.96,
+            transition: {
+              duration: 0.16,
+              ease: [0.32, 0.72, 0, 1],
+            },
           }}
-          className={`fixed inset-2 sm:inset-4 md:inset-auto md:top-4 md:right-4 md:w-[440px] md:h-[calc(100vh-32px)] z-50 flex flex-col select-none overflow-hidden gpu-layer shadow-2xl border ${
-            isDarkMode ? 'dark bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-100 text-slate-900'
+          className={`fixed inset-0 w-screen w-full h-full z-50 flex flex-col select-none overflow-hidden gpu-layer ${
+            isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
           }`}
         >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="flex-1 flex flex-col min-h-0 overflow-hidden"
-          >
       {/* ======================================================== */}
       {/* VISTA A: DETALLE DEL CHAT CON UN CONDUCTOR ESPECÍFICO */}
       {/* ======================================================== */}
@@ -888,7 +890,6 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           )}
         </div>
       )}
-            </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

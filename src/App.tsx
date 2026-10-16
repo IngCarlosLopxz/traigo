@@ -2197,16 +2197,14 @@ function CustomerView() {
             }}
             className="flex items-center pointer-events-auto max-w-md mx-auto w-full"
           >
-            {/* BOTÓN DE LAS 3 RAYAS (MENÚ DE USUARIO) CON SHARED LAYOUT MORPHING */}
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ DE USUARIO) */}
             {mode === "ride" && (
               <div
                 className="shrink-0 mr-2.5 relative"
                 style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
               >
-                {!drawerOpen && !isSelectingPax && confirmState !== "loading" && (
-                  <motion.button
-                    layoutId="user-menu-panel"
-                    key="header-menu-button"
+                {!isSelectingPax && confirmState !== "loading" && (
+                  <button
                     type="button"
                     onClick={() => setDrawerOpen(true)}
                     aria-label="Abrir menú de usuario"
@@ -2217,12 +2215,6 @@ function CustomerView() {
                       height: 48,
                       minHeight: 48,
                       maxHeight: 48,
-                      borderRadius: 24,
-                    }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 300,
-                      damping: 30,
                     }}
                     className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto ${
                       isDarkMode
@@ -2231,7 +2223,7 @@ function CustomerView() {
                     }`}
                   >
                     <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
-                  </motion.button>
+                  </button>
                 )}
               </div>
             )}
@@ -2392,16 +2384,14 @@ function CustomerView() {
             </div>
           )}
 
-          {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR CON SHARED LAYOUT MORPHING */}
+          {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
           {mode === "ride" && (
             <div
               className="shrink-0 ml-2.5 relative"
               style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
             >
-              {!messagesModalOpen && !isSelectingPax && confirmState !== "loading" && (
-                <motion.button
-                  layoutId="customer-messages-panel"
-                  key="header-messages-button"
+              {!isSelectingPax && confirmState !== "loading" && (
+                <button
                   type="button"
                   onClick={() => setMessagesModalOpen(true)}
                   aria-label="Mensajes y llamadas"
@@ -2413,12 +2403,6 @@ function CustomerView() {
                     height: 48,
                     minHeight: 48,
                     maxHeight: 48,
-                    borderRadius: 24,
-                  }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 300,
-                    damping: 30,
                   }}
                   className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative pointer-events-auto ${
                     isDarkMode
@@ -2433,7 +2417,7 @@ function CustomerView() {
                       <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
                     </span>
                   )}
-                </motion.button>
+                </button>
               )}
             </div>
           )}
@@ -3697,28 +3681,30 @@ function CustomerView() {
               />
 
               <motion.aside
-                layoutId="user-menu-panel"
                 key="drawer-panel"
                 id="drawer"
-                transition={{
-                  type: "spring",
-                  stiffness: 300,
-                  damping: 30,
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{
+                  opacity: 1,
+                  scale: 1,
+                  transition: {
+                    type: "spring",
+                    stiffness: 380,
+                    damping: 30,
+                  },
                 }}
-                style={{
-                  borderRadius: 28,
+                exit={{
+                  opacity: 0,
+                  scale: 0.96,
+                  transition: {
+                    duration: 0.16,
+                    ease: [0.32, 0.72, 0, 1],
+                  },
                 }}
-                className={`drawer fixed inset-2 sm:inset-4 md:inset-auto md:top-4 md:left-4 md:w-[420px] md:h-[calc(100vh-32px)] z-[60] flex flex-col p-5 sm:p-6 pt-[max(env(safe-area-inset-top),18px)] shadow-2xl border overflow-hidden gpu-layer ${
-                  isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-900"
+                className={`drawer fixed inset-0 w-screen w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer ${
+                  isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
                 }`}
               >
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar"
-                >
           {activeDrawerView ? (
             /* VISTA DETALLADA DENTRO DEL DRAWER */
             <div className="flex-1 flex flex-col fade-in">
@@ -4529,8 +4515,7 @@ function CustomerView() {
               </button>
             </>
           )}
-                  </motion.div>
-                </motion.aside>
+              </motion.aside>
             </>
           )}
         </AnimatePresence>

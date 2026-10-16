@@ -104,22 +104,25 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                 item.isActive ? 'text-white' : 'text-gray-500 hover:text-black'
               }`}
             >
-              {/* Píldora negra activa sólida con transición animada suave */}
+              {/* Píldora negra activa sólida con transición animada de solo posición para no distorsionar */}
               {item.isActive && (
                 <motion.div
                   layoutId="active-pill"
+                  layout="position"
                   className="absolute inset-0 bg-black rounded-full"
-                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                  transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                 />
               )}
 
-              {/* Ícono centrado */}
-              <Icon
-                className={`relative z-10 w-5 h-5 shrink-0 transition-colors duration-200 ${
-                  item.isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'
-                }`}
-                aria-hidden="true"
-              />
+              {/* Ícono centrado con flex-shrink-0 estricto para evitar cualquier deformación */}
+              <div className="relative z-10 w-5 h-5 flex-shrink-0 shrink-0 flex items-center justify-center pointer-events-none">
+                <Icon
+                  className={`w-5 h-5 flex-shrink-0 shrink-0 transition-colors duration-200 ${
+                    item.isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'
+                  }`}
+                  aria-hidden="true"
+                />
+              </div>
 
               {/* Indicador sutil de servicio activo si aplica */}
               {item.hasDot && (
