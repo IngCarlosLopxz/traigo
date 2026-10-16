@@ -2197,38 +2197,43 @@ function CustomerView() {
             }}
             className="flex items-center pointer-events-auto max-w-md mx-auto w-full"
           >
-            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) CON DIMENSIONES FIJAS 48x48px (NUNCA SE APLASTA) */}
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ DE USUARIO) CON SHARED LAYOUT MORPHING */}
             {mode === "ride" && (
-              <AnimatePresence mode="popLayout" initial={false}>
-                {!isSelectingPax && confirmState !== "loading" && (
-                  <motion.div
-                    layout
-                    key="header-menu-container"
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
+              <div
+                className="shrink-0 mr-2.5 relative"
+                style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
+              >
+                {!drawerOpen && !isSelectingPax && confirmState !== "loading" && (
+                  <motion.button
+                    layoutId="user-menu-panel"
+                    key="header-menu-button"
+                    type="button"
+                    onClick={() => setDrawerOpen(true)}
+                    aria-label="Abrir menú de usuario"
+                    style={{
+                      width: 48,
+                      minWidth: 48,
+                      maxWidth: 48,
+                      height: 48,
+                      minHeight: 48,
+                      maxHeight: 48,
+                      borderRadius: 24,
+                    }}
                     transition={{
                       type: "spring",
-                      stiffness: 260,
-                      damping: 24,
-                      mass: 0.8,
-                      opacity: { duration: 0.12 },
+                      stiffness: 300,
+                      damping: 30,
                     }}
-                    className="shrink-0 mr-2.5"
-                    style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
+                    className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto ${
+                      isDarkMode
+                        ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
+                        : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setDrawerOpen(true)}
-                      aria-label="Abrir menú"
-                      style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
-                      className="tap w-12 h-12 shrink-0 aspect-square rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
-                    </button>
-                  </motion.div>
+                    <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
+                  </motion.button>
                 )}
-              </AnimatePresence>
+              </div>
             )}
 
             {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO (MISMA ALTURA 48px AL COLAPSAR) */}
@@ -2387,45 +2392,50 @@ function CustomerView() {
             </div>
           )}
 
-          {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
+          {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR CON SHARED LAYOUT MORPHING */}
           {mode === "ride" && (
-            <AnimatePresence mode="popLayout" initial={false}>
-              {!isSelectingPax && confirmState !== "loading" && (
-                <motion.div
-                  layout
-                  key="header-messages-container"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
+            <div
+              className="shrink-0 ml-2.5 relative"
+              style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
+            >
+              {!messagesModalOpen && !isSelectingPax && confirmState !== "loading" && (
+                <motion.button
+                  layoutId="customer-messages-panel"
+                  key="header-messages-button"
+                  type="button"
+                  onClick={() => setMessagesModalOpen(true)}
+                  aria-label="Mensajes y llamadas"
+                  title="Mensajes y llamadas con conductores"
+                  style={{
+                    width: 48,
+                    minWidth: 48,
+                    maxWidth: 48,
+                    height: 48,
+                    minHeight: 48,
+                    maxHeight: 48,
+                    borderRadius: 24,
+                  }}
                   transition={{
                     type: "spring",
-                    stiffness: 260,
-                    damping: 24,
-                    mass: 0.8,
-                    opacity: { duration: 0.12 },
+                    stiffness: 300,
+                    damping: 30,
                   }}
-                  className="shrink-0 ml-2.5"
-                  style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
+                  className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative pointer-events-auto ${
+                    isDarkMode
+                      ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
+                      : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
+                  }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setMessagesModalOpen(true)}
-                    aria-label="Mensajes y llamadas"
-                    title="Mensajes y llamadas con conductores"
-                    style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
-                    className="tap w-12 h-12 shrink-0 aspect-square rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 relative"
-                  >
-                    <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
-                    {confirmState === "done" && (
-                      <span className="absolute top-2.5 right-2.5 flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
-                      </span>
-                    )}
-                  </button>
-                </motion.div>
+                  <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
+                  {confirmState === "done" && (
+                    <span className="absolute top-2.5 right-2.5 flex h-2.5 w-2.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
+                    </span>
+                  )}
+                </motion.button>
               )}
-            </AnimatePresence>
+            </div>
           )}
         </motion.div>
       </header>
@@ -3687,36 +3697,28 @@ function CustomerView() {
               />
 
               <motion.aside
+                layoutId="user-menu-panel"
                 key="drawer-panel"
                 id="drawer"
-                initial={{
-                  opacity: 0,
-                  scale: 0.08,
-                  borderRadius: "24px",
-                }}
-                animate={{
-                  opacity: 1,
-                  scale: 1,
-                  borderRadius: "0px",
-                }}
-                exit={{
-                  opacity: 0,
-                  scale: 0.08,
-                  borderRadius: "24px",
-                }}
                 transition={{
                   type: "spring",
                   stiffness: 300,
                   damping: 30,
-                  opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
                 }}
                 style={{
-                  transformOrigin: "40px 40px",
+                  borderRadius: 28,
                 }}
-                className={`drawer fixed inset-0 w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer ${
-                  isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
+                className={`drawer fixed inset-2 sm:inset-4 md:inset-auto md:top-4 md:left-4 md:w-[420px] md:h-[calc(100vh-32px)] z-[60] flex flex-col p-5 sm:p-6 pt-[max(env(safe-area-inset-top),18px)] shadow-2xl border overflow-hidden gpu-layer ${
+                  isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-900"
                 }`}
               >
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar"
+                >
           {activeDrawerView ? (
             /* VISTA DETALLADA DENTRO DEL DRAWER */
             <div className="flex-1 flex flex-col fade-in">
@@ -4527,7 +4529,8 @@ function CustomerView() {
               </button>
             </>
           )}
-              </motion.aside>
+                  </motion.div>
+                </motion.aside>
             </>
           )}
         </AnimatePresence>
