@@ -428,24 +428,12 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       {isOpen && (
         <motion.div
           key="customer-messages-modal-window"
-          initial={{ clipPath: 'circle(0% at calc(100% - 36px) 36px)', opacity: 0 }}
-          animate={{
-            clipPath: 'circle(150% at calc(100% - 36px) 36px)',
-            opacity: 1,
-            transition: {
-              type: 'spring',
-              stiffness: 350,
-              damping: 28,
-              mass: 0.8,
-            },
-          }}
-          exit={{
-            clipPath: 'circle(0% at calc(100% - 36px) 36px)',
-            opacity: 0,
-            transition: {
-              duration: 0.22,
-              ease: [0.32, 0.72, 0, 1],
-            },
+          layoutId="messages-modal-shared"
+          transition={{
+            type: "spring",
+            stiffness: 280,
+            damping: 20,
+            mass: 0.8,
           }}
           className={`fixed inset-0 w-screen w-full h-full z-50 flex flex-col select-none overflow-hidden gpu-layer ${
             isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'

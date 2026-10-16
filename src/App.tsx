@@ -2191,24 +2191,22 @@ function CustomerView() {
             {/* BOTÓN DE LAS 3 RAYAS (MENÚ DE USUARIO) */}
             {mode === "ride" && (
               <AnimatePresence initial={false}>
-                {!isSelectingPax && confirmState !== "loading" && (
+                {!drawerOpen && !isSelectingPax && confirmState !== "loading" && (
                   <motion.div
-                    initial={{ width: 0, opacity: 0, scale: 0.8, marginRight: 0 }}
-                    animate={{ width: 48, opacity: 1, scale: 1, marginRight: 10 }}
-                    exit={{ width: 0, opacity: 0, scale: 0.8, marginRight: 0 }}
+                    layoutId="menu-drawer-shared"
                     transition={{
                       type: "spring",
                       stiffness: 280,
-                      damping: 26,
+                      damping: 20,
                       mass: 0.8,
                     }}
-                    className="shrink-0 bg-transparent"
+                    className="shrink-0 bg-transparent rounded-full"
                   >
                     <button
                       type="button"
                       onClick={() => setDrawerOpen(true)}
                       aria-label="Abrir menú de usuario"
-                      className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto ${
+                      className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto mr-2.5 ${
                         isDarkMode
                           ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
                           : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
@@ -2381,18 +2379,16 @@ function CustomerView() {
           {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
           {mode === "ride" && (
             <AnimatePresence initial={false}>
-              {!isSelectingPax && confirmState !== "loading" && (
+              {!messagesModalOpen && !isSelectingPax && confirmState !== "loading" && (
                 <motion.div
-                  initial={{ width: 0, opacity: 0, scale: 0.8, marginLeft: 0 }}
-                  animate={{ width: 48, opacity: 1, scale: 1, marginLeft: 10 }}
-                  exit={{ width: 0, opacity: 0, scale: 0.8, marginLeft: 0 }}
+                  layoutId="messages-modal-shared"
                   transition={{
                     type: "spring",
                     stiffness: 280,
-                    damping: 26,
+                    damping: 20,
                     mass: 0.8,
                   }}
-                  className="shrink-0 bg-transparent"
+                  className="shrink-0 bg-transparent rounded-full ml-2.5"
                 >
                   <button
                     type="button"
@@ -3679,24 +3675,12 @@ function CustomerView() {
               <motion.aside
                 key="drawer-panel"
                 id="drawer"
-                initial={{ clipPath: "circle(0% at 36px 36px)", opacity: 0 }}
-                animate={{
-                  clipPath: "circle(150% at 36px 36px)",
-                  opacity: 1,
-                  transition: {
-                    type: "spring",
-                    stiffness: 350,
-                    damping: 28,
-                    mass: 0.8,
-                  },
-                }}
-                exit={{
-                  clipPath: "circle(0% at 36px 36px)",
-                  opacity: 0,
-                  transition: {
-                    duration: 0.22,
-                    ease: [0.32, 0.72, 0, 1],
-                  },
+                layoutId="menu-drawer-shared"
+                transition={{
+                  type: "spring",
+                  stiffness: 280,
+                  damping: 20,
+                  mass: 0.8,
                 }}
                 className={`drawer fixed inset-0 w-screen w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer ${
                   isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
