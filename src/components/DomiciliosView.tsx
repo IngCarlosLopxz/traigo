@@ -333,19 +333,30 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  {/* Imagen circular del plato */}
-                  <div className={`relative h-18 w-18 rounded-full overflow-hidden shrink-0 border shadow-xs ${
-                    isDarkMode ? 'border-slate-700/80' : 'border-slate-200/80'
-                  }`}>
-                    <img src={dish.img} alt={dish.name} className="w-full h-full object-cover" />
+                  {/* Contenedor de imagen del plato con botón de favorito exterior destacado */}
+                  <div className="relative shrink-0">
+                    <div className={`h-19 w-19 rounded-2xl overflow-hidden border shadow-xs ${
+                      isDarkMode ? 'border-slate-700/80' : 'border-slate-200/80'
+                    }`}>
+                      <img src={dish.img} alt={dish.name} className="w-full h-full object-cover" />
+                    </div>
+                    {/* Botón corazón para guardar favorito con buen tamaño, relieve y fácil acceso táctil */}
                     <button
                       type="button"
                       onClick={(e) => onToggleLike(dish.id, e)}
-                      className="tap absolute top-1 right-1 p-1 rounded-full bg-slate-900/60 backdrop-blur-xs text-white"
-                      title="Guardar favorito"
+                      className={`tap absolute -top-1.5 -right-1.5 h-7 w-7 rounded-full shadow-md border grid place-items-center cursor-pointer active:scale-90 transition-all z-10 ${
+                        isLiked
+                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-500'
+                          : isDarkMode
+                          ? 'bg-slate-800/95 border-slate-700 text-slate-300 hover:text-white'
+                          : 'bg-white/95 border-slate-200/90 text-slate-500 hover:text-rose-500'
+                      }`}
+                      title={isLiked ? 'Quitar de favoritos' : 'Guardar en favoritos'}
                     >
                       <Heart
-                        className={`w-3 h-3 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
+                        className={`w-3.5 h-3.5 transition-colors ${
+                          isLiked ? 'fill-rose-500 text-rose-500' : 'stroke-[2.2]'
+                        }`}
                       />
                     </button>
                   </div>

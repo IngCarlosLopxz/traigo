@@ -25,8 +25,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
       aria-label="Navegación principal"
       className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 select-none pointer-events-auto flex items-center justify-center max-w-[96vw]"
     >
-      {/* Contenedor Barra: Cápsula exterior redondeada con padding simétrico para que los botones mantengan bordes redondeados */}
-      <div className="relative grid grid-cols-3 items-center h-14 sm:h-16 w-[340px] sm:w-[385px] max-w-[95vw] p-1 bg-white border border-slate-200/90 rounded-full shadow-[0_16px_45px_rgba(15,23,42,0.2)]">
+      {/* Contenedor Barra: Cápsula exterior redondeada con mayor sombra flotante profunda */}
+      <div className="relative grid grid-cols-3 items-center h-14 sm:h-16 w-[340px] sm:w-[385px] max-w-[95vw] p-1 bg-white border border-slate-200/90 rounded-full shadow-[0_22px_55px_rgba(15,23,42,0.32),0_8px_22px_rgba(15,23,42,0.16)]">
         {/* Pestaña 1: Motos (33.33%) con botón y fondo redondeado */}
         <button
           type="button"
@@ -42,7 +42,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           {activeTab === 'motos' && (
             <motion.div
               layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-md"
+              className="absolute inset-0 bg-slate-950 rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
               transition={{ type: 'spring', stiffness: 480, damping: 36 }}
             />
           )}
@@ -82,7 +82,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           {isComidaActive && (
             <motion.div
               layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-md"
+              className="absolute inset-0 bg-slate-950 rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
               transition={{ type: 'spring', stiffness: 480, damping: 36 }}
             />
           )}
@@ -122,7 +122,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           {activeTab === 'carros' && (
             <motion.div
               layoutId="bottom-nav-active-pill"
-              className="absolute inset-0 bg-slate-950 rounded-full shadow-md"
+              className="absolute inset-0 bg-slate-950 rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
               transition={{ type: 'spring', stiffness: 480, damping: 36 }}
             />
           )}

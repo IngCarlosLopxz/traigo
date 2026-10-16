@@ -625,6 +625,26 @@ function CustomerView() {
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [rideVehicle, setRideVehicle] = useState<"moto" | "carro">("moto");
   const [isSelectingPax, setIsSelectingPax] = useState<boolean>(false);
+  const paxSelectorRef = useRef<HTMLDivElement>(null);
+
+  // Cerrar el selector de pasajeros al tocar afuera (Click Outside)
+  useEffect(() => {
+    if (!isSelectingPax) return;
+
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      if (
+        paxSelectorRef.current &&
+        !paxSelectorRef.current.contains(event.target as Node)
+      ) {
+        setIsSelectingPax(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDownOutside);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDownOutside);
+    };
+  }, [isSelectingPax]);
   const [selectedFoodType, setSelectedFoodType] = useState<string>("todas");
   const [merchants, setMerchants] = useState<Merchant[]>(MERCHANTS);
   const [dishes, setDishes] = useState<Dish[]>(INITIAL_DISHES);
@@ -1911,22 +1931,47 @@ function CustomerView() {
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
-        {/* ENCABEZADO FLOTANTE: FILA FLEX CON MENÚ A LA IZQUIERDA Y PEDIR MOTO A LA MISMA ALTURA */}
+        {/* ENCABEZADO FLOTANTE: ALINEACIÓN SUPERIOR ESTABLE (items-start) Y MORPHING COMPARTIDO */}
         <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
-          <div className="flex items-center pointer-events-auto max-w-md mx-auto w-full gap-2.5">
-            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) A LA MISMA ALTURA */}
+          <motion.div
+            layout
+            transition={{
+              type: "spring",
+              stiffness: 260,
+              damping: 24,
+              mass: 0.8,
+            }}
+            className="flex items-start pointer-events-auto max-w-md mx-auto w-full"
+          >
+            {/* BOTÓN DE LAS 3 RAYAS (MENÚ LATERAL) SE OCULTA FLUIDAMENTE AL EXPANDIR EL SELECTOR */}
             {mode === "ride" && (
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Abrir menú"
-                className="tap shrink-0 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center cursor-pointer active:scale-95 transition-all hover:bg-slate-50 dark:hover:bg-slate-800"
-              >
-                <Menu className="h-5 w-5 stroke-[2.2]" />
-              </button>
+              <AnimatePresence initial={false}>
+                {!isSelectingPax && confirmState !== "loading" && (
+                  <motion.button
+                    layout
+                    key="header-menu-btn"
+                    initial={{ opacity: 0, scale: 0.8, width: 0, marginRight: 0 }}
+                    animate={{ opacity: 1, scale: 1, width: "auto", marginRight: 10 }}
+                    exit={{ opacity: 0, scale: 0.8, width: 0, marginRight: 0 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 24,
+                      mass: 0.8,
+                      opacity: { duration: 0.12 },
+                    }}
+                    type="button"
+                    onClick={() => setDrawerOpen(true)}
+                    aria-label="Abrir menú"
+                    className="tap shrink-0 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-white shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center cursor-pointer active:scale-95 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 overflow-hidden"
+                  >
+                    <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
             )}
 
-            {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO ALINEADA A LA MISMA ALTURA */}
+            {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO (OCUPA EL 100% AL EXPANDIRSE) */}
             {mode === "ride" && confirmState !== "done" && (
               <div className="flex-1 min-w-0">
                 <motion.div
@@ -2082,7 +2127,7 @@ function CustomerView() {
               </motion.div>
             </div>
           )}
-        </div>
+        </motion.div>
       </header>
 
         {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR Y ANIMACIÓN DE CARGA / CHECKMARK */}
