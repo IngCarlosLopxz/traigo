@@ -34,6 +34,7 @@ import {
   Bike,
   AlertCircle,
   ChevronLeft,
+  ChevronRight,
   History,
   Receipt,
   TicketPercent,
@@ -368,6 +369,7 @@ export interface Dish {
   desc: string;
   price: number;
   img: string;
+  images?: string[];
   category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
   ingredients?: string[];
   prep_time?: string;
@@ -393,6 +395,11 @@ export const INITIAL_DISHES: Dish[] = [
     desc: "Doble carne madurada 100g, queso cheddar fundido, cebolla caramelizada y salsa especial",
     price: 23900,
     img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=75",
+    images: [
+      "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=75",
+      "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=75",
+      "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=800&q=75",
+    ],
     category: "comida_rapida",
     ingredients: ["Carne de res madurada 200g (2x100g)", "Queso cheddar fundido", "Cebolla caramelizada al vino tinto", "Pan brioche artesanal tostado", "Salsa secreta Lab"],
     prep_time: "15-20 min",
@@ -408,6 +415,10 @@ export const INITIAL_DISHES: Dish[] = [
     desc: "Carne angus, tocineta ahumada crujiente, mayonesa trufada en pan brioche artesanal",
     price: 28500,
     img: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=800&q=75",
+    images: [
+      "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?auto=format&fit=crop&w=800&q=75",
+      "https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=800&q=75",
+    ],
     category: "gourmet",
     ingredients: ["Carne Angus certificada 180g", "Tocineta ahumada crujiente", "Mayonesa trufada artesanal", "Queso gouda madurado", "Rúcula fresca", "Pan brioche con ajonjolí"],
     prep_time: "18-22 min",
@@ -423,6 +434,11 @@ export const INITIAL_DISHES: Dish[] = [
     desc: "Salmón roll, Philadelphia roll, Nigiris de atún fresco y palmitos crocantes",
     price: 38000,
     img: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=75",
+    images: [
+      "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=75",
+      "https://images.unsplash.com/photo-1617196034796-73dfa7b1fd56?auto=format&fit=crop&w=800&q=75",
+      "https://images.unsplash.com/photo-1553621042-f6e147245754?auto=format&fit=crop&w=800&q=75",
+    ],
     category: "gourmet",
     ingredients: ["Salmón fresco noruego", "Atún rojo calidad sashimi", "Queso Philadelphia", "Palmitos de cangrejo tempura", "Arroz shari avinagrado", "Alga nori tostada", "Sésamo tostado y salsa unagi"],
     prep_time: "20-25 min",
@@ -892,6 +908,11 @@ function CustomerView() {
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
   const [viewingCart, setViewingCart] = useState<boolean>(false);
   const [viewingDish, setViewingDish] = useState<Dish | null>(null);
+  const [dishImageIndex, setDishImageIndex] = useState<number>(0);
+
+  useEffect(() => {
+    setDishImageIndex(0);
+  }, [viewingDish?.id]);
 
   // Modal de chat en pantalla completa con el conductor o domiciliario
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -4351,58 +4372,139 @@ function CustomerView() {
                   }`} />
                 </div>
 
-                {/* Contenedor de la Imagen Grande con difuminado propio de la imagen hacia afuera */}
-                <div className={`relative w-full h-72 sm:h-80 md:h-84 overflow-hidden shrink-0 ${
-                  isDarkMode ? "bg-slate-900" : "bg-white"
-                }`}>
-                  <img
-                    src={viewingDish.img}
-                    alt={viewingDish.name}
-                    className="w-full h-full object-cover select-none"
-                    style={{
-                      maskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
-                      WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
-                    }}
-                  />
+                {/* Contenedor de la Imagen Grande con Swipe / Carrusel de Fotos si tiene múltiples fotos */}
+                {(() => {
+                  const dishImages = (viewingDish.images && viewingDish.images.length > 0)
+                    ? viewingDish.images
+                    : [viewingDish.img];
+                  const hasMultipleImages = dishImages.length > 1;
 
-                  {/* Botón Cerrar */}
-                  <button
-                    type="button"
-                    onClick={() => setViewingDish(null)}
-                    className={`tap absolute top-3 right-4 h-9 w-9 rounded-full backdrop-blur-md grid place-items-center shadow-md transition-transform active:scale-95 cursor-pointer z-10 ${
-                      isDarkMode
-                        ? "bg-slate-900/80 hover:bg-slate-900 text-white border border-white/10"
-                        : "bg-white/85 hover:bg-white text-slate-800 border border-slate-200/60 shadow-sm"
-                    }`}
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-
-                  {/* Botón Favorito */}
-                  <button
-                    type="button"
-                    onClick={(e) => handleToggleLike(viewingDish.id, e)}
-                    className={`tap absolute top-3 left-4 h-9 w-9 rounded-full backdrop-blur-md grid place-items-center shadow-md transition-transform active:scale-95 cursor-pointer z-10 ${
-                      isDarkMode
-                        ? "bg-slate-900/80 hover:bg-slate-900 text-white border border-white/10"
-                        : "bg-white/85 hover:bg-white text-slate-800 border border-slate-200/60 shadow-sm"
-                    }`}
-                  >
-                    <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : isDarkMode ? "text-white" : "text-slate-700"}`} />
-                  </button>
-
-                  {/* Info sobrepuesta en la parte inferior */}
-                  <div className="absolute bottom-2.5 left-4 right-4 z-10">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-sm mb-1.5">
-                      {viewingDish.restaurant_name}
-                    </span>
-                    <h3 className={`text-xl sm:text-2xl font-black leading-tight drop-shadow-sm ${
-                      isDarkMode ? "text-white" : "text-slate-900"
+                  return (
+                    <div className={`relative w-full h-72 sm:h-80 md:h-84 overflow-hidden shrink-0 select-none ${
+                      isDarkMode ? "bg-slate-900" : "bg-white"
                     }`}>
-                      {viewingDish.name}
-                    </h3>
-                  </div>
-                </div>
+                      {/* Carrusel Deslizable con Gestos Táctiles (Swipe hacia los lados con el dedo) */}
+                      <div className="w-full h-full relative overflow-hidden">
+                        <motion.div
+                          className="flex h-full w-full"
+                          animate={{ x: `-${dishImageIndex * 100}%` }}
+                          transition={{ type: "spring", stiffness: 350, damping: 32, mass: 0.8 }}
+                          drag={hasMultipleImages ? "x" : false}
+                          dragConstraints={{ left: 0, right: 0 }}
+                          dragElastic={0.25}
+                          onDragEnd={(_e, info) => {
+                            if (!hasMultipleImages) return;
+                            const swipeThreshold = 40;
+                            const velocityThreshold = 250;
+                            if ((info.offset.x < -swipeThreshold || info.velocity.x < -velocityThreshold) && dishImageIndex < dishImages.length - 1) {
+                              setDishImageIndex((prev) => prev + 1);
+                            } else if ((info.offset.x > swipeThreshold || info.velocity.x > velocityThreshold) && dishImageIndex > 0) {
+                              setDishImageIndex((prev) => prev - 1);
+                            }
+                          }}
+                        >
+                          {dishImages.map((imgSrc, idx) => (
+                            <div key={idx} className="w-full h-full shrink-0 relative">
+                              <img
+                                src={imgSrc}
+                                alt={`${viewingDish.name} - foto ${idx + 1}`}
+                                className="w-full h-full object-cover select-none pointer-events-none"
+                                style={{
+                                  maskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                                  WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                                }}
+                                draggable={false}
+                              />
+                            </div>
+                          ))}
+                        </motion.div>
+                      </div>
+
+                      {/* Puntos Indicadores del Carrusel (Solo si tiene más de 1 foto) */}
+                      {hasMultipleImages && (
+                        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/10 shadow-lg pointer-events-none">
+                          {dishImages.map((_, i) => (
+                            <span
+                              key={i}
+                              className={`h-1.5 rounded-full transition-all duration-300 shadow-sm ${
+                                i === dishImageIndex
+                                  ? "w-4 bg-emerald-400"
+                                  : "w-1.5 bg-white/60"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Flechas táctiles para pasar fotos (Solo si tiene más de 1 foto) */}
+                      {hasMultipleImages && dishImageIndex > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDishImageIndex((prev) => Math.max(0, prev - 1));
+                          }}
+                          className="tap absolute left-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-slate-950/50 hover:bg-slate-950/75 backdrop-blur-md text-white grid place-items-center shadow-md active:scale-90 transition-all cursor-pointer border border-white/10"
+                          aria-label="Foto anterior"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
+                      )}
+
+                      {hasMultipleImages && dishImageIndex < dishImages.length - 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDishImageIndex((prev) => Math.min(dishImages.length - 1, prev + 1));
+                          }}
+                          className="tap absolute right-3 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-slate-950/50 hover:bg-slate-950/75 backdrop-blur-md text-white grid place-items-center shadow-md active:scale-90 transition-all cursor-pointer border border-white/10"
+                          aria-label="Siguiente foto"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      )}
+
+                      {/* Botón Cerrar */}
+                      <button
+                        type="button"
+                        onClick={() => setViewingDish(null)}
+                        className={`tap absolute top-3 right-4 h-9 w-9 rounded-full backdrop-blur-md grid place-items-center shadow-md transition-transform active:scale-95 cursor-pointer z-10 ${
+                          isDarkMode
+                            ? "bg-slate-900/80 hover:bg-slate-900 text-white border border-white/10"
+                            : "bg-white/85 hover:bg-white text-slate-800 border border-slate-200/60 shadow-sm"
+                        }`}
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+
+                      {/* Botón Favorito */}
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleLike(viewingDish.id, e)}
+                        className={`tap absolute top-3 left-4 h-9 w-9 rounded-full backdrop-blur-md grid place-items-center shadow-md transition-transform active:scale-95 cursor-pointer z-10 ${
+                          isDarkMode
+                            ? "bg-slate-900/80 hover:bg-slate-900 text-white border border-white/10"
+                            : "bg-white/85 hover:bg-white text-slate-800 border border-slate-200/60 shadow-sm"
+                        }`}
+                      >
+                        <Heart className={`h-4 w-4 ${likedDishes[viewingDish.id] ? "fill-rose-500 text-rose-500" : isDarkMode ? "text-white" : "text-slate-700"}`} />
+                      </button>
+
+                      {/* Info sobrepuesta en la parte inferior */}
+                      <div className="absolute bottom-2.5 left-4 right-4 z-10 pointer-events-none">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-sm mb-1.5">
+                          {viewingDish.restaurant_name}
+                        </span>
+                        <h3 className={`text-xl sm:text-2xl font-black leading-tight drop-shadow-sm ${
+                          isDarkMode ? "text-white" : "text-slate-900"
+                        }`}>
+                          {viewingDish.name}
+                        </h3>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Contenido / Detalles con scroll independiente */}
                 <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto overscroll-contain">
