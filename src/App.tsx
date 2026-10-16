@@ -1107,6 +1107,15 @@ function CustomerView() {
     try {
       localStorage.removeItem("traigo_active_food_order");
     } catch {}
+    if (mapInstance.current) {
+      toggleFoodRouteLine(mapInstance.current, false);
+      toggleFoodMarkers(mapInstance.current, false);
+      const activeCoords = userCoordsRef.current || userCoords;
+      if (activeCoords && mode === "ride") {
+        mapInstance.current.flyTo({ center: activeCoords, zoom: 15.5, duration: 800 });
+      }
+    }
+    showToast("Seguimiento de domicilio cerrado");
   };
 
 
@@ -1842,13 +1851,25 @@ function CustomerView() {
     }
 
     if (currentMode === "ride") {
-      toggleFoodRouteLine(map, false);
-      toggleFoodMarkers(map, false);
+      if (activeFoodOrder) {
+        toggleFoodRouteLine(map, true);
+        toggleFoodMarkers(map, true, effectiveCoords);
+      } else {
+        toggleFoodRouteLine(map, false);
+        toggleFoodMarkers(map, false);
+      }
 
       if (rideStatus === "done") {
         toggleRouteLine(map, true);
         toggleDriverMarker(map, true, effectiveCoords);
         map.fitBounds([effectiveCoords, nearby.driverCoords], { padding: { top: 120, bottom: 270, left: 50, right: 50 }, duration: 800 });
+      } else if (activeFoodOrder) {
+        toggleRouteLine(map, false);
+        toggleDriverMarker(map, false);
+        map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
+          padding: { top: 120, bottom: 290, left: 60, right: 60 },
+          duration: 900,
+        });
       } else {
         toggleRouteLine(map, false);
         toggleDriverMarker(map, false);
@@ -1862,7 +1883,7 @@ function CustomerView() {
       toggleRouteLine(map, false);
       toggleDriverMarker(map, false);
 
-      if (pendingOrder) {
+      if (pendingOrder || activeFoodOrder) {
         toggleFoodRouteLine(map, true);
         toggleFoodMarkers(map, true, effectiveCoords);
         map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
@@ -1898,7 +1919,7 @@ function CustomerView() {
         updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, activeCoords);
       }
     }
-  }, [confirmState, pendingFoodOrder, userCoords]);
+  }, [confirmState, pendingFoodOrder, userCoords, activeFoodOrder]);
 
   // Callbacks estables para evitar re-renderizados innecesarios de componentes hijos
   const handleBottomNavChange = useCallback((tab: NavTab) => {
@@ -2108,7 +2129,34 @@ function CustomerView() {
       })
       .join(", ");
 
-    showToast("🛵 Registrando tu pedido en el sistema…");
+    const orderItemsList: ActiveFoodOrderItem[] = Object.entries(cartItems).map(([id, qty]) => {
+      const dish = getDishById(id);
+      return {
+        name: dish?.name || "Plato especial",
+        qty,
+        img: dish?.img || "",
+        price: (dish?.price || 0) * qty,
+      };
+    });
+
+    const firstDish = getDishById(Object.keys(cartItems)[0]);
+    const restName = selectedMerchant?.name || firstDish?.restaurant_name || "Restaurante Aliado Traigo";
+
+    const newOrderObj: ActiveFoodOrder = {
+      id: `DOM-${Date.now().toString().slice(-4)}`,
+      items: orderItemsList,
+      restaurantName: restName,
+      total: cartTotal,
+      status: "En camino",
+      createdAt: "Hace un momento",
+    };
+
+    setActiveFoodOrder(newOrderObj);
+    try {
+      localStorage.setItem("traigo_active_food_order", JSON.stringify(newOrderObj));
+    } catch {}
+
+    showToast("🛵 ¡Pedido confirmado! Tu domicilio va en camino");
 
     if (user) {
       try {
@@ -2116,7 +2164,7 @@ function CustomerView() {
           order_type: "domicilio",
           client_id: user.id,
           description: `Pedido de Comida: ${itemsSummary}`,
-          pickup_address: selectedMerchant?.name || "Restaurantes Aliados Traigo",
+          pickup_address: restName,
           dropoff_address: "Cra. 11 #93-07",
           contact_phone: profile?.phone || "300 123 4567",
           status: "solicitado",
@@ -2131,11 +2179,35 @@ function CustomerView() {
 
     const earnedPoints = Math.max(100, Math.round(cartTotal / 100));
     setUserPoints((p) => p + earnedPoints);
-    showToast(`🎉 ¡Pedido confirmado! Ganaste +${earnedPoints} Puntos Abo Pass`);
     setCartItems({});
     setViewingCart(false);
     setSelectedMerchant(null);
-    setSheetSnap("mid", true);
+    setIsRestaurantDetailOpen(false);
+    setViewingDish(null);
+    setRideVehicle("moto");
+    setMode("ride");
+    setSheetSnap("mid", true, "ride");
+
+    // Enfocar y trazar la ruta del domicilio en el mapa principal
+    const currentActiveCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+    if (mapInstance.current) {
+      const map = mapInstance.current;
+      const nearby = getNearbyLocations(currentActiveCoords);
+      renderUserMarker(map, false, currentActiveCoords);
+      toggleRouteLine(map, false);
+      toggleDriverMarker(map, false);
+      toggleFoodRouteLine(map, true);
+      toggleFoodMarkers(map, true, currentActiveCoords);
+
+      updateMapRoutes(map, currentActiveCoords).finally(() => {
+        toggleFoodRouteLine(map, true);
+      });
+
+      map.fitBounds([nearby.restaurantCoords, currentActiveCoords], {
+        padding: { top: 130, bottom: 290, left: 60, right: 60 },
+        duration: 1000,
+      });
+    }
   };
 
   // Enviar mensaje en el chat (formulario o chips rápidos)
@@ -2435,6 +2507,8 @@ function CustomerView() {
           style={{
             bottom: confirmState === "done" && mode === "ride" 
               ? "calc(265px + env(safe-area-inset-bottom, 0px))" 
+              : activeFoodOrder && mode === "ride"
+              ? "calc(295px + env(safe-area-inset-bottom, 0px))"
               : "calc(92px + env(safe-area-inset-bottom, 0px))"
           }}
           aria-label="Mi ubicación real"
@@ -2454,6 +2528,148 @@ function CustomerView() {
             <LocateFixed className="h-5 w-5 text-brand-500" />
           )}
         </button>
+        )}
+
+        {/* TARJETA FLOTANTE DE DOMICILIO EN CAMINO SOBRE EL MAPA PRINCIPAL */}
+        {mode === "ride" && activeFoodOrder && (
+          <motion.div
+            initial={{ opacity: 0, y: 30, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 30, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 350, damping: 28 }}
+            className="fixed inset-x-4 max-w-lg mx-auto z-30 pointer-events-auto"
+            style={{
+              bottom: "calc(86px + env(safe-area-inset-bottom, 0px))",
+            }}
+          >
+            <div
+              className={`rounded-3xl border shadow-[0_20px_50px_rgba(0,0,0,0.32)] p-4 transition-colors ${
+                isDarkMode
+                  ? "bg-slate-900 border-slate-700/80 text-white shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+                  : "bg-white border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.18)]"
+              }`}
+            >
+              {/* Header: Estado y ETA */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-3 w-3">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black uppercase tracking-wider text-emerald-500 dark:text-emerald-400">
+                        Domicilio en camino
+                      </span>
+                    </div>
+                    <p className={`text-[11px] font-semibold truncate ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                      {activeFoodOrder.restaurantName}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-extrabold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/70 dark:text-emerald-400 px-2.5 py-1 rounded-full whitespace-nowrap">
+                    Llega en 20-25 min
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDismissFoodOrder}
+                    className="tap p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    title="Cerrar seguimiento"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Info del Repartidor */}
+              <div
+                className={`mt-3 flex items-center gap-3 p-3 rounded-2xl border ${
+                  isDarkMode
+                    ? "bg-slate-800/90 border-slate-700 text-white"
+                    : "bg-slate-50 border-slate-100 text-slate-900"
+                }`}
+              >
+                <div className="relative shrink-0">
+                  <img
+                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80"
+                    alt="Carlos Ramírez"
+                    className="h-12 w-12 rounded-2xl object-cover shadow-sm border border-white dark:border-slate-700"
+                  />
+                  <div className="absolute -bottom-1 -right-1 bg-white dark:bg-slate-900 rounded-full p-0.5 shadow-sm">
+                    <CircleCheck className="h-4 w-4 text-emerald-500 fill-white dark:fill-slate-900" />
+                  </div>
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <p className={`font-extrabold text-sm truncate ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                      Carlos Ramírez
+                    </p>
+                    <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> 4.9
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 font-medium truncate mt-0.5">
+                    Moto AKT 125 · Domiciliario Traigo
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span
+                      className={`inline-block px-2.5 py-0.5 rounded-md border text-[11px] font-black tracking-wider shadow-2xs ${
+                        isDarkMode ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-200 text-slate-900"
+                      }`}
+                    >
+                      HJK 92F
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-semibold truncate">
+                      · {activeFoodOrder.items.length} {activeFoodOrder.items.length === 1 ? "plato" : "platos"} ({money(activeFoodOrder.total)})
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Botones de acción: Llamar, Mensajes, y Ver menú */}
+              <div className="flex items-center gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => showToast("Llamando a Carlos Ramírez (Domiciliario)…")}
+                  className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-soft active:scale-95 cursor-pointer ${
+                    isDarkMode ? "bg-emerald-500 text-slate-950 font-black" : "bg-slate-900 text-white"
+                  }`}
+                >
+                  <Phone className={`h-3.5 w-3.5 ${isDarkMode ? "text-slate-950" : "text-emerald-400"}`} />
+                  <span>Llamar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMessagesModalOpen(true)}
+                  className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors cursor-pointer ${
+                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                  }`}
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Mensajes</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleModeChange("food");
+                    setViewingCart(false);
+                  }}
+                  className={`tap h-11 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 active:scale-95 transition-colors cursor-pointer ${
+                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                  }`}
+                  title="Ver catálogo de comidas"
+                >
+                  <ShoppingBag className="h-4 w-4 text-emerald-500" />
+                  <span className="hidden sm:inline">Ver menú</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
         )}
 
         {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
@@ -5138,6 +5354,13 @@ function CustomerView() {
                   avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
                   vehicle: "Chevrolet Onix · UER 482",
                   phone: "300 123 4567",
+                }
+              : activeFoodOrder
+              ? {
+                  name: "Carlos Ramírez",
+                  avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
+                  vehicle: `Moto AKT 125 · Domiciliario (${activeFoodOrder.restaurantName})`,
+                  phone: "310 987 6543",
                 }
               : null
           }
