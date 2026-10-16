@@ -1,27 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import {
   Package,
-  MapPin,
   Clock,
   ShieldCheck,
   Check,
   ArrowRight,
-  FileText,
-  Boxes,
   Phone,
-  User,
   Bike,
   Sparkles,
+  FileText,
 } from 'lucide-react';
 
 export interface PackageDelivery {
   id: string;
-  origin: string;
-  destination: string;
-  destContact: string;
-  destPhone: string;
-  packageType: 'sobre' | 'pequeno' | 'mediano';
-  instructions?: string;
+  instructions: string;
+  contactPhone?: string;
   estimatedPrice: number;
   status: 'asignando' | 'en_camino' | 'entregado';
   createdAt: string;
@@ -39,14 +32,13 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'nuevo' | 'mis_envios'>('nuevo');
 
-  // Formulario de envío
-  const [origin, setOrigin] = useState('Tu ubicación actual');
-  const [destination, setDestination] = useState('');
-  const [destContact, setDestContact] = useState('');
-  const [destPhone, setDestPhone] = useState('');
-
-  const [packageType, setPackageType] = useState<'sobre' | 'pequeno' | 'mediano'>('pequeno');
+  // Formulario simplificado: caja de texto tipo instrucción + teléfono de contacto
   const [instructions, setInstructions] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+
+  // Tarifa fija estándar para mensajería en moto
+  const FIXED_PRICE = 8900;
+  const money = (n: number) => '$' + n.toLocaleString('es-CO');
 
   // Historial de envíos guardados en localStorage
   const [deliveries, setDeliveries] = useState<PackageDelivery[]>(() => {
@@ -68,55 +60,31 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
     }
   }, [deliveries]);
 
-  const money = (n: number) => '$' + n.toLocaleString('es-CO');
-
-  const getPrice = () => {
-    switch (packageType) {
-      case 'sobre':
-        return 6500;
-      case 'mediano':
-        return 12500;
-      case 'pequeno':
-      default:
-        return 8900;
-    }
-  };
-
   const handleRequestDelivery = () => {
-    if (!destination.trim()) {
-      showToast('⚠️ Por favor ingresa la dirección de entrega');
-      return;
-    }
-    if (!destContact.trim()) {
-      showToast('⚠️ Ingresa el nombre de quien recibe el paquete');
+    if (!instructions.trim()) {
+      showToast('⚠️ Por favor escribe las instrucciones de tu entrega');
       return;
     }
 
     const newDelivery: PackageDelivery = {
       id: Date.now().toString(),
-      origin: origin.trim() || 'Ubicación actual',
-      destination: destination.trim(),
-      destContact: destContact.trim(),
-      destPhone: destPhone.trim(),
-      packageType,
       instructions: instructions.trim(),
-      estimatedPrice: getPrice(),
+      contactPhone: contactPhone.trim(),
+      estimatedPrice: FIXED_PRICE,
       status: 'asignando',
       createdAt: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
     };
 
     setDeliveries((prev) => [newDelivery, ...prev]);
     setRequestSuccess(true);
-    showToast('🚀 ¡Mensajero solicitado! Un conductor en moto recogerá tu paquete pronto.');
+    showToast('🚀 ¡Mensajero solicitado! Un conductor en moto atenderá tu entrega pronto.');
 
     setTimeout(() => {
       setRequestSuccess(false);
       setActiveTab('mis_envios');
-      setDestination('');
-      setDestContact('');
-      setDestPhone('');
       setInstructions('');
-    }, 1400);
+      setContactPhone('');
+    }, 1200);
   };
 
   const handleCancelDelivery = (id: string) => {
@@ -155,7 +123,7 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
           }`}
         >
-          Enviar Paquete
+          Pedir Envío
         </button>
         <button
           type="button"
@@ -177,207 +145,61 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
 
       {activeTab === 'nuevo' ? (
         <div className="space-y-4">
-          {/* 2. RUTA DE RECOGIDA Y ENTREGA */}
+          {/* CAJA DE TEXTO PRINCIPAL PARA LA ENTREGA */}
           <div
             className={`p-4 rounded-3xl border shadow-xs transition-all ${
               isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
             }`}
           >
-            <h3 className={`text-xs font-black uppercase tracking-wider mb-3 flex items-center gap-1.5 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-              <MapPin className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Direcciones del Envío</span>
-            </h3>
-
-            <div className="space-y-3 relative">
-              {/* Línea conectora */}
-              <div className="absolute left-[15px] top-[26px] bottom-[26px] w-0.5 border-l-2 border-dashed border-slate-300 dark:border-slate-700 pointer-events-none" />
-
-              {/* Punto de Recogida */}
-              <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-500 grid place-items-center shrink-0">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    ¿Dónde recogemos?
-                  </label>
-                  <input
-                    type="text"
-                    value={origin}
-                    onChange={(e) => setOrigin(e.target.value)}
-                    placeholder="Dirección de recogida"
-                    className={`w-full text-xs font-bold bg-transparent outline-none py-1 border-b ${
-                      isDarkMode ? 'border-slate-800 focus:border-emerald-500 text-white' : 'border-slate-200 focus:border-emerald-500 text-slate-900'
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {/* Punto de Entrega */}
-              <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-full bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950 grid place-items-center shrink-0">
-                  <MapPin className="w-3.5 h-3.5 stroke-[2.5]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    ¿A dónde lo llevamos?
-                  </label>
-                  <input
-                    type="text"
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    placeholder="Ej: Cra. 15 # 85-30, Apto 402"
-                    className={`w-full text-xs font-bold bg-transparent outline-none py-1 border-b ${
-                      isDarkMode ? 'border-slate-800 focus:border-emerald-500 text-white' : 'border-slate-200 focus:border-emerald-500 text-slate-900'
-                    }`}
-                  />
-                </div>
-              </div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5 text-slate-900 dark:text-white">
+                <FileText className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Instrucciones de la Entrega</span>
+              </label>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                En moto
+              </span>
             </div>
-          </div>
 
-          {/* 3. DATOS DE CONTACTO (QUIEN RECIBE) */}
-          <div
-            className={`p-4 rounded-3xl border shadow-xs transition-all ${
-              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
-            }`}
-          >
-            <h3 className={`text-xs font-black uppercase tracking-wider mb-3 flex items-center gap-1.5 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-              <User className="w-3.5 h-3.5 text-emerald-500" />
-              <span>¿Quién recibe el paquete?</span>
-            </h3>
+            <p className="text-[11px] text-slate-400 mb-3">
+              Escribe qué deseas enviar, puntos de recogida y entrega, o cualquier detalle para el mensajero:
+            </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div
-                className={`flex items-center gap-2 h-10 px-3 rounded-2xl border ${
-                  isDarkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <User className="w-4 h-4 text-slate-400 shrink-0" />
-                <input
-                  type="text"
-                  value={destContact}
-                  onChange={(e) => setDestContact(e.target.value)}
-                  placeholder="Nombre de quien recibe *"
-                  className="w-full bg-transparent outline-none text-xs font-semibold placeholder:text-slate-400 select-text"
-                />
-              </div>
-
-              <div
-                className={`flex items-center gap-2 h-10 px-3 rounded-2xl border ${
-                  isDarkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <Phone className="w-4 h-4 text-slate-400 shrink-0" />
-                <input
-                  type="tel"
-                  value={destPhone}
-                  onChange={(e) => setDestPhone(e.target.value)}
-                  placeholder="Teléfono / WhatsApp (opcional)"
-                  className="w-full bg-transparent outline-none text-xs font-semibold placeholder:text-slate-400 select-text"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 4. TIPO DE PAQUETE / TAMAÑO */}
-          <div
-            className={`p-4 rounded-3xl border shadow-xs transition-all ${
-              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
-            }`}
-          >
-            <h3 className={`text-xs font-black uppercase tracking-wider mb-3 flex items-center gap-1.5 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-              <Boxes className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Tamaño del Paquete</span>
-            </h3>
-
-            <div className="grid grid-cols-3 gap-2">
-              {/* Sobre */}
-              <button
-                type="button"
-                onClick={() => setPackageType('sobre')}
-                className={`tap p-3 rounded-2xl border flex flex-col items-center text-center transition-all cursor-pointer ${
-                  packageType === 'sobre'
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 shadow-xs'
-                    : isDarkMode
-                    ? 'border-slate-800 bg-slate-800/50 text-slate-400 hover:text-white'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <FileText className="w-5 h-5 mb-1.5" />
-                <span className="text-[11px] font-black block">Sobre</span>
-                <span className="text-[9px] text-slate-400 block mt-0.5">Hasta 1 kg</span>
-                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                  $6.500
-                </span>
-              </button>
-
-              {/* Pequeño */}
-              <button
-                type="button"
-                onClick={() => setPackageType('pequeno')}
-                className={`tap p-3 rounded-2xl border flex flex-col items-center text-center transition-all cursor-pointer relative ${
-                  packageType === 'pequeno'
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 shadow-xs'
-                    : isDarkMode
-                    ? 'border-slate-800 bg-slate-800/50 text-slate-400 hover:text-white'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span className="absolute -top-2 px-1.5 py-0.2 bg-emerald-500 text-slate-950 text-[8px] font-black uppercase rounded-full">
-                  Popular
-                </span>
-                <Package className="w-5 h-5 mb-1.5" />
-                <span className="text-[11px] font-black block">Pequeño</span>
-                <span className="text-[9px] text-slate-400 block mt-0.5">Hasta 5 kg</span>
-                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                  $8.900
-                </span>
-              </button>
-
-              {/* Mediano */}
-              <button
-                type="button"
-                onClick={() => setPackageType('mediano')}
-                className={`tap p-3 rounded-2xl border flex flex-col items-center text-center transition-all cursor-pointer ${
-                  packageType === 'mediano'
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 shadow-xs'
-                    : isDarkMode
-                    ? 'border-slate-800 bg-slate-800/50 text-slate-400 hover:text-white'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Boxes className="w-5 h-5 mb-1.5" />
-                <span className="text-[11px] font-black block">Mediano</span>
-                <span className="text-[9px] text-slate-400 block mt-0.5">Hasta 12 kg</span>
-                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                  $12.500
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* 5. INSTRUCCIONES / NOTAS */}
-          <div
-            className={`p-4 rounded-3xl border shadow-xs transition-all ${
-              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
-            }`}
-          >
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-              Instrucciones para el mensajero (opcional)
-            </label>
-            <input
-              type="text"
+            <textarea
+              rows={5}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Ej: Dejar en portería a nombre de Carlos, timbre 302"
-              className={`w-full h-10 px-3 rounded-2xl border text-xs font-semibold outline-none ${
+              placeholder="Ej: Recoger un sobre en Cra 15 # 90-20 (Oficina 302) y llevar a Calle 116 # 18-40. Preguntar por Andrea..."
+              className={`w-full p-3.5 rounded-2xl border text-xs font-semibold outline-none resize-none transition-all ${
+                isDarkMode
+                  ? 'bg-slate-800/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-emerald-500'
+                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white'
+              }`}
+            />
+          </div>
+
+          {/* TELÉFONO DE CONTACTO (OPCIONAL) */}
+          <div
+            className={`p-4 rounded-3xl border shadow-xs transition-all ${
+              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
+            }`}
+          >
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5 flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Teléfono / WhatsApp de contacto (opcional)</span>
+            </label>
+            <input
+              type="tel"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="Ej: 310 123 4567"
+              className={`w-full h-11 px-3.5 rounded-2xl border text-xs font-semibold outline-none ${
                 isDarkMode ? 'bg-slate-800/80 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
               }`}
             />
           </div>
 
-          {/* 6. RESUMEN DE TARIFA Y GARANTÍA */}
+          {/* RESUMEN DE TARIFA FIJA */}
           <div
             className={`p-4 rounded-3xl border flex items-center justify-between gap-3 ${
               isDarkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-emerald-50/70 border-emerald-200/70'
@@ -396,7 +218,7 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
             <div className="text-right">
               <span className="text-[10px] text-slate-400 uppercase font-bold block">Tarifa fija</span>
               <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                {money(getPrice())}
+                {money(FIXED_PRICE)}
               </span>
             </div>
           </div>
@@ -420,7 +242,7 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
             ) : (
               <>
                 <Bike className="w-5 h-5 stroke-[2.2]" />
-                <span>Pedir Entrega · {money(getPrice())}</span>
+                <span>Pedir Entrega · {money(FIXED_PRICE)}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -440,7 +262,7 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
               </div>
               <h3 className="font-black text-sm mb-1">No tienes entregas activas</h3>
               <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
-                Envía tus paquetes, llaves o documentos de forma rápida con nuestros conductores en moto.
+                Escribe lo que necesitas enviar y un mensajero en moto se encargará de inmediato.
               </p>
               <button
                 type="button"
@@ -459,7 +281,7 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
                   isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
                 }`}
               >
-                <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center justify-between mb-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-black uppercase">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
                     <span>Asignando Mensajero</span>
@@ -469,19 +291,15 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
                   </span>
                 </div>
 
-                <div className="space-y-1.5 text-xs mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="text-slate-500 text-[11px] truncate">De: {del.origin}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="w-2.5 h-2.5 text-slate-900 dark:text-white shrink-0" />
-                    <span className="font-bold truncate">Para: {del.destination}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 pl-4.5">
-                    Recibe: <strong className="text-slate-700 dark:text-slate-200">{del.destContact}</strong>
-                    {del.destPhone && ` · Tel: ${del.destPhone}`}
-                  </div>
+                <div className="text-xs mb-3">
+                  <p className="font-bold text-slate-800 dark:text-slate-200 line-clamp-3">
+                    {del.instructions}
+                  </p>
+                  {del.contactPhone && (
+                    <span className="text-[11px] text-slate-400 block mt-1">
+                      Contacto: {del.contactPhone}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px]">
