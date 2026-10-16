@@ -2186,61 +2186,64 @@ function CustomerView() {
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
 
         {/* ENCABEZADO FLOTANTE: ALINEACIÓN PERFECTA Y MORPHING COMPARTIDO */}
-        <header className="absolute top-0 inset-x-0 z-30 px-3.5 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
+        <header className="absolute top-0 inset-x-0 z-30 px-3 sm:px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
           <motion.div
             layout
             transition={{
               type: "spring",
-              stiffness: 260,
-              damping: 24,
+              stiffness: 280,
+              damping: 26,
               mass: 0.8,
             }}
-            className="flex items-center pointer-events-auto max-w-md mx-auto w-full"
+            className="flex items-start pointer-events-auto w-full max-w-lg mx-auto"
           >
             {/* BOTÓN DE LAS 3 RAYAS (MENÚ DE USUARIO) */}
             {mode === "ride" && (
-              <div
-                className="shrink-0 mr-2.5 relative"
-                style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
-              >
+              <AnimatePresence initial={false}>
                 {!isSelectingPax && confirmState !== "loading" && (
-                  <button
-                    type="button"
-                    onClick={() => setDrawerOpen(true)}
-                    aria-label="Abrir menú de usuario"
-                    style={{
-                      width: 48,
-                      minWidth: 48,
-                      maxWidth: 48,
-                      height: 48,
-                      minHeight: 48,
-                      maxHeight: 48,
+                  <motion.div
+                    initial={{ width: 0, opacity: 0, scale: 0.8, marginRight: 0 }}
+                    animate={{ width: 48, opacity: 1, scale: 1, marginRight: 10 }}
+                    exit={{ width: 0, opacity: 0, scale: 0.8, marginRight: 0 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 280,
+                      damping: 26,
+                      mass: 0.8,
                     }}
-                    className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto ${
-                      isDarkMode
-                        ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
-                        : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
-                    }`}
+                    className="shrink-0 overflow-hidden"
                   >
-                    <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerOpen(true)}
+                      aria-label="Abrir menú de usuario"
+                      className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto ${
+                        isDarkMode
+                          ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
+                          : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
+                      }`}
+                    >
+                      <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
+                    </button>
+                  </motion.div>
                 )}
-              </div>
+              </AnimatePresence>
             )}
 
             {/* CONTENEDOR FLEX: ISLA DINÁMICA DE PEDIR MOTO (MISMA ALTURA 48px AL COLAPSAR) */}
             {mode === "ride" && confirmState !== "done" && (
-              <div ref={paxSelectorRef} className="flex-1 min-w-0">
+              <div ref={paxSelectorRef} className="flex-1 min-w-0 w-full">
                 <motion.div
                   layout
                   transition={{
                     type: "spring",
-                    stiffness: 300,
-                    damping: 30,
+                    stiffness: 280,
+                    damping: 26,
+                    mass: 0.8,
                   }}
-                  className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full rounded-[24px] ${
+                  className={`overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.55)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full rounded-[24px] ${
                     confirmState === "loading" || isSelectingPax
-                      ? "p-3"
+                      ? "p-3.5 sm:p-4"
                       : "h-12 p-1 flex items-center"
                   }`}
                 >
@@ -2254,7 +2257,7 @@ function CustomerView() {
                         scale: 1,
                         transition: {
                           opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
-                          scale: { type: "spring", stiffness: 300, damping: 30 },
+                          scale: { type: "spring", stiffness: 280, damping: 26 },
                         },
                       }}
                       exit={{
@@ -2294,7 +2297,7 @@ function CustomerView() {
                         scale: 1,
                         transition: {
                           opacity: { duration: 0.2, ease: [0.16, 1, 0.3, 1] },
-                          scale: { type: "spring", stiffness: 300, damping: 30 },
+                          scale: { type: "spring", stiffness: 280, damping: 26 },
                         },
                       }}
                       exit={{
@@ -2302,28 +2305,28 @@ function CustomerView() {
                         scale: 0.94,
                         transition: { duration: 0.12, ease: [0.16, 1, 0.3, 1] },
                       }}
-                      className="w-full space-y-2.5 select-none"
+                      className="w-full space-y-3 select-none"
                     >
                       {/* Cabecera de selección con botón de cerrar */}
-                      <div className="flex items-center justify-between px-1 gap-2 whitespace-nowrap">
+                      <div className="flex items-center justify-between px-1 gap-2">
                         <div className="flex items-center gap-1.5 text-slate-200 min-w-0">
-                          <Users className="h-3.5 w-3.5 text-white shrink-0" />
-                          <span className="text-xs font-black tracking-wide text-white truncate">
+                          <Users className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <span className="text-xs sm:text-[13px] font-black tracking-wide text-white truncate">
                             ¿Cuántas personas viajan en {rideVehicle === "carro" ? "carro" : "moto"}?
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setIsSelectingPax(false)}
-                          className="tap p-1 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                          className="tap p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                           title="Cerrar"
                         >
-                          <X className="h-3.5 w-3.5 text-white" />
+                          <X className="h-4 w-4 text-white" />
                         </button>
                       </div>
 
-                      {/* Opciones de personas: al hacer clic pide el viaje directamente mostrando el precio a lo último */}
-                      <div className="grid grid-cols-3 gap-2 w-full">
+                      {/* Opciones de personas: al hacer clic pide el viaje directamente mostrando el precio */}
+                      <div className="grid grid-cols-3 gap-2 sm:gap-2.5 w-full">
                         {[
                           { id: "1" as const, label: "1 persona", price: rideVehicle === "carro" ? 14000 : 10000 },
                           { id: "2" as const, label: "2 personas", price: rideVehicle === "carro" ? 16500 : 12500 },
@@ -2333,10 +2336,10 @@ function CustomerView() {
                             key={opt.id}
                             type="button"
                             onClick={() => handleConfirmClick(opt.id)}
-                            className="tap group flex flex-col items-center justify-center py-2.5 px-1.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm whitespace-nowrap"
+                            className="tap group flex flex-col items-center justify-center py-2.5 sm:py-3 px-1.5 sm:px-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm"
                           >
-                            <span className="text-xs font-black text-white whitespace-nowrap">{opt.label}</span>
-                            <span className="text-[11px] font-black text-emerald-400 mt-0.5 whitespace-nowrap">
+                            <span className="text-xs sm:text-[13px] font-black text-white">{opt.label}</span>
+                            <span className="text-xs font-black text-emerald-400 mt-0.5 sm:mt-1">
                               {money(opt.price)}
                             </span>
                           </button>
@@ -2352,7 +2355,7 @@ function CustomerView() {
                         scale: 1,
                         transition: {
                           opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
-                          scale: { type: "spring", stiffness: 300, damping: 30 },
+                          scale: { type: "spring", stiffness: 280, damping: 26 },
                         },
                       }}
                       exit={{
@@ -2386,40 +2389,42 @@ function CustomerView() {
 
           {/* BOTÓN DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
           {mode === "ride" && (
-            <div
-              className="shrink-0 ml-2.5 relative"
-              style={{ width: 48, minWidth: 48, maxWidth: 48, height: 48, minHeight: 48, maxHeight: 48 }}
-            >
+            <AnimatePresence initial={false}>
               {!isSelectingPax && confirmState !== "loading" && (
-                <button
-                  type="button"
-                  onClick={() => setMessagesModalOpen(true)}
-                  aria-label="Mensajes y llamadas"
-                  title="Mensajes y llamadas con conductores"
-                  style={{
-                    width: 48,
-                    minWidth: 48,
-                    maxWidth: 48,
-                    height: 48,
-                    minHeight: 48,
-                    maxHeight: 48,
+                <motion.div
+                  initial={{ width: 0, opacity: 0, scale: 0.8, marginLeft: 0 }}
+                  animate={{ width: 48, opacity: 1, scale: 1, marginLeft: 10 }}
+                  exit={{ width: 0, opacity: 0, scale: 0.8, marginLeft: 0 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 280,
+                    damping: 26,
+                    mass: 0.8,
                   }}
-                  className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative pointer-events-auto ${
-                    isDarkMode
-                      ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
-                      : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
-                  }`}
+                  className="shrink-0 overflow-hidden"
                 >
-                  <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
-                  {confirmState === "done" && (
-                    <span className="absolute top-2.5 right-2.5 flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
-                    </span>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setMessagesModalOpen(true)}
+                    aria-label="Mensajes y llamadas"
+                    title="Mensajes y llamadas con conductores"
+                    className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative pointer-events-auto ${
+                      isDarkMode
+                        ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
+                        : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
+                    }`}
+                  >
+                    <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
+                    {confirmState === "done" && (
+                      <span className="absolute top-2.5 right-2.5 flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
+                      </span>
+                    )}
+                  </button>
+                </motion.div>
               )}
-            </div>
+            </AnimatePresence>
           )}
         </motion.div>
       </header>
