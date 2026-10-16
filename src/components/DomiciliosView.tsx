@@ -11,8 +11,6 @@ import {
   Flame,
   Clock,
   Bike,
-  Copy,
-  Check,
   RotateCcw,
   Compass,
   ArrowRight,
@@ -200,47 +198,6 @@ const FOOD_CATEGORIES: FoodCategoryItem[] = [
   },
 ];
 
-interface QuickFilterItem {
-  id: string;
-  label: string;
-  icon?: string;
-}
-
-const QUICK_FILTERS: QuickFilterItem[] = [
-  { id: 'free_delivery', label: 'Envío gratis' },
-  { id: 'fast_delivery', label: 'Menos de 30 min' },
-  { id: 'top_rated', label: 'Mejor calificados (4.7+)' },
-  { id: 'promos', label: 'Ofertas' },
-  { id: 'open_now', label: 'Abierto ahora' },
-];
-
-const PROMO_COUPONS = [
-  {
-    code: 'BIENVENIDO',
-    discount: '50% Dcto',
-    desc: 'En tu primer pedido de restaurante',
-    min: 'Válido hoy',
-    tag: 'EXCLUSIVO',
-    color: 'from-emerald-600 to-teal-700',
-  },
-  {
-    code: 'TRAIGOYA',
-    discount: 'Envío Gratis',
-    desc: 'En pedidos mayores a $25.000',
-    min: 'Todo el día',
-    tag: 'POPULAR',
-    color: 'from-indigo-600 to-purple-700',
-  },
-  {
-    code: 'FINDE15',
-    discount: '$15.000 OFF',
-    desc: 'En compras familiares de fin de semana',
-    min: 'Min $60.000',
-    tag: 'FLASH',
-    color: 'from-amber-600 to-orange-700',
-  },
-];
-
 const PROMO_BANNERS = [
   {
     id: 'banner-sushi',
@@ -388,12 +345,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onViewOrderTracking,
   userOrders = [],
 }) => {
-  // Filtros rápidos activos combinables
-  const [activeFilters, setActiveFilters] = useState<string[]>([]);
-
-  // Cupón copiado
-  const [copiedCoupon, setCopiedCoupon] = useState<string | null>(null);
-
   // Carrusel de banners auto-play cada 3s
   const [activeBannerIdx, setActiveBannerIdx] = useState<number>(0);
   const bannerScrollRef = useRef<HTMLDivElement>(null);
@@ -424,22 +375,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
     return () => clearInterval(interval);
   }, []);
-
-  const toggleFilter = (filterId: string) => {
-    setActiveFilters((prev) =>
-      prev.includes(filterId) ? prev.filter((id) => id !== filterId) : [...prev, filterId]
-    );
-  };
-
-  const handleCopyCoupon = (code: string) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(code);
-    }
-    setCopiedCoupon(code);
-    setTimeout(() => {
-      setCopiedCoupon(null);
-    }, 2500);
-  };
 
   // Filtrado y deduplicación inteligente
   // Mapeo de categoría seleccionada a platos
@@ -524,19 +459,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       if (!matchesText) return false;
 
       // Filtro de categoría
-      if (!isMatchesCategory(dish, selectedCategory)) return false;
-
-      // Filtros rápidos
-      if (activeFilters.includes('promos') && !dish.discount && !dish.original_price) {
-        return false;
-      }
-      if (activeFilters.includes('top_rated') && (dish.rating || 4.5) < 4.7) {
-        return false;
-      }
-
-      return true;
+      return isMatchesCategory(dish, selectedCategory);
     });
-  }, [dishes, foodSearch, selectedCategory, activeFilters]);
+  }, [dishes, foodSearch, selectedCategory]);
 
   // 1. "Más vendidos" (Top 6)
   const bestSellersList = useMemo(() => {
@@ -559,17 +484,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   const nearbyRestaurants = useMemo(() => {
     return merchants
       .filter((m) => m.cat === 'comida')
-      .filter((m) => {
-        if (activeFilters.includes('free_delivery') && m.fee > 0) return false;
-        if (activeFilters.includes('fast_delivery')) {
-          const maxTime = parseInt(m.time.split('-')[1] || m.time) || 40;
-          if (maxTime > 30) return false;
-        }
-        if (activeFilters.includes('top_rated') && m.rating < 4.7) return false;
-        if (activeFilters.includes('open_now') && m.isOpen === false) return false;
-        return true;
-      });
-  }, [merchants, activeFilters]);
+      .slice(0, 6);
+  }, [merchants]);
 
   // 4. "Todos los restaurantes" con scroll infinito
   const allRestaurantsFiltered = useMemo(() => {
@@ -580,18 +496,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         m.name.toLowerCase().includes(q) ||
         m.kind.toLowerCase().includes(q) ||
         m.menu.some((it) => it.name.toLowerCase().includes(q));
-      if (!matchesQ) return false;
-
-      if (activeFilters.includes('free_delivery') && m.fee > 0) return false;
-      if (activeFilters.includes('fast_delivery')) {
-        const maxTime = parseInt(m.time.split('-')[1] || m.time) || 40;
-        if (maxTime > 30) return false;
-      }
-      if (activeFilters.includes('top_rated') && m.rating < 4.7) return false;
-      if (activeFilters.includes('open_now') && m.isOpen === false) return false;
-      return true;
+      return matchesQ;
     });
-  }, [merchants, foodSearch, activeFilters]);
+  }, [merchants, foodSearch]);
 
   // Paginación de restaurantes visibles
   const paginatedRestaurants = useMemo(() => {
@@ -768,42 +675,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         </div>
 
         {/* ======================================================== */}
-        {/* 4. FILTROS RÁPIDOS EN CHIPS COMBINABLES */}
-        {/* ======================================================== */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
-          {QUICK_FILTERS.map((f) => {
-            const isActive = activeFilters.includes(f.id);
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => toggleFilter(f.id)}
-                className={`tap shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border flex items-center gap-1.5 cursor-pointer ${
-                  isActive
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-xs font-black'
-                    : isDarkMode
-                    ? 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 shadow-2xs'
-                }`}
-              >
-                {isActive && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                <span>{f.label}</span>
-              </button>
-            );
-          })}
-          {activeFilters.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setActiveFilters([])}
-              className="tap shrink-0 px-3 py-1.5 rounded-full text-xs font-bold text-rose-500 hover:underline"
-            >
-              Limpiar filtros
-            </button>
-          )}
-        </div>
-
-        {/* ======================================================== */}
-        {/* 5. PROMOCIONES: CARRUSEL ACTUAL + FILA DE CUPONES */}
+        {/* 4. PROMOCIONES: CARRUSEL DE BANNERS */}
         {/* ======================================================== */}
         {!foodSearch.trim() && (
           <div className="space-y-3">
@@ -899,59 +771,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   />
                 ))}
               </div>
-            </div>
-
-            {/* Fila de Cupones con Botón Copiar */}
-            <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1">
-              {PROMO_COUPONS.map((cp) => {
-                const isCopied = copiedCoupon === cp.code;
-                return (
-                  <div
-                    key={cp.code}
-                    className={`tap shrink-0 w-[240px] sm:w-[260px] p-3 rounded-2xl border shadow-xs flex items-center justify-between gap-2.5 ${
-                      isDarkMode
-                        ? 'bg-slate-900 border-slate-800'
-                        : 'bg-white border-slate-200/90'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-black text-xs text-emerald-600 dark:text-emerald-400">
-                          {cp.code}
-                        </span>
-                        <span className="text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.2 rounded">
-                          {cp.discount}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-400 truncate mt-0.5">{cp.desc}</p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCoupon(cp.code)}
-                      className={`tap shrink-0 h-8 px-2.5 rounded-xl font-bold text-[11px] flex items-center gap-1 transition-all ${
-                        isCopied
-                          ? 'bg-emerald-500 text-slate-950 font-black'
-                          : isDarkMode
-                          ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-                          : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
-                      }`}
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>¡Copiado!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copiar</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
             </div>
           </div>
         )}
@@ -1243,7 +1062,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 onClick={() => {
                   onSelectCategory('todas');
                   onSearchChange('');
-                  setActiveFilters([]);
                 }}
                 className="tap text-xs font-black text-emerald-500 hover:underline mt-2"
               >
