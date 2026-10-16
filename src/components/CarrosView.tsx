@@ -33,7 +33,7 @@ interface CarrosViewProps {
   showToast: (msg: string) => void;
 }
 
-export const CarrosView: React.FC<CarrosViewProps> = ({
+export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
   isDarkMode,
   showToast,
 }) => {
@@ -489,4 +489,5 @@ export const CarrosView: React.FC<CarrosViewProps> = ({
       )}
     </div>
   );
-};
+});
+CarrosView.displayName = 'CarrosView';

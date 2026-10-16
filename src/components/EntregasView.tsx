@@ -26,7 +26,7 @@ interface EntregasViewProps {
   showToast: (msg: string) => void;
 }
 
-export const EntregasView: React.FC<EntregasViewProps> = ({
+export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
   isDarkMode,
   showToast,
 }) => {
@@ -319,4 +319,5 @@ export const EntregasView: React.FC<EntregasViewProps> = ({
       )}
     </div>
   );
-};
+});
+EntregasView.displayName = 'EntregasView';

@@ -190,7 +190,7 @@ const DEFAULT_CALL_LOGS: CustomerCallLog[] = [
   },
 ];
 
-export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = ({
+export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React.memo(({
   isOpen,
   onClose,
   isDarkMode = false,
@@ -872,4 +872,5 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = ({
       )}
     </div>
   );
-};
+});
+CustomerMessagesModal.displayName = 'CustomerMessagesModal';

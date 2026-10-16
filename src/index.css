@@ -109,3 +109,34 @@ html:not(.dark), html:not(.dark) body {
 .shadow-float {
   box-shadow: 0 12px 40px rgba(15,23,42,.18);
 }
+
+/* ============================================================== */
+/* ACELERACIÓN POR HARDWARE (GPU COMPOSITING) PARA CAPACITOR/WEBVIEW */
+/* ============================================================== */
+.gpu-layer {
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  perspective: 1000px;
+  will-change: transform;
+}
+
+/* Reducir retardo táctil (300ms tap delay) en móviles y evitar doble-tap zoom */
+button, a, input, select, textarea, .tap {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Scroll nativo ultra fluido acelerado por hardware en iOS/Android WebViews */
+.native-scroll, .overflow-y-auto, .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Aislamiento estricto de renderizado del canvas del mapa para eliminar Layout Thrashing */
+#map {
+  contain: strict;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+}
+

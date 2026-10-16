@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { motion, AnimatePresence, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -18,7 +18,7 @@ import logoImg from "./assets/traigo-logo-transparent.png";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { useAppPermissions } from "./hooks/useAppPermissions";
-import { BottomNavBar } from "./components/BottomNavBar";
+import { BottomNavBar, type NavTab } from "./components/BottomNavBar";
 import { DomiciliosView } from "./components/DomiciliosView";
 import { CarrosView } from "./components/CarrosView";
 import { EntregasView } from "./components/EntregasView";
@@ -1880,8 +1880,8 @@ function CustomerView() {
     }
   };
 
-  // Cambio de modo (Viajes / Domicilios)
-  const handleModeChange = (newMode: Mode) => {
+  // Cambio de modo (Viajes / Domicilios / Carros / Entregas) - Memoizado para rendimiento móvil
+  const handleModeChange = useCallback((newMode: Mode) => {
     setMode(newMode);
     setSelectedMerchant(null);
     setViewingCart(false);
@@ -1889,12 +1889,32 @@ function CustomerView() {
 
     const activeCoords = userCoordsRef.current || userCoords;
     if (mapInstance.current) {
-      if (activeCoords) {
+      if (activeCoords && newMode === "ride") {
         renderUserMarker(mapInstance.current, confirmState === "loading", activeCoords);
       }
-      updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, activeCoords);
+      // Solo ejecutar animaciones de cámara si el modo visible es mapa (ride o food)
+      if (newMode === "ride" || newMode === "food") {
+        updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, activeCoords);
+      }
     }
-  };
+  }, [confirmState, pendingFoodOrder, userCoords]);
+
+  // Callbacks estables para evitar re-renderizados innecesarios de componentes hijos
+  const handleBottomNavChange = useCallback((tab: NavTab) => {
+    if (tab === "domicilios" || tab === "comida") {
+      handleModeChange("food");
+    } else if (tab === "carros") {
+      handleModeChange("cars");
+    } else if (tab === "entregas" || tab === "servicios") {
+      handleModeChange("delivery");
+    } else {
+      setRideVehicle("moto");
+      handleModeChange("ride");
+    }
+  }, [handleModeChange]);
+
+  const handleOpenDrawer = useCallback(() => setDrawerOpen(true), []);
+  const handleCloseMessagesModal = useCallback(() => setMessagesModalOpen(false), []);
 
   // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y enfoca el mapa de inmediato
   const handleRecenter = () => {
@@ -2223,7 +2243,7 @@ function CustomerView() {
                     damping: 24,
                     mass: 0.8,
                   }}
-                  className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl border border-slate-800/80 bg-slate-950 text-white will-change-[width,height,border-radius] w-full ${
+                  className={`overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full ${
                     confirmState === "loading" || isSelectingPax
                       ? "rounded-3xl p-3"
                       : "h-12 rounded-full p-1 flex items-center"
@@ -4941,19 +4961,8 @@ function CustomerView() {
               ? "entregas"
               : "motos"
           }
-          onTabChange={(tab) => {
-            if (tab === "domicilios" || tab === "comida") {
-              handleModeChange("food");
-            } else if (tab === "carros") {
-              handleModeChange("cars");
-            } else if (tab === "entregas" || tab === "servicios") {
-              handleModeChange("delivery");
-            } else {
-              setRideVehicle("moto");
-              handleModeChange("ride");
-            }
-          }}
-          onOpenMenu={() => setDrawerOpen(true)}
+          onTabChange={handleBottomNavChange}
+          onOpenMenu={handleOpenDrawer}
           hasActiveRide={confirmState === "done"}
           hasActiveDelivery={!!activeFoodOrder}
         />
@@ -4961,7 +4970,7 @@ function CustomerView() {
         {/* MODAL / PANTALLA DE MENSAJES Y LLAMADAS CON CADA CONDUCTOR */}
         <CustomerMessagesModal
           isOpen={messagesModalOpen}
-          onClose={() => setMessagesModalOpen(false)}
+          onClose={handleCloseMessagesModal}
           isDarkMode={isDarkMode}
           activeRideDriver={
             confirmState === "done"
