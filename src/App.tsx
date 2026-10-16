@@ -88,6 +88,7 @@ export interface ActiveFoodOrder {
   total: number;
   status: string;
   createdAt: string;
+  startTime?: number;
 }
 
 
@@ -1116,6 +1117,29 @@ function CustomerView() {
       }
     }
     showToast("Seguimiento de domicilio cerrado");
+  };
+
+  // Contador en vivo del tiempo transcurrido del pedido de comida
+  const [orderElapsedSeconds, setOrderElapsedSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    if (!activeFoodOrder) {
+      setOrderElapsedSeconds(0);
+      return;
+    }
+    const start = activeFoodOrder.startTime || Date.now();
+    const update = () => {
+      setOrderElapsedSeconds(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [activeFoodOrder]);
+
+  const formatElapsedTimer = (totalSeconds: number) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
 
@@ -2149,6 +2173,7 @@ function CustomerView() {
       total: cartTotal,
       status: "En camino",
       createdAt: "Hace un momento",
+      startTime: Date.now(),
     };
 
     setActiveFoodOrder(newOrderObj);
@@ -2508,7 +2533,7 @@ function CustomerView() {
             bottom: confirmState === "done" && mode === "ride" 
               ? "calc(265px + env(safe-area-inset-bottom, 0px))" 
               : activeFoodOrder && mode === "ride"
-              ? "calc(295px + env(safe-area-inset-bottom, 0px))"
+              ? "calc(210px + env(safe-area-inset-bottom, 0px))"
               : "calc(92px + env(safe-area-inset-bottom, 0px))"
           }}
           aria-label="Mi ubicación real"
@@ -2530,143 +2555,100 @@ function CustomerView() {
         </button>
         )}
 
-        {/* TARJETA FLOTANTE DE DOMICILIO EN CAMINO SOBRE EL MAPA PRINCIPAL */}
+        {/* TARJETA DE SEGUIMIENTO DE DOMICILIO FLOTANTE (ESPACIADA, CON INFORMACIÓN COMPLETA Y SIN BOTÓN X) */}
         {mode === "ride" && activeFoodOrder && (
           <motion.div
-            initial={{ opacity: 0, y: 30, scale: 0.96 }}
+            initial={{ opacity: 0, y: 15, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 30, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="fixed inset-x-4 max-w-lg mx-auto z-30 pointer-events-auto"
+            exit={{ opacity: 0, y: 15, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 380, damping: 28 }}
+            className="fixed inset-x-4 max-w-md mx-auto z-30 pointer-events-auto"
             style={{
-              bottom: "calc(86px + env(safe-area-inset-bottom, 0px))",
+              bottom: "calc(98px + env(safe-area-inset-bottom, 0px))",
             }}
           >
             <div
-              className={`rounded-3xl border shadow-[0_20px_50px_rgba(0,0,0,0.32)] p-4 transition-colors ${
+              className={`rounded-2xl border p-3.5 transition-colors shadow-[0_16px_40px_rgba(0,0,0,0.25)] ${
                 isDarkMode
-                  ? "bg-slate-900 border-slate-700/80 text-white shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
-                  : "bg-white border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.18)]"
+                  ? "bg-slate-900 border-slate-700/80 text-white shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
+                  : "bg-white border-slate-200/90 text-slate-900 shadow-[0_16px_40px_rgba(15,23,42,0.12)]"
               }`}
             >
-              {/* Header: Estado y ETA */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                  <span className="relative flex h-3 w-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-emerald-500 dark:text-emerald-400">
-                        Domicilio en camino
+              {/* Fila superior: Repartidor, Restaurante, Total y Cronómetro */}
+              <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <img
+                      src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80"
+                      alt="Carlos Ramírez"
+                      className="h-10 w-10 rounded-xl object-cover border border-white dark:border-slate-700 shadow-2xs"
+                    />
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-1.5 ring-white dark:ring-slate-900" />
+                    </span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className={`font-black text-sm leading-none ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                        Carlos Ramírez
+                      </p>
+                      <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> 4.9
                       </span>
                     </div>
-                    <p className={`text-[11px] font-semibold truncate ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
-                      {activeFoodOrder.restaurantName}
+                    <p className={`text-xs font-semibold mt-1 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                      {activeFoodOrder.restaurantName} · <strong className="text-emerald-500 dark:text-emerald-400 font-bold">{money(activeFoodOrder.total)}</strong>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-extrabold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/70 dark:text-emerald-400 px-2.5 py-1 rounded-full whitespace-nowrap">
-                    Llega en 20-25 min
-                  </span>
+                {/* Cronómetro en vivo */}
+                <div
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-mono text-xs font-black border shrink-0 ${
+                    isDarkMode
+                      ? "bg-emerald-950/60 border-emerald-500/30 text-emerald-400"
+                      : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  }`}
+                  title="Tiempo transcurrido desde que se pidió"
+                >
+                  <Clock className="h-3.5 w-3.5 text-emerald-500 animate-spin" style={{ animationDuration: "8s" }} />
+                  <span>{formatElapsedTimer(orderElapsedSeconds)}</span>
+                </div>
+              </div>
+
+              {/* Fila inferior: Resumen de platos y botones de acción sin botón X */}
+              <div className="flex items-center justify-between gap-3 pt-2.5">
+                <p className={`text-xs font-medium truncate flex-1 min-w-0 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                  {activeFoodOrder.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Pedido en preparación'}
+                </p>
+
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={handleDismissFoodOrder}
-                    className="tap p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                    title="Cerrar seguimiento"
+                    onClick={() => showToast("Llamando a Carlos Ramírez (Domiciliario)…")}
+                    className={`tap h-8 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-colors shadow-2xs ${
+                      isDarkMode ? "bg-emerald-500 text-slate-950 font-black" : "bg-slate-900 text-white"
+                    }`}
+                    title="Llamar al domiciliario"
                   >
-                    <X className="h-4 w-4" />
+                    <Phone className="h-3 w-3" />
+                    <span>Llamar</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMessagesModalOpen(true)}
+                    className={`tap h-8 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-colors ${
+                      isDarkMode ? "bg-slate-800 text-slate-200 hover:bg-slate-700" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
+                    }`}
+                    title="Mensajes con el domiciliario"
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    <span>Mensaje</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Info del Repartidor */}
-              <div
-                className={`mt-3 flex items-center gap-3 p-3 rounded-2xl border ${
-                  isDarkMode
-                    ? "bg-slate-800/90 border-slate-700 text-white"
-                    : "bg-slate-50 border-slate-100 text-slate-900"
-                }`}
-              >
-                <div className="relative shrink-0">
-                  <img
-                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80"
-                    alt="Carlos Ramírez"
-                    className="h-12 w-12 rounded-2xl object-cover shadow-sm border border-white dark:border-slate-700"
-                  />
-                  <div className="absolute -bottom-1 -right-1 bg-white dark:bg-slate-900 rounded-full p-0.5 shadow-sm">
-                    <CircleCheck className="h-4 w-4 text-emerald-500 fill-white dark:fill-slate-900" />
-                  </div>
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <p className={`font-extrabold text-sm truncate ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                      Carlos Ramírez
-                    </p>
-                    <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
-                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> 4.9
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 font-medium truncate mt-0.5">
-                    Moto AKT 125 · Domiciliario Traigo
-                  </p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded-md border text-[11px] font-black tracking-wider shadow-2xs ${
-                        isDarkMode ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-200 text-slate-900"
-                      }`}
-                    >
-                      HJK 92F
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-semibold truncate">
-                      · {activeFoodOrder.items.length} {activeFoodOrder.items.length === 1 ? "plato" : "platos"} ({money(activeFoodOrder.total)})
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Botones de acción: Llamar, Mensajes, y Ver menú */}
-              <div className="flex items-center gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => showToast("Llamando a Carlos Ramírez (Domiciliario)…")}
-                  className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-soft active:scale-95 cursor-pointer ${
-                    isDarkMode ? "bg-emerald-500 text-slate-950 font-black" : "bg-slate-900 text-white"
-                  }`}
-                >
-                  <Phone className={`h-3.5 w-3.5 ${isDarkMode ? "text-slate-950" : "text-emerald-400"}`} />
-                  <span>Llamar</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMessagesModalOpen(true)}
-                  className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors cursor-pointer ${
-                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
-                  }`}
-                >
-                  <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
-                  <span>Mensajes</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleModeChange("food");
-                    setViewingCart(false);
-                  }}
-                  className={`tap h-11 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 active:scale-95 transition-colors cursor-pointer ${
-                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
-                  }`}
-                  title="Ver catálogo de comidas"
-                >
-                  <ShoppingBag className="h-4 w-4 text-emerald-500" />
-                  <span className="hidden sm:inline">Ver menú</span>
-                </button>
               </div>
             </div>
           </motion.div>
@@ -5291,8 +5273,21 @@ function CustomerView() {
             onOpenMenu={() => setDrawerOpen(true)}
             activeFoodOrder={activeFoodOrder}
             onViewOrderTracking={() => {
-              setSheetSnap("full", true);
               setViewingCart(false);
+              setIsRestaurantDetailOpen(false);
+              setSelectedMerchant(null);
+              setViewingDish(null);
+              setMode("ride");
+              if (mapInstance.current) {
+                const activeCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+                const nearby = getNearbyLocations(activeCoords);
+                toggleFoodRouteLine(mapInstance.current, true);
+                toggleFoodMarkers(mapInstance.current, true, activeCoords);
+                mapInstance.current.fitBounds([nearby.restaurantCoords, activeCoords], {
+                  padding: { top: 120, bottom: 280, left: 60, right: 60 },
+                  duration: 900,
+                });
+              }
             }}
             userOrders={userOrders}
             cartCount={cartCount}

@@ -1025,23 +1025,33 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {activeFoodOrder && (
           <div
             onClick={onViewOrderTracking}
-            className="tap p-3.5 rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-slate-900 text-white shadow-lg cursor-pointer border border-emerald-400/30 flex items-center justify-between gap-3 relative overflow-hidden"
+            className={`tap p-3.5 rounded-2xl cursor-pointer border transition-colors flex items-center justify-between gap-3 relative overflow-hidden shadow-sm ${
+              isDarkMode
+                ? "bg-slate-900 border-slate-800 text-white"
+                : "bg-white border-slate-200 text-slate-900"
+            }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-11 w-11 rounded-2xl bg-white/20 backdrop-blur-md grid place-items-center shrink-0">
-                <Bike className="w-5 h-5 text-white animate-bounce" />
+              <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 border ${
+                isDarkMode ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-emerald-50 border-emerald-200 text-emerald-600"
+              }`}>
+                <Bike className="w-5 h-5 animate-bounce" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-200">
-                    Tu pedido llega en 12–18 min
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                  <span className={`text-[11px] font-black uppercase tracking-wider ${
+                    isDarkMode ? "text-emerald-400" : "text-emerald-600"
+                  }`}>
+                    Pedido en preparación y camino
                   </span>
                 </div>
                 <h4 className="text-xs sm:text-sm font-black truncate leading-tight mt-0.5">
                   {activeFoodOrder.restaurantName}
                 </h4>
-                <p className="text-[10px] text-emerald-100 font-medium truncate">
+                <p className={`text-[11px] font-medium truncate ${
+                  isDarkMode ? "text-slate-400" : "text-slate-500"
+                }`}>
                   {activeFoodOrder.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Pedido en preparación'}
                 </p>
               </div>
@@ -1053,7 +1063,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 e.stopPropagation();
                 if (onViewOrderTracking) onViewOrderTracking();
               }}
-              className="tap shrink-0 h-9 px-3 rounded-xl bg-white text-slate-950 font-black text-xs shadow-md active:scale-95 transition-all flex items-center gap-1"
+              className={`tap shrink-0 h-9 px-3 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer ${
+                isDarkMode
+                  ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black"
+                  : "bg-slate-900 hover:bg-black text-white"
+              }`}
             >
               <span>Ver seguimiento</span>
               <ArrowRight className="w-3.5 h-3.5" />
