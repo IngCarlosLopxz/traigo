@@ -1985,7 +1985,6 @@ function CustomerView() {
     }
 
     setConfirmState("loading");
-    showToast(rideVehicle === "carro" ? "📡 Buscando carro cercano disponible…" : "📡 Buscando moto cercana disponible…");
 
     if (mapInstance.current) {
       renderUserMarker(mapInstance.current, true, activeCoords);
