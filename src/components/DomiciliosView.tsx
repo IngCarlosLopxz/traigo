@@ -841,12 +841,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               title="Restaurantes más utilizados"
               subtitle="Los favoritos con mayor volumen de pedidos y entregas en tu zona"
               icon={<Flame className="w-4 h-4 text-emerald-500" />}
-              badge="MÁS PEDIDOS"
               isDarkMode={isDarkMode}
             />
 
             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-              {nearbyRestaurants.map((merchant) => (
+              {nearbyRestaurants.map((merchant, idx) => (
                 <div
                   key={`nearby-${merchant.id}`}
                   onClick={() => onSelectMerchant(merchant)}
@@ -864,9 +863,14 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                         loading="lazy"
                         className="w-full h-full object-cover"
                       />
+                      {/* Badge Top N */}
+                      <span className="absolute top-1.5 left-1.5 bg-slate-950/90 text-amber-400 border border-amber-400/30 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
+                        <Flame className="w-2.5 h-2.5 fill-amber-400 text-amber-400" /> Top {idx + 1}
+                      </span>
+
                       {/* Badge Abierto / Cerrado */}
                       <span
-                        className={`absolute top-1.5 left-1.5 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs ${
+                        className={`absolute top-1.5 right-1.5 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs ${
                           merchant.isOpen !== false
                             ? 'bg-emerald-500 text-slate-950'
                             : 'bg-slate-800 text-slate-300'
@@ -920,12 +924,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               title="Más vendidos"
               subtitle="Los favoritos de nuestra comunidad en tu municipio"
               icon={<Flame className="w-4 h-4 text-amber-500 fill-amber-500" />}
-              badge="TOP VENTAS"
               isDarkMode={isDarkMode}
             />
 
             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-              {bestSellersList.map((dish) => {
+              {bestSellersList.map((dish, idx) => {
                 const qty = cartItems[dish.id] || 0;
                 const isLiked = !!likedDishes[dish.id];
 
@@ -948,15 +951,16 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           loading="lazy"
                           className="w-full h-full object-cover"
                         />
-                        {dish.discount ? (
-                          <span className="absolute top-1.5 left-1.5 bg-rose-500 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs">
-                            {dish.discount}
+                        <div className="absolute top-1.5 left-1.5 flex flex-col gap-1 items-start">
+                          <span className="bg-amber-500 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-0.5">
+                            <Flame className="w-2.5 h-2.5 fill-slate-950" /> Top {idx + 1}
                           </span>
-                        ) : (
-                          <span className="absolute top-1.5 left-1.5 bg-amber-500 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-0.5">
-                            <Flame className="w-2.5 h-2.5 fill-slate-950" /> TOP
-                          </span>
-                        )}
+                          {dish.discount && (
+                            <span className="bg-rose-500 text-white font-black text-[8px] px-1.5 py-0.5 rounded-full shadow-xs">
+                              {dish.discount}
+                            </span>
+                          )}
+                        </div>
 
                         {/* Corazón favorito */}
                         <button
