@@ -3961,7 +3961,7 @@ function CustomerView() {
                   damping: 32,
                   mass: 0.7,
                 }}
-                className={`drawer fixed inset-y-0 left-0 w-[88vw] max-w-[360px] sm:max-w-md h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer shadow-2xl border-r ${
+                className={`drawer fixed inset-0 w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer shadow-2xl ${
                   isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-900"
                 }`}
               >
