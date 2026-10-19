@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Navigation, Clock, Check, X, Loader2 } from 'lucide-react';
-import { AlertService } from '../lib/alertService';
 
 export interface RideOffer {
   id: string;
@@ -46,25 +45,12 @@ export const DriverOfferModal: React.FC<DriverOfferModalProps> = ({
     const initialFare = Number(offer.amount) || 8000;
     setSelectedFare(initialFare);
 
-    // Alerta auditiva y táctil inmediata
-    AlertService.playTripAlertSound();
-
-    const distanceDisplay = offer.distance_km
-      ? `${offer.distance_km.toFixed(1)} km`
-      : 'cerca de tu ubicación';
-
-    AlertService.triggerBackgroundNotification('¡Nueva Solicitud de Mototaxi!', distanceDisplay);
-
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
           onReject(offer.id);
           return 0;
-        }
-        // Emitir un recordatorio auditivo cada 3 segundos si no ha decidido
-        if (prev % 3 === 0) {
-          AlertService.playTripAlertSound();
         }
         return prev - 1;
       });
@@ -91,7 +77,7 @@ export const DriverOfferModal: React.FC<DriverOfferModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 pointer-events-none flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-950/40 backdrop-blur-xs">
+      <div className="fixed inset-0 z-[100] pointer-events-none flex items-end sm:items-center justify-center p-3 pb-[max(5.5rem,calc(env(safe-area-inset-bottom,0px)+5.5rem))] sm:p-4 bg-slate-950/40 backdrop-blur-xs">
         <motion.div
           initial={{ y: 150, opacity: 0, scale: 0.95 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}

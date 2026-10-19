@@ -11,6 +11,10 @@ export interface BottomNavBarProps {
   hasActiveRide?: boolean;
   hasActiveDelivery?: boolean;
   hasActivePackageDelivery?: boolean;
+  ridesBadge?: number;
+  deliveryBadge?: number;
+  carsBadge?: number;
+  packageBadge?: number;
 }
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
@@ -19,6 +23,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
   hasActiveRide = false,
   hasActiveDelivery = false,
   hasActivePackageDelivery = false,
+  ridesBadge,
+  deliveryBadge,
+  carsBadge,
+  packageBadge,
 }) => {
   // Estado interno para interactividad independiente (Motos activa por defecto)
   const [internalTab, setInternalTab] = useState<NavTab>('motos');
@@ -35,6 +43,12 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
   const isCarrosActive = currentTab === 'carros';
   const isEntregasActive = currentTab === 'entregas' || currentTab === 'servicios';
 
+  // Si se proveen badges numéricos explícitos o valores visuales simulados (comida, carros, envíos)
+  const motosBadgeCount = ridesBadge !== undefined ? ridesBadge : (hasActiveRide ? 1 : 0);
+  const comidaBadgeCount = deliveryBadge !== undefined ? deliveryBadge : (hasActiveDelivery ? 1 : 3);
+  const carrosBadgeCount = carsBadge !== undefined ? carsBadge : 2;
+  const entregasBadgeCount = packageBadge !== undefined ? packageBadge : (hasActivePackageDelivery ? 1 : 1);
+
   const navItems = useMemo(
     () => [
       {
@@ -42,7 +56,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         label: 'Motos',
         icon: Bike,
         isActive: isMotosActive,
-        hasDot: hasActiveRide,
+        badgeCount: motosBadgeCount,
+        hasDot: motosBadgeCount > 0 || hasActiveRide,
         dotLabel: 'Viaje activo',
       },
       {
@@ -50,7 +65,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         label: 'Comida',
         icon: Utensils,
         isActive: isComidaActive,
-        hasDot: hasActiveDelivery,
+        badgeCount: comidaBadgeCount,
+        hasDot: comidaBadgeCount > 0 || hasActiveDelivery,
         dotLabel: 'Pedido activo',
       },
       {
@@ -58,15 +74,17 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         label: 'Carros',
         icon: Car,
         isActive: isCarrosActive,
-        hasDot: false,
-        dotLabel: '',
+        badgeCount: carrosBadgeCount,
+        hasDot: carrosBadgeCount > 0,
+        dotLabel: 'Viajes programados',
       },
       {
         id: 'entregas' as NavTab,
         label: 'Envíos',
         icon: Package,
         isActive: isEntregasActive,
-        hasDot: hasActivePackageDelivery,
+        badgeCount: entregasBadgeCount,
+        hasDot: entregasBadgeCount > 0 || hasActivePackageDelivery,
         dotLabel: 'Envío activo',
       },
     ],
@@ -75,6 +93,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
       isComidaActive,
       isCarrosActive,
       isEntregasActive,
+      motosBadgeCount,
+      comidaBadgeCount,
+      carrosBadgeCount,
+      entregasBadgeCount,
       hasActiveRide,
       hasActiveDelivery,
       hasActivePackageDelivery,
@@ -91,6 +113,9 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
       <div className="w-[350px] max-w-[calc(100vw-32px)] bg-white border border-gray-100 shadow-2xl shadow-black/10 rounded-full px-2 py-1.5 flex items-center justify-between gap-1">
         {navItems.map((item) => {
           const Icon = item.icon;
+          const showNumericBadge = item.badgeCount > 0;
+          const displayBadgeValue = item.badgeCount > 99 ? '99+' : item.badgeCount;
+
           return (
             <button
               key={item.id}
@@ -128,19 +153,32 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                   aria-hidden="true"
                 />
 
-                {/* Indicador sutil de servicio activo posicionado junto al ícono */}
+                {/* Bolita verde arriba con número visible */}
                 {item.hasDot && (
-                  <span
-                    className="absolute -top-1 -right-1.5 z-20 flex h-2 w-2"
-                    aria-label={item.dotLabel}
-                  >
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  showNumericBadge ? (
                     <span
-                      className={`relative inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 ${
-                        item.isActive ? 'ring-black' : 'ring-white'
+                      className={`absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white shadow-xs transition-all ${
+                        item.isActive
+                          ? 'bg-emerald-500 ring-2 ring-black'
+                          : 'bg-emerald-500 ring-2 ring-white'
                       }`}
-                    />
-                  </span>
+                      aria-label={`${item.label}: ${displayBadgeValue}`}
+                    >
+                      {displayBadgeValue}
+                    </span>
+                  ) : (
+                    <span
+                      className="absolute -top-1 -right-1.5 z-20 flex h-2 w-2"
+                      aria-label={item.dotLabel}
+                    >
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span
+                        className={`relative inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 ${
+                          item.isActive ? 'ring-black' : 'ring-white'
+                        }`}
+                      />
+                    </span>
+                  )
                 )}
               </div>
 

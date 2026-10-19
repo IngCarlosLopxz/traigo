@@ -143,14 +143,12 @@ export const MotocarroDashboard: React.FC = () => {
     }
   };
 
-  // Viajes
+  // Viajes: Limpio por defecto para no cargar carreras previas o simuladas
   const [activeRide, setActiveRide] = useState<Order | null>(() => {
     try {
-      const saved = localStorage.getItem("traigo_driver_active_ride");
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
+      localStorage.removeItem("traigo_driver_active_ride");
+    } catch {}
+    return null;
   });
   const activeRideRef = useRef<Order | null>(activeRide);
   const acceptedRideIdRef = useRef<string | null>(activeRide?.id || null);
@@ -171,6 +169,7 @@ export const MotocarroDashboard: React.FC = () => {
 
   // Alerta de nueva solicitud emergente
   const [incomingRide, setIncomingRide] = useState<Order | null>(null);
+  const rejectedRideIdsRef = useRef<Set<string>>(new Set());
   const [countdown, setCountdown] = useState<number>(15);
   const countdownTimerRef = useRef<any>(null);
 
@@ -195,7 +194,6 @@ export const MotocarroDashboard: React.FC = () => {
 
   // Notificaciones y sonido
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const audioContextRef = useRef<AudioContext | null>(null);
 
   // Historial y Ganancias
   const [completedRides, setCompletedRides] = useState<Order[]>([]);
@@ -710,37 +708,6 @@ export const MotocarroDashboard: React.FC = () => {
     window.open(`https://wa.me/573001234567?text=${text}`, "_blank");
   };
 
-  // Reproducir sonido de alerta
-  const playAlertBeep = () => {
-    if (!soundEnabled) return;
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!audioContextRef.current) {
-        audioContextRef.current = new AudioCtx();
-      }
-      const ctx = audioContextRef.current;
-      if (ctx.state === "suspended") {
-        ctx.resume();
-      }
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.3, ctx.currentTime);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
-
-      if ("vibrate" in navigator) {
-        navigator.vibrate([200, 100, 200]);
-      }
-    } catch (e) {
-      console.warn("Audio feedback no disponible:", e);
-    }
-  };
-
   // 1. Geolocalización en tiempo real
   useEffect(() => {
     if ("geolocation" in navigator) {
@@ -779,7 +746,7 @@ export const MotocarroDashboard: React.FC = () => {
 
         if (!myRideErr && myRide) {
           updateActiveRide(myRide as Order);
-        } else if (!activeRideRef.current) {
+        } else {
           updateActiveRide(null);
         }
 
@@ -828,18 +795,13 @@ export const MotocarroDashboard: React.FC = () => {
       // No sobreescribir ni mostrar solicitudes si ya hay una carrera en curso
       const currentActive = activeRideRef.current;
       if (isAvailable && !currentActive && pending.length > 0 && !incomingRide) {
-        // Ignorar carreras que este conductor ya aceptó recientemente
-        const candidate = pending.find((p) => p.id !== acceptedRideIdRef.current);
+        // Ignorar carreras que este conductor ya aceptó o rechazó recientemente
+        const candidate = pending.find(
+          (p) => p.id !== acceptedRideIdRef.current && !rejectedRideIdsRef.current.has(p.id)
+        );
         if (candidate) {
           setIncomingRide(candidate);
           setCountdown(15);
-          playAlertBeep();
-          AlertService.playTripAlertSound();
-          const dist = (candidate as any).distance_km;
-          AlertService.triggerBackgroundNotification(
-            "¡Nuevo Pasajero Solicitando Viaje!",
-            dist ? `${dist} km` : "Cerca de tu zona"
-          );
         }
       }
     } catch (err) {
@@ -868,11 +830,6 @@ export const MotocarroDashboard: React.FC = () => {
         (payload) => {
           if (payload.new && (payload.new as any).status === "solicitado") {
             fetchDriverData();
-            AlertService.playTripAlertSound();
-            AlertService.triggerBackgroundNotification(
-              "¡Nuevo Pasajero Solicitando Viaje!",
-              "Nuevo viaje disponible en tu zona"
-            );
           }
         }
       )
@@ -1218,7 +1175,11 @@ export const MotocarroDashboard: React.FC = () => {
     }
   };
 
-  const handleRejectRide = () => {
+  const handleRejectRide = (rideId?: string) => {
+    const idToReject = rideId || incomingRide?.id;
+    if (idToReject) {
+      rejectedRideIdsRef.current.add(idToReject);
+    }
     acceptedRideIdRef.current = null;
     setIncomingRide(null);
     if (activeRide && isStage1) {
@@ -1667,8 +1628,8 @@ export const MotocarroDashboard: React.FC = () => {
             await handleAcceptRideWithFare(rideId);
             return true;
           }}
-          onReject={() => {
-            handleRejectRide();
+          onReject={(rideId) => {
+            handleRejectRide(rideId);
           }}
         />
 
@@ -1889,7 +1850,7 @@ export const MotocarroDashboard: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
-                onClick={handleRejectRide}
+                onClick={() => handleRejectRide()}
                 className="tap h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold text-xs transition-colors cursor-pointer flex items-center justify-center"
               >
                 Rechazar
@@ -3446,7 +3407,7 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ============================================================== */}
         {/* BARRA DE NAVEGACIÓN INFERIOR TIPO PÍLDORA (IDÉNTICA A CLIENTES) */}
         {/* ============================================================== */}
-        {!drawerOpen && !activeChatRide && (
+        {!drawerOpen && !activeChatRide && !incomingRide && (!isStage1 || !displayRide) && (
           <DriverBottomNavBar
             activeTab={activeTab}
             onTabChange={(tab) => {

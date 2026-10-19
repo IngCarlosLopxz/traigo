@@ -426,19 +426,32 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
-          key="customer-messages-modal-window"
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{
-            duration: 0.2,
-            ease: [0.16, 1, 0.3, 1],
-          }}
-          className={`fixed inset-0 w-screen w-full h-full z-50 flex flex-col select-none overflow-hidden gpu-layer ${
-            isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
-          }`}
-        >
+        <>
+          <motion.div
+            key="customer-messages-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 z-50 bg-slate-900/50 pointer-events-auto"
+          />
+
+          <motion.aside
+            key="customer-messages-drawer"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{
+              type: 'spring',
+              stiffness: 320,
+              damping: 32,
+              mass: 0.7,
+            }}
+            className={`fixed inset-0 w-full h-full z-[60] flex flex-col pt-[max(env(safe-area-inset-top),0px)] select-none overflow-hidden gpu-layer shadow-2xl ${
+              isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
+            }`}
+          >
       {/* ======================================================== */}
       {/* VISTA A: DETALLE DEL CHAT CON UN CONDUCTOR ESPECÍFICO */}
       {/* ======================================================== */}
@@ -879,7 +892,8 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           )}
         </div>
       )}
-        </motion.div>
+          </motion.aside>
+        </>
       )}
     </AnimatePresence>
   );
