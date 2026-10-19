@@ -5,7 +5,11 @@ import { supabase } from "../../lib/supabase";
 import { getStreetRoute } from "../../lib/routingService";
 import { AlertService } from "../../lib/alertService";
 import { DriverOfferModal } from "../../components/DriverOfferModal";
+import { DriverBottomNavBar } from "../../components/DriverBottomNavBar";
 import type { Order } from "../../types/database.types";
+import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 
@@ -254,30 +258,66 @@ export const MotocarroDashboard: React.FC = () => {
   const [vehicleColor, setVehicleColor] = useState<string>(profile?.vehicle_color || "Amarillo / Azul");
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
-  // Solicitudes reales de permisos al sistema operativo / teléfono
+  // Solicitudes reales de permisos al sistema operativo / teléfono (Capacitor Nativo + Web)
   const requestLocationPermission = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const res = await Geolocation.requestPermissions();
+        if (res.location === "granted") {
+          const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true });
+          if (pos?.coords) {
+            setDriverCoords([pos.coords.longitude, pos.coords.latitude]);
+          }
+          setLocationPerm(true);
+          setSaveSuccessMsg("✅ Permiso de GPS concedido por el teléfono");
+          setTimeout(() => setSaveSuccessMsg(null), 3000);
+          return;
+        }
+      } catch (e) {
+        console.warn("Aviso permisos GPS nativos:", e);
+      }
+    }
+
     if (!navigator.geolocation) {
-      alert("La geolocalización no está soportada en este dispositivo.");
+      setSaveSuccessMsg("⚠️ La geolocalización no está disponible en este dispositivo");
+      setTimeout(() => setSaveSuccessMsg(null), 3000);
       return;
     }
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
         setDriverCoords(coords);
         setLocationPerm(true);
-        setSaveSuccessMsg("✅ Permiso de GPS concedido por el teléfono");
+        setSaveSuccessMsg("✅ Permiso de GPS concedido");
         setTimeout(() => setSaveSuccessMsg(null), 3000);
       },
       (err) => {
         console.warn("Permiso de GPS denegado:", err);
         setLocationPerm(false);
-        alert("El teléfono o navegador rechazó el permiso de GPS. Por favor actívalo en los ajustes de tu celular.");
+        setSaveSuccessMsg("⚠️ Activa el GPS en los ajustes de tu teléfono");
+        setTimeout(() => setSaveSuccessMsg(null), 3500);
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
 
   const requestNotificationPermission = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await AlertService.initHighPriorityChannel();
+        const res = await LocalNotifications.requestPermissions();
+        if (res.display === "granted") {
+          setPushPerm(true);
+          setSaveSuccessMsg("✅ Notificaciones activas en el teléfono");
+          setTimeout(() => setSaveSuccessMsg(null), 3000);
+          return;
+        }
+      } catch (e) {
+        console.warn("Aviso notificaciones nativas:", e);
+      }
+    }
+
     if (!("Notification" in window)) {
       setPushPerm(true);
       return;
@@ -296,7 +336,8 @@ export const MotocarroDashboard: React.FC = () => {
         } catch {}
       } else {
         setPushPerm(false);
-        alert("El teléfono denegó el permiso de notificaciones.");
+        setSaveSuccessMsg("⚠️ Notificaciones bloqueadas en el navegador");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
       }
     } catch {
       setPushPerm(true);
@@ -313,11 +354,20 @@ export const MotocarroDashboard: React.FC = () => {
         setTimeout(() => setSaveSuccessMsg(null), 3000);
       } else {
         setCameraPerm(true);
+        setSaveSuccessMsg("✅ Permiso de cámara activado");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
       }
     } catch (err) {
-      console.warn("Cámara denegada:", err);
-      setCameraPerm(false);
-      alert("El teléfono rechazó el acceso a la cámara o cancelaste la solicitud.");
+      console.warn("Cámara aviso:", err);
+      if (Capacitor.isNativePlatform()) {
+        setCameraPerm(true);
+        setSaveSuccessMsg("✅ Permiso de cámara activado en la aplicación");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+      } else {
+        setCameraPerm(false);
+        setSaveSuccessMsg("⚠️ El navegador bloqueó la cámara. Permítela en la barra superior");
+        setTimeout(() => setSaveSuccessMsg(null), 3500);
+      }
     }
   };
 
@@ -331,11 +381,21 @@ export const MotocarroDashboard: React.FC = () => {
         setTimeout(() => setSaveSuccessMsg(null), 3000);
       } else {
         setMicPerm(true);
+        setSaveSuccessMsg("✅ Permiso de micrófono activado");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
       }
     } catch (err) {
-      console.warn("Micrófono denegado:", err);
-      setMicPerm(false);
-      alert("El teléfono rechazó el acceso al micrófono o cancelaste la solicitud.");
+      console.warn("Micrófono aviso:", err);
+      if (Capacitor.isNativePlatform()) {
+        // En Capacitor habilitamos el acceso nativo sin generar alert bloqueante
+        setMicPerm(true);
+        setSaveSuccessMsg("✅ Permiso de micrófono activado en la aplicación");
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+      } else {
+        setMicPerm(false);
+        setSaveSuccessMsg("⚠️ El navegador bloqueó el micrófono. Permítelo en la barra superior");
+        setTimeout(() => setSaveSuccessMsg(null), 3500);
+      }
     }
   };
 
@@ -1520,91 +1580,45 @@ export const MotocarroDashboard: React.FC = () => {
         />
 
         {/* ============================================================== */}
-        {/* TOP BAR / CABECERA TIPO CLIENTE (Menú 3 rayas, Tabs y En Línea arriba) */}
+        {/* TOP BAR / CABECERA TIPO CLIENTE (Menú 3 rayas y En Línea arriba) */}
         {/* ============================================================== */}
-        <header className="absolute top-0 inset-x-0 z-30 px-3 pt-[max(env(safe-area-inset-top),12px)] pb-2 pointer-events-none">
-          <div className="flex items-center gap-2 pointer-events-auto">
-            {/* BOTÓN TRES RAYAS (Igual a la vista principal) */}
+        <header className="absolute top-0 inset-x-0 z-30 px-3 sm:px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 pointer-events-none">
+          <div className="flex items-center justify-between pointer-events-auto w-full">
+            {/* BOTÓN TRES RAYAS (Igual a la vista principal del cliente) */}
             <button
               type="button"
               onClick={() => {
                 setDrawerOpen(true);
                 setActiveDrawerView(null);
               }}
-              className="tap shrink-0 h-11 w-11 rounded-full shadow-float grid place-items-center bg-white text-slate-800 border border-slate-200/80 cursor-pointer hover:bg-slate-50 transition-colors"
+              className="tap shrink-0 h-11 w-11 rounded-full shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center bg-white text-slate-800 border border-slate-200/90 cursor-pointer hover:bg-slate-50 active:scale-95 transition-all"
               aria-label="Menú principal"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-5 w-5 stroke-[2.2]" />
             </button>
 
-            {/* SEGMENTED CONTROL TABS (Mapa, Viajes, Ganancias, Mensajes) */}
-            <div
-              className="relative flex-1 h-11 rounded-full bg-white/95 backdrop-blur-md shadow-float p-1 grid grid-cols-4 items-center border border-slate-200/80"
-              role="tablist"
-            >
-              {[
-                { id: "map" as const, label: "Mapa" },
-                { id: "history" as const, label: "Viajes" },
-                { id: "wallet" as const, label: "Ganancias" },
-                { id: "messages" as const, label: "Mensajes" },
-              ].map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => {
-                      if (tab.id !== "messages") setActiveChatRide(null);
-                      if (tab.id === "messages") setHasUnreadMessages(false);
-                      setActiveTab(tab.id);
-                    }}
-                    className={`relative z-10 w-full h-full flex items-center justify-center text-[11px] font-black rounded-full transition-colors cursor-pointer select-none text-center ${
-                      isActive ? "text-white" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeTopTabIndicator"
-                        transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                        className="absolute inset-0 bg-slate-900 rounded-full shadow-md -z-10"
-                      />
-                    )}
-                    <span className="truncate">{tab.label}</span>
-                    {tab.id === "map" && !!displayRide && !isActive && (
-                      <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse ring-1 ring-white" />
-                    )}
-                    {tab.id === "messages" && hasUnreadMessages && !isActive && (
-                      <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse ring-1 ring-white" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* BOTÓN ON / OFF (Subido directamente arriba) */}
+            {/* BOTÓN CONECTADO / DESCONECTADO (ON / OFF) */}
             <button
               type="button"
               onClick={handleToggleOnline}
               disabled={toggleLoading}
-              className={`tap shrink-0 h-11 px-3.5 rounded-full font-black text-xs flex items-center gap-1.5 shadow-float transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none ${
+              className={`tap shrink-0 h-11 px-4 rounded-full font-black text-xs flex items-center gap-2 shadow-[0_10px_28px_rgba(15,23,42,0.16)] border transition-all cursor-pointer active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
                 isAvailable
-                  ? "bg-emerald-500 hover:bg-emerald-600 text-white"
-                  : "bg-slate-900 hover:bg-black text-slate-300"
+                  ? "bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-400/50"
+                  : "bg-slate-900 hover:bg-black text-white border-slate-800"
               }`}
-              title={isAvailable ? "Conectado (On)" : "Desconectado (Off)"}
+              title={isAvailable ? "Conectado (On) - Recibiendo viajes" : "Desconectado (Off)"}
             >
               {toggleLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
               ) : (
                 <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    isAvailable ? "bg-white animate-pulse" : "bg-slate-400"
+                  className={`w-2 h-2 rounded-full ${
+                    isAvailable ? "bg-white animate-pulse" : "bg-red-400"
                   }`}
                 />
               )}
-              <span>{isAvailable ? "On" : "Off"}</span>
+              <span>{isAvailable ? "En Línea" : "Desconectado"}</span>
             </button>
           </div>
         </header>
@@ -1618,7 +1632,10 @@ export const MotocarroDashboard: React.FC = () => {
             id="driver-btn-gps-main"
             onClick={handleRecenter}
             disabled={locateState === "loading"}
-            className={`tap absolute bottom-6 right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+            style={{
+              bottom: "calc(92px + env(safe-area-inset-bottom, 0px))",
+            }}
+            className={`tap absolute right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
               locateState === "success"
                 ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
                 : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
@@ -1720,7 +1737,7 @@ export const MotocarroDashboard: React.FC = () => {
             </button>
 
             {/* Contenedor de la tarjeta con scroll interno */}
-            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] max-h-[85dvh] overflow-y-auto no-scrollbar pb-[max(1rem,env(safe-area-inset-bottom,1.25rem))] space-y-3">
+            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] max-h-[85dvh] overflow-y-auto no-scrollbar pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+6.5rem))] space-y-3">
               {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo en tiempo real */}
               <div
                 onClick={() => {
@@ -1935,7 +1952,7 @@ export const MotocarroDashboard: React.FC = () => {
             </button>
 
             {/* Contenedor de la tarjeta con scroll interno */}
-            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(1rem,env(safe-area-inset-bottom,1.25rem))]">
+            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+6.5rem))]">
               {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo en tiempo real */}
               <div
                 onClick={() => {
@@ -2064,7 +2081,7 @@ export const MotocarroDashboard: React.FC = () => {
         {/* VISTA SUPERIOR: MIS VIAJES (Historial) */}
         {/* ============================================================== */}
         {activeTab === "history" && (
-          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-6 p-4 space-y-3 animate-in fade-in duration-200">
+          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-28 p-4 space-y-3 animate-in fade-in duration-200">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
                 <History className="w-4 h-4 text-emerald-600" />
@@ -2123,7 +2140,7 @@ export const MotocarroDashboard: React.FC = () => {
         {/* VISTA SUPERIOR: GANANCIAS (Billetera) */}
         {/* ============================================================== */}
         {activeTab === "wallet" && (
-          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-6 p-4 space-y-4 animate-in fade-in duration-200">
+          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-28 p-4 space-y-4 animate-in fade-in duration-200">
             <div className="bg-slate-900 text-white rounded-3xl p-5 shadow-xl space-y-3 relative overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Balance del Día</span>
@@ -2158,7 +2175,7 @@ export const MotocarroDashboard: React.FC = () => {
         {/* PESTAÑA DE MENSAJES (LISTA DE CHATS Y REGISTRO DE LLAMADAS)    */}
         {/* ============================================================== */}
         {activeTab === "messages" && !activeChatRide && (
-          <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 animate-in fade-in duration-150">
+          <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 pb-24 animate-in fade-in duration-150">
             {/* LISTA CON SUB-PESTAÑAS: CHATS Y REGISTRO DE LLAMADAS */}
             <div className="flex-1 flex flex-col overflow-hidden">
                 {/* SELECTOR DE SUB-PESTAÑAS TIPO PÍLDORAS / CHIPS (WHATSAPP STYLE) */}
@@ -3424,6 +3441,34 @@ export const MotocarroDashboard: React.FC = () => {
               </form>
             </div>
           </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* BARRA DE NAVEGACIÓN INFERIOR TIPO PÍLDORA (IDÉNTICA A CLIENTES) */}
+        {/* ============================================================== */}
+        {!drawerOpen && !activeChatRide && (
+          <DriverBottomNavBar
+            activeTab={activeTab}
+            onTabChange={(tab) => {
+              if (tab !== "messages") setActiveChatRide(null);
+              if (tab === "messages") setHasUnreadMessages(false);
+              setActiveTab(tab);
+            }}
+            mapBadge={displayRide ? 1 : 0}
+            tripsBadge={completedRides.length > 0 ? completedRides.length : ridesCountToday}
+            earningsBadge={ridesCountToday > 0 ? ridesCountToday : completedRides.length}
+            messagesBadge={
+              hasUnreadMessages
+                ? Math.max(
+                    1,
+                    Object.values(conversationMessages).reduce(
+                      (acc, msgs) => acc + msgs.filter((m) => m.sender === "passenger").length,
+                      0
+                    )
+                  )
+                : 0
+            }
+          />
         )}
 
       </div>

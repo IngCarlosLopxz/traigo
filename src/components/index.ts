@@ -1,2 +1,2 @@
-// Exporta aquí componentes reutilizables (botones, tarjetas, modales, etc.)
-export {};
+export * from "./BottomNavBar";
+export * from "./DriverBottomNavBar";

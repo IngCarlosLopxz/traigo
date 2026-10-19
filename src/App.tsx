@@ -16,6 +16,9 @@ import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 import { getStreetRoute } from "./lib/routingService";
 import logoImg from "./assets/traigo-logo-transparent.png";
 import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { AlertService } from "./lib/alertService";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { useAppPermissions } from "./hooks/useAppPermissions";
 import { BottomNavBar, type NavTab } from "./components/BottomNavBar";
@@ -68,6 +71,11 @@ import {
   Upload,
   ArrowRight,
   Shield,
+  ShieldCheck,
+  Volume2,
+  Mic,
+  Bell,
+  Navigation,
 } from "lucide-react";
 
 type Mode = "ride" | "food" | "cars" | "delivery";
@@ -1468,6 +1476,115 @@ function CustomerView() {
     }, 2800);
   };
 
+  // Estados y manejadores de Permisos de la Aplicación (Cliente)
+  const [clientSoundPerm, setClientSoundPerm] = useState<boolean>(true);
+  const [clientLocationPerm, setClientLocationPerm] = useState<boolean>(true);
+  const [clientPushPerm, setClientPushPerm] = useState<boolean>(true);
+  const [clientCameraPerm, setClientCameraPerm] = useState<boolean>(true);
+  const [clientMicPerm, setClientMicPerm] = useState<boolean>(false);
+
+  const requestClientLocationPerm = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const res = await Geolocation.requestPermissions();
+        if (res.location === "granted") {
+          setClientLocationPerm(true);
+          showToast("✅ Permiso de GPS concedido por el teléfono");
+          return;
+        }
+      } catch (e) {
+        console.warn("GPS nativo:", e);
+      }
+    }
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        () => {
+          setClientLocationPerm(true);
+          showToast("✅ Permiso de GPS concedido");
+        },
+        () => {
+          setClientLocationPerm(false);
+          showToast("⚠️ Activa el GPS en los ajustes de tu teléfono");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+  };
+
+  const requestClientPushPerm = async () => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await AlertService.initHighPriorityChannel();
+        const res = await LocalNotifications.requestPermissions();
+        if (res.display === "granted") {
+          setClientPushPerm(true);
+          showToast("✅ Notificaciones activas en el teléfono");
+          return;
+        }
+      } catch (e) {
+        console.warn("Notificaciones nativas:", e);
+      }
+    }
+    if ("Notification" in window) {
+      try {
+        const res = await Notification.requestPermission();
+        if (res === "granted") {
+          setClientPushPerm(true);
+          showToast("✅ Permiso de notificaciones concedido");
+        } else {
+          setClientPushPerm(false);
+          showToast("⚠️ Notificaciones bloqueadas");
+        }
+      } catch {
+        setClientPushPerm(true);
+      }
+    }
+  };
+
+  const requestClientCameraPerm = async () => {
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((t) => t.stop());
+        setClientCameraPerm(true);
+        showToast("✅ Permiso de cámara concedido por el teléfono");
+      } else {
+        setClientCameraPerm(true);
+        showToast("✅ Permiso de cámara activado");
+      }
+    } catch (e) {
+      if (Capacitor.isNativePlatform()) {
+        setClientCameraPerm(true);
+        showToast("✅ Permiso de cámara activado en la aplicación");
+      } else {
+        setClientCameraPerm(false);
+        showToast("⚠️ El navegador bloqueó la cámara");
+      }
+    }
+  };
+
+  const requestClientMicPerm = async () => {
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        setClientMicPerm(true);
+        showToast("✅ Permiso de micrófono concedido por el teléfono");
+      } else {
+        setClientMicPerm(true);
+        showToast("✅ Permiso de micrófono activado");
+      }
+    } catch (e) {
+      if (Capacitor.isNativePlatform()) {
+        setClientMicPerm(true);
+        showToast("✅ Permiso de micrófono activado en la aplicación");
+      } else {
+        setClientMicPerm(false);
+        showToast("⚠️ El navegador bloqueó el micrófono");
+      }
+    }
+  };
+
   // Puntos de snap en píxeles (translateY desde la posición inferior)
   // full: 0 (completamente visible) | mid: intermedio | peek: contraído
   const getSnaps = (currentMode: Mode, status: typeof confirmState, pendingOrder: PendingOrder | null) => {
@@ -2291,20 +2408,22 @@ function CustomerView() {
               <AnimatePresence initial={false}>
                 {!drawerOpen && !isSelectingPax && confirmState !== "loading" && (
                   <motion.div
-                    layoutId="menu-drawer-shared"
+                    initial={{ opacity: 0, scale: 0.85, width: 0 }}
+                    animate={{ opacity: 1, scale: 1, width: "auto" }}
+                    exit={{ opacity: 0, scale: 0.85, width: 0 }}
                     transition={{
                       type: "spring",
-                      stiffness: 280,
-                      damping: 36,
-                      mass: 0.8,
+                      stiffness: 350,
+                      damping: 30,
+                      mass: 0.6,
                     }}
-                    className="shrink-0 bg-transparent rounded-full"
+                    className="shrink-0 bg-transparent rounded-full mr-2.5 overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => setDrawerOpen(true)}
                       aria-label="Abrir menú de usuario"
-                      className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto mr-2.5 ${
+                      className={`tap w-12 h-12 shrink-0 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors pointer-events-auto ${
                         isDarkMode
                           ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
                           : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
@@ -2324,9 +2443,9 @@ function CustomerView() {
                   layout
                   transition={{
                     type: "spring",
-                    stiffness: 240,
-                    damping: 26,
-                    mass: 0.9,
+                    stiffness: 320,
+                    damping: 30,
+                    mass: 0.6,
                   }}
                   className={`overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.55)] border border-slate-800/80 bg-slate-950 text-white gpu-layer w-full rounded-[24px] ${
                     confirmState === "loading" || isSelectingPax
@@ -2334,7 +2453,7 @@ function CustomerView() {
                       : "h-12 p-1 flex items-center"
                   }`}
                 >
-                <AnimatePresence mode="popLayout" initial={false}>
+                <AnimatePresence mode="wait" initial={false}>
                   {confirmState === "loading" ? (
                     <motion.div
                       key="loading"
@@ -2479,14 +2598,16 @@ function CustomerView() {
             <AnimatePresence initial={false}>
               {!messagesModalOpen && !isSelectingPax && confirmState !== "loading" && (
                 <motion.div
-                  layoutId="messages-modal-shared"
+                  initial={{ opacity: 0, scale: 0.85, width: 0 }}
+                  animate={{ opacity: 1, scale: 1, width: "auto" }}
+                  exit={{ opacity: 0, scale: 0.85, width: 0 }}
                   transition={{
                     type: "spring",
-                    stiffness: 280,
-                    damping: 36,
-                    mass: 0.8,
+                    stiffness: 350,
+                    damping: 30,
+                    mass: 0.6,
                   }}
-                  className="shrink-0 bg-transparent rounded-full ml-2.5"
+                  className="shrink-0 bg-transparent rounded-full ml-2.5 overflow-hidden"
                 >
                   <button
                     type="button"
@@ -3851,15 +3972,17 @@ function CustomerView() {
               <motion.aside
                 key="drawer-panel"
                 id="drawer"
-                layoutId="menu-drawer-shared"
+                initial={{ x: "-100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "-100%" }}
                 transition={{
                   type: "spring",
-                  stiffness: 280,
-                  damping: 36,
-                  mass: 0.8,
+                  stiffness: 320,
+                  damping: 32,
+                  mass: 0.7,
                 }}
-                className={`drawer fixed inset-0 w-screen w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer ${
-                  isDarkMode ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"
+                className={`drawer fixed inset-y-0 left-0 w-[88vw] max-w-[360px] sm:max-w-md h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer shadow-2xl border-r ${
+                  isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-900"
                 }`}
               >
           {activeDrawerView ? (
@@ -4530,6 +4653,197 @@ function CustomerView() {
                     </div>
                   </div>
                 )}
+
+                {/* VISTA DETALLADA: PERMISOS DE LA APLICACIÓN */}
+                {activeDrawerView === "Permisos" && (
+                  <div className="space-y-4">
+                    <div className={`p-4 rounded-3xl border space-y-1 shadow-2xs ${
+                      isDarkMode ? "bg-slate-800/80 border-slate-700" : "bg-slate-50 border-slate-200/90"
+                    }`}>
+                      <div className={`flex items-center gap-2 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                        <h5 className="font-extrabold text-xs uppercase tracking-wider">
+                          Permisos de la Aplicación
+                        </h5>
+                      </div>
+                      <p className={`text-[11px] font-medium leading-relaxed ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                        Gestiona y verifica todos los accesos del teléfono necesarios para solicitar mototaxis, pedir domicilios y recibir notificaciones en tiempo real.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {/* Permiso de Sonido y Alertas */}
+                      <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 shadow-2xs border ${
+                        isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200"
+                      }`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2.5 rounded-2xl shrink-0 mt-0.5 ${
+                            isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"
+                          }`}>
+                            <Volume2 className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Sonido y Alertas</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              Tonos de alerta al confirmar un viaje, asignación de conductor y llegada.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setClientSoundPerm(!clientSoundPerm)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            clientSoundPerm ? (isDarkMode ? "bg-emerald-500" : "bg-slate-900") : "bg-slate-300 dark:bg-slate-600"
+                          }`}
+                          role="switch"
+                          aria-checked={clientSoundPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              clientSoundPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Ubicación (GPS) */}
+                      <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 shadow-2xs border ${
+                        isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200"
+                      }`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2.5 rounded-2xl shrink-0 mt-0.5 ${
+                            isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"
+                          }`}>
+                            <Navigation className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Ubicación (GPS)</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              Detectar tu punto de recogida automático y trazar la ruta del motocarro.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => clientLocationPerm ? setClientLocationPerm(false) : requestClientLocationPerm()}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            clientLocationPerm ? (isDarkMode ? "bg-emerald-500" : "bg-slate-900") : "bg-slate-300 dark:bg-slate-600"
+                          }`}
+                          role="switch"
+                          aria-checked={clientLocationPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              clientLocationPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Notificaciones */}
+                      <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 shadow-2xs border ${
+                        isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200"
+                      }`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2.5 rounded-2xl shrink-0 mt-0.5 ${
+                            isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"
+                          }`}>
+                            <Bell className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Notificaciones</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              Avisos con pantalla bloqueada cuando el conductor esté en camino o llegue al sitio.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => clientPushPerm ? setClientPushPerm(false) : requestClientPushPerm()}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            clientPushPerm ? (isDarkMode ? "bg-emerald-500" : "bg-slate-900") : "bg-slate-300 dark:bg-slate-600"
+                          }`}
+                          role="switch"
+                          aria-checked={clientPushPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              clientPushPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Cámara y Fotos */}
+                      <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 shadow-2xs border ${
+                        isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200"
+                      }`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2.5 rounded-2xl shrink-0 mt-0.5 ${
+                            isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"
+                          }`}>
+                            <Camera className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Cámara y Fotos</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              Para actualizar tu foto de perfil de usuario o reportar incidencias.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => clientCameraPerm ? setClientCameraPerm(false) : requestClientCameraPerm()}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            clientCameraPerm ? (isDarkMode ? "bg-emerald-500" : "bg-slate-900") : "bg-slate-300 dark:bg-slate-600"
+                          }`}
+                          role="switch"
+                          aria-checked={clientCameraPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              clientCameraPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Micrófono (Audio) */}
+                      <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 shadow-2xs border ${
+                        isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200"
+                      }`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2.5 rounded-2xl shrink-0 mt-0.5 ${
+                            isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"
+                          }`}>
+                            <Mic className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Micrófono (Audio)</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              Para enviar notas de voz al conductor o llamar directamente desde la app.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => clientMicPerm ? setClientMicPerm(false) : requestClientMicPerm()}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            clientMicPerm ? (isDarkMode ? "bg-emerald-500" : "bg-slate-900") : "bg-slate-300 dark:bg-slate-600"
+                          }`}
+                          role="switch"
+                          aria-checked={clientMicPerm}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              clientMicPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -4606,6 +4920,7 @@ function CustomerView() {
                   { icon: History, label: "Mis viajes" },
                   { icon: Receipt, label: "Mis pedidos" },
                   { icon: TicketPercent, label: "Promociones y Tiquetes" },
+                  { icon: ShieldCheck, label: "Permisos" },
                   { icon: LifeBuoy, label: "Ayuda y Soporte" },
                   { icon: Settings, label: "Configuración" },
                 ].map((item, i) => (
