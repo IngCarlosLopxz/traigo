@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Navigation, History, DollarSign, MessageCircle } from 'lucide-react';
+import { Navigation, History, DollarSign, Users } from 'lucide-react';
 
-export type DriverNavTab = 'map' | 'history' | 'wallet' | 'messages';
+export type DriverNavTab = 'map' | 'history' | 'wallet' | 'guilds' | 'messages';
 
 export interface DriverBottomNavBarProps {
   activeTab: DriverNavTab;
@@ -10,7 +10,7 @@ export interface DriverBottomNavBarProps {
   mapBadge?: number;
   tripsBadge?: number;
   earningsBadge?: number;
-  messagesBadge?: number;
+  guildsBadge?: number;
 }
 
 export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(({
@@ -19,7 +19,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
   mapBadge = 0,
   tripsBadge = 0,
   earningsBadge = 0,
-  messagesBadge = 0,
+  guildsBadge = 0,
 }) => {
   const navItems = useMemo(
     () => [
@@ -48,15 +48,15 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
         showZero: true,
       },
       {
-        id: 'messages' as DriverNavTab,
-        label: 'Mensajes',
-        icon: MessageCircle,
-        isActive: activeTab === 'messages',
-        badge: messagesBadge,
+        id: 'guilds' as DriverNavTab,
+        label: 'Gremios',
+        icon: Users,
+        isActive: activeTab === 'guilds',
+        badge: guildsBadge,
         showZero: false,
       },
     ],
-    [activeTab, mapBadge, tripsBadge, earningsBadge, messagesBadge]
+    [activeTab, mapBadge, tripsBadge, earningsBadge, guildsBadge]
   );
 
   return (

@@ -1165,6 +1165,7 @@ function CustomerView() {
 
   // Modal de mensajes y llamadas con cada conductor (estilo motocarro)
   const [messagesModalOpen, setMessagesModalOpen] = useState<boolean>(false);
+  const [customerMessagesBadgeCount] = useState<number>(1);
 
   // Modal de chat en pantalla completa con el conductor o domiciliario
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -2457,10 +2458,17 @@ function CustomerView() {
                       }`}
                     >
                       <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
-                      {confirmState === "done" && (
-                        <span className="absolute top-2.5 right-2.5 flex h-2.5 w-2.5">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white" />
+                      {customerMessagesBadgeCount > 0 && (
+                        <span
+                          className={`absolute -top-1 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-sm pointer-events-none ring-2 ${
+                            isDarkMode ? "ring-slate-900" : "ring-white"
+                          }`}
+                          aria-label={`${customerMessagesBadgeCount} mensajes no leídos`}
+                        >
+                          {confirmState === "done" && (
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 -z-10" />
+                          )}
+                          {customerMessagesBadgeCount}
                         </span>
                       )}
                     </button>

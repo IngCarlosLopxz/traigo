@@ -52,9 +52,14 @@ import {
   CreditCard,
   Trash2,
   PhoneOutgoing,
+  Users,
+  Crown,
+  UserPlus,
+  Shield,
+  Info,
 } from "lucide-react";
 
-type DriverTab = "map" | "history" | "wallet" | "messages";
+type DriverTab = "map" | "history" | "wallet" | "messages" | "guilds";
 type DriverDrawerView =
   | "Configuración"
   | "Permisos"
@@ -1558,29 +1563,45 @@ export const MotocarroDashboard: React.FC = () => {
               <Menu className="h-5 w-5 stroke-[2.2]" />
             </button>
 
-            {/* BOTÓN CONECTADO / DESCONECTADO (ON / OFF) */}
-            <button
-              type="button"
-              onClick={handleToggleOnline}
-              disabled={toggleLoading}
-              className={`tap shrink-0 h-11 px-4 rounded-full font-black text-xs flex items-center gap-2 shadow-[0_10px_28px_rgba(15,23,42,0.16)] border transition-all cursor-pointer active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
-                isAvailable
-                  ? "bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-400/50"
-                  : "bg-slate-900 hover:bg-black text-white border-slate-800"
-              }`}
-              title={isAvailable ? "Conectado (On) - Recibiendo viajes" : "Desconectado (Off)"}
-            >
-              {toggleLoading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
-              ) : (
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isAvailable ? "bg-white animate-pulse" : "bg-red-400"
-                  }`}
-                />
-              )}
-              <span>{isAvailable ? "En Línea" : "Desconectado"}</span>
-            </button>
+            {/* GRUPO DERECHO: BOTÓN MENSAJES + EN LÍNEA */}
+            <div className="flex items-center gap-2">
+              {/* BOTÓN MENSAJES (Al lado de En Línea) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab("messages")}
+                className="tap relative shrink-0 h-11 w-11 rounded-full shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center bg-white text-slate-800 border border-slate-200/90 cursor-pointer hover:bg-slate-50 active:scale-95 transition-all"
+                aria-label="Mensajes"
+              >
+                <MessageCircle className="h-5 w-5 stroke-[2.2]" />
+                {hasUnreadMessages && (
+                  <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white animate-pulse" />
+                )}
+              </button>
+
+              {/* BOTÓN CONECTADO / DESCONECTADO (ON / OFF) */}
+              <button
+                type="button"
+                onClick={handleToggleOnline}
+                disabled={toggleLoading}
+                className={`tap shrink-0 h-11 px-4 rounded-full font-black text-xs flex items-center gap-2 shadow-[0_10px_28px_rgba(15,23,42,0.16)] border transition-all cursor-pointer active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
+                  isAvailable
+                    ? "bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-400/50"
+                    : "bg-slate-900 hover:bg-black text-white border-slate-800"
+                }`}
+                title={isAvailable ? "Conectado (On) - Recibiendo viajes" : "Desconectado (Off)"}
+              >
+                {toggleLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-current" />
+                ) : (
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isAvailable ? "bg-white animate-pulse" : "bg-red-400"
+                    }`}
+                  />
+                )}
+                <span>{isAvailable ? "En Línea" : "Desconectado"}</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -2664,6 +2685,162 @@ export const MotocarroDashboard: React.FC = () => {
         )}
 
         {/* ============================================================== */}
+        {/* PESTAÑA DE GREMIOS (CREAR / UNIRSE / VER GREMIOS)              */}
+        {/* ============================================================== */}
+        {activeTab === "guilds" && (
+          <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 pb-24 animate-in fade-in duration-150">
+            {/* Cabecera */}
+            <div className="px-4 pb-3 border-b border-slate-100 shrink-0">
+              <div className="flex items-center gap-2">
+                <Crown className="w-5 h-5 text-amber-500" />
+                <h2 className="text-base font-black text-slate-900">Gremios</h2>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                Únete a un gremio o crea el tuyo para recibir beneficios exclusivos
+              </p>
+            </div>
+
+            <div className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 space-y-4">
+              {/* Botones de Acción Principales */}
+              <div className="grid grid-cols-2 gap-3">
+                {/* Crear Gremio */}
+                <button
+                  type="button"
+                  className="tap p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/80 border border-amber-200/80 flex flex-col items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transition-all"
+                >
+                  <div className="h-11 w-11 rounded-xl bg-amber-500 flex items-center justify-center shadow-sm">
+                    <Crown className="w-5.5 h-5.5 text-white" />
+                  </div>
+                  <span className="text-xs font-extrabold text-slate-900">Crear Gremio</span>
+                  <span className="text-[10px] text-slate-500 font-medium text-center leading-tight">
+                    Forma tu propio grupo de conductores
+                  </span>
+                </button>
+
+                {/* Unirse a Gremio */}
+                <button
+                  type="button"
+                  className="tap p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/80 border border-emerald-200/80 flex flex-col items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transition-all"
+                >
+                  <div className="h-11 w-11 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm">
+                    <UserPlus className="w-5.5 h-5.5 text-white" />
+                  </div>
+                  <span className="text-xs font-extrabold text-slate-900">Unirse</span>
+                  <span className="text-[10px] text-slate-500 font-medium text-center leading-tight">
+                    Ingresa con un código de invitación
+                  </span>
+                </button>
+              </div>
+
+              {/* Buscador de Gremios */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Buscar gremios en tu zona..."
+                  className="w-full h-10 pl-9 pr-3 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 outline-none text-slate-900 placeholder:text-slate-400 focus:border-slate-400 transition-colors"
+                />
+              </div>
+
+              {/* Gremios Disponibles */}
+              <div>
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
+                  Gremios en tu zona
+                </h3>
+
+                <div className="space-y-2.5">
+                  {/* Gremio 1 */}
+                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-amber-100 border border-amber-200/80 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900">Motocarros Sincelejo</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-0.5">
+                          <Users className="w-3 h-3" /> 24 miembros
+                        </span>
+                        <span className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.8
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black active:scale-95 transition-all"
+                    >
+                      Unirse
+                    </button>
+                  </div>
+
+                  {/* Gremio 2 */}
+                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-emerald-100 border border-emerald-200/80 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900">Conductores del Caribe</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-0.5">
+                          <Users className="w-3 h-3" /> 56 miembros
+                        </span>
+                        <span className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.9
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black active:scale-95 transition-all"
+                    >
+                      Unirse
+                    </button>
+                  </div>
+
+                  {/* Gremio 3 */}
+                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-blue-100 border border-blue-200/80 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900">Ruta Express Sucre</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-0.5">
+                          <Users className="w-3 h-3" /> 18 miembros
+                        </span>
+                        <span className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.6
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black active:scale-95 transition-all"
+                    >
+                      Unirse
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Info de beneficios */}
+              <div className="flex items-start gap-2.5 p-3 bg-amber-50/70 rounded-2xl border border-amber-100">
+                <Info className="w-4.5 h-4.5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-[11px] font-bold text-amber-900">¿Por qué unirte a un gremio?</p>
+                  <ul className="text-[10px] text-amber-800 font-medium mt-1 space-y-0.5 leading-relaxed">
+                    <li>• Viajes prioritarios en tu zona</li>
+                    <li>• Tarifas preferenciales para miembros</li>
+                    <li>• Soporte y respaldo del grupo</li>
+                    <li>• Ranking y reconocimiento entre conductores</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
         {/* DRAWER A PANTALLA COMPLETA (Menú de tres rayas) */}
         {/* ============================================================== */}
         <aside
@@ -3213,6 +3390,86 @@ export const MotocarroDashboard: React.FC = () => {
                     </button>
                   ))}
                 </nav>
+
+                {/* ============================================================== */}
+                {/* SECCIÓN GREMIOS (DEBAJO DEL MENÚ DE OPCIONES) */}
+                {/* ============================================================== */}
+                <div className="mt-5 pt-4 border-t border-slate-100">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Crown className="w-5 h-5 text-amber-500" />
+                    <h4 className="font-extrabold text-sm text-slate-900">Gremios</h4>
+                  </div>
+
+                  {/* Tarjeta de Gremio Actual */}
+                  <div className="p-4 bg-gradient-to-br from-slate-50 to-slate-100/80 rounded-2xl border border-slate-200/90 space-y-3 shadow-2xs">
+                    {/* Nombre del Gremio y Badge */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-10 w-10 rounded-xl bg-amber-100 border border-amber-200/80 flex items-center justify-center">
+                          <Shield className="w-5 h-5 text-amber-600" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-extrabold text-slate-900">Motocarros Sincelejo</p>
+                          <p className="text-[10px] text-slate-500 font-semibold">Gremio Regional</p>
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-wide">
+                        Miembro
+                      </span>
+                    </div>
+
+                    {/* Estadísticas del Gremio */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="bg-white rounded-xl p-2 text-center border border-slate-100">
+                        <div className="flex items-center justify-center gap-1">
+                          <Users className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-sm font-black text-slate-900">24</span>
+                        </div>
+                        <p className="text-[9px] text-slate-500 font-semibold mt-0.5">Miembros</p>
+                      </div>
+                      <div className="bg-white rounded-xl p-2 text-center border border-slate-100">
+                        <div className="flex items-center justify-center gap-1">
+                          <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                          <span className="text-sm font-black text-slate-900">4.8</span>
+                        </div>
+                        <p className="text-[9px] text-slate-500 font-semibold mt-0.5">Rating</p>
+                      </div>
+                      <div className="bg-white rounded-xl p-2 text-center border border-slate-100">
+                        <div className="flex items-center justify-center gap-1">
+                          <Crown className="w-3.5 h-3.5 text-amber-500" />
+                          <span className="text-sm font-black text-slate-900">#3</span>
+                        </div>
+                        <p className="text-[9px] text-slate-500 font-semibold mt-0.5">Ranking</p>
+                      </div>
+                    </div>
+
+                    {/* Información y Beneficios */}
+                    <div className="flex items-start gap-2 p-2.5 bg-emerald-50/70 rounded-xl border border-emerald-100">
+                      <Info className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <p className="text-[10px] text-emerald-800 font-semibold leading-relaxed">
+                        Como miembro del gremio recibes viajes prioritarios y tarifas preferenciales en tu zona.
+                      </p>
+                    </div>
+
+                    {/* Botones de Acción */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="tap flex-1 h-9 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>Ver Miembros</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="tap flex-1 h-9 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 border border-slate-200 cursor-pointer transition-all active:scale-95"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>Invitar</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* BOTÓN CERRAR SESIÓN ABAJO DEL DRAWER */}
@@ -3418,17 +3675,7 @@ export const MotocarroDashboard: React.FC = () => {
             mapBadge={displayRide ? 1 : 0}
             tripsBadge={completedRides.length > 0 ? completedRides.length : ridesCountToday}
             earningsBadge={ridesCountToday > 0 ? ridesCountToday : completedRides.length}
-            messagesBadge={
-              hasUnreadMessages
-                ? Math.max(
-                    1,
-                    Object.values(conversationMessages).reduce(
-                      (acc, msgs) => acc + msgs.filter((m) => m.sender === "passenger").length,
-                      0
-                    )
-                  )
-                : 0
-            }
+            guildsBadge={3}
           />
         )}
 
