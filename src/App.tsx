@@ -2550,9 +2550,9 @@ function CustomerView() {
                             maxHeight: {
                               delay: 0.07,
                               type: "spring",
-                              stiffness: 380,
-                              damping: 30,
-                              mass: 0.65,
+                              stiffness: 440,
+                              damping: 34,
+                              mass: 1.1,
                             },
                             opacity: {
                               delay: 0.09,
