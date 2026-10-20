@@ -19,6 +19,7 @@ export type PaymentMethod = "efectivo" | "transferencia";
 
 export interface Profile {
   id: string;
+  email?: string;
   full_name: string;
   phone: string;
   role: UserRole;
@@ -104,4 +105,47 @@ export interface Order {
   updated_at: string;
   client?: Profile;
   driver?: Profile;
+}
+
+
+export interface SystemSettings {
+  id: string;
+  app_active: boolean;
+  maintenance_message: string;
+  motocarro_module_enabled: boolean;
+  food_module_enabled: boolean;
+  persons_module_enabled: boolean;
+  guilds_module_enabled: boolean;
+  promos_module_enabled: boolean;
+  points_per_thousand_cop: number;
+  point_exchange_value_cop: number;
+  min_points_redemption: number;
+  support_phone: string;
+  updated_at?: string;
+}
+
+export interface Guild {
+  id: string;
+  code: string;
+  name: string;
+  city: string;
+  leader_name?: string;
+  member_count: number;
+  rating: number;
+  ranking_position: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface Banner {
+  id: string;
+  title: string;
+  subtitle?: string;
+  tag: string;
+  image_url: string;
+  accent_color: string;
+  link_url?: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at?: string;
 }

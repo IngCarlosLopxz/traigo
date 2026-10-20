@@ -145,20 +145,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
+    const cleanEmail = email.trim().toLowerCase();
+
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: cleanEmail,
         password,
       });
 
       if (error) {
-        let msg = error.message;
-        if (msg.includes("Invalid login credentials")) {
-          msg = "Correo o contraseña incorrectos. Verifica tus datos.";
-        } else if (msg.includes("Email not confirmed")) {
-          msg = "Debes confirmar tu correo electrónico antes de ingresar.";
+        try {
+          const { data: userExists } = await supabase.rpc("check_user_exists", {
+            target_email: cleanEmail,
+          });
+
+          if (userExists === false) {
+            return { error: "Usuario no existe" };
+          } else {
+            return { error: "Credenciales incorrectas" };
+          }
+        } catch {
+          return { error: "Credenciales incorrectas" };
         }
-        return { error: msg };
       }
 
       if (data.user) {
@@ -243,6 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+
   const signOut = async () => {
     try {
       await supabase.auth.signOut({ scope: "local" });
@@ -254,7 +263,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(null);
     // Limpieza de caché local para evitar re-inicios automáticos
     try {
-      localStorage.removeItem("traigo_current_user");
     } catch {}
   };
 

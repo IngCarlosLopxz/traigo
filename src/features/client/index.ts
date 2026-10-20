@@ -1,2 +1,3 @@
-// Vistas y componentes específicos del cliente (pedidos, viajes, seguimiento)
-export {};
+export * from "./types";
+export * from "./CustomerView";
+export * from "./data/mockData";
