@@ -179,7 +179,7 @@ export const AdminDashboard: React.FC = () => {
   }, [drawerOpen]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans select-none antialiased">
+    <div className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden bg-slate-50 text-slate-800 flex flex-col font-sans antialiased touch-pan-y overscroll-contain">
       {/* ============================================================== */}
       {/* BARRA SUPERIOR (HEADER LIMPIO CON BOTÓN DE 3 RAYAS DEL CLIENTE) */}
       {/* ============================================================== */}
@@ -361,7 +361,7 @@ export const AdminDashboard: React.FC = () => {
       {/* ============================================================== */}
       {/* CONTENIDO PRINCIPAL                                            */}
       {/* ============================================================== */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-8 space-y-5 sm:space-y-6 pb-32 md:pb-20">
         {/* ============================================================ */}
         {/* TAB 1: MÓDULOS DEL SISTEMA Y KILL SWITCH                     */}
         {/* ============================================================ */}
@@ -372,84 +372,84 @@ export const AdminDashboard: React.FC = () => {
           <div className="space-y-6">
             
 
-            {/* 4 CARDS ANALÍTICAS PRINCIPALES (KPIS) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 4 CARDS ANALÍTICAS PRINCIPALES (KPIS) - 2 POR FILA EN MÓVIL Y MÁS PEQUEÑAS */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
               {/* Card 1: Ingresos / Ventas Totales */}
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                    <DollarSign className="w-5 h-5" />
+              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-2 sm:mb-3">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
+                    <DollarSign className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center gap-1">
-                    <TrendingUp className="w-3 h-3" /> +18.4%
+                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center gap-0.5 sm:gap-1">
+                    <TrendingUp className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> +18.4%
                   </span>
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
                     ${((metrics?.totalGrossCop || 14850000)).toLocaleString("es-CO")}
                   </p>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Volumen bruto transaccionado
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                    Volumen bruto
                   </p>
                 </div>
               </div>
 
               {/* Card 2: Carreras Motocarro */}
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
-                    <Bike className="w-5 h-5" />
+              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-2 sm:mb-3">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
+                    <Bike className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
-                    {metrics?.totalDrivers || 38} Conectados
+                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 truncate max-w-[80px] sm:max-w-none">
+                    {metrics?.totalDrivers || 38} Conect.
                   </span>
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
                     {metrics?.totalRides || 284}
                   </p>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Carreras de motocarro completadas
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                    Carreras motocarro
                   </p>
                 </div>
               </div>
 
               {/* Card 3: Órdenes Comidas & Domicilios */}
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
-                    <UtensilsCrossed className="w-5 h-5" />
+              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-2 sm:mb-3">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
+                    <UtensilsCrossed className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-                    {restaurants.length} Restaurantes
+                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+                    {restaurants.length} Rest.
                   </span>
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
                     {metrics?.totalOrders || 116}
                   </p>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Órdenes de comida entregadas
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                    Órdenes comidas
                   </p>
                 </div>
               </div>
 
               {/* Card 4: Usuarios & Flota Total */}
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                    <Users className="w-5 h-5" />
+              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-2 sm:mb-3">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                    <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
                     Activos
                   </span>
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
                     {metrics?.totalUsers || 189}
                   </p>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Clientes, motocarristas y repartidores
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                    Usuarios y flota
                   </p>
                 </div>
               </div>
