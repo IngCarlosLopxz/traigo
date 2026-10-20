@@ -157,11 +157,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                 {item.hasDot && (
                   showNumericBadge ? (
                     <span
-                      className={`absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white shadow-xs transition-[box-shadow] ${
-                        item.isActive
-                          ? 'bg-emerald-500 ring-2 ring-black duration-150 delay-200'
-                          : 'bg-emerald-500 ring-2 ring-white duration-100 delay-0'
-                      }`}
+                      className="absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-xs"
                       aria-label={`${item.label}: ${displayBadgeValue}`}
                     >
                       {displayBadgeValue}
@@ -172,13 +168,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                       aria-label={item.dotLabel}
                     >
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span
-                        className={`relative inline-flex rounded-full h-2 w-2 bg-emerald-500 ring-2 transition-[box-shadow] ${
-                          item.isActive
-                            ? 'ring-black duration-150 delay-200'
-                            : 'ring-white duration-100 delay-0'
-                        }`}
-                      />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                     </span>
                   )
                 )}

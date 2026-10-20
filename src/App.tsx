@@ -2477,40 +2477,43 @@ function CustomerView() {
               </AnimatePresence>
             )}
 
-            {/* CONTENEDOR DE LA ISLA DINÁMICA: CON MÁRGENES LATERALES ANIMADOS PARA EXPANSIÓN COMPLETA DE UN SOLO GOLPE */}
+            {/* CONTENEDOR DE LA ISLA DINÁMICA: RÁPIDO, FLUIDO Y EXPANSION SIMULTÁNEA CON MICRO-DELAY HACIA ABAJO */}
             {mode === "ride" && confirmState !== "done" && (
               <div
                 ref={paxSelectorRef}
-                className="relative z-20 w-full pointer-events-none"
+                className="relative z-20 w-full pointer-events-none flex justify-center"
               >
                 <motion.div
-                  layout
+                  layout="position"
                   initial={false}
                   animate={{
-                    marginLeft: isSelectingPax || confirmState === "loading" ? 0 : 58,
-                    marginRight: isSelectingPax || confirmState === "loading" ? 0 : 58,
+                    width: isSelectingPax || confirmState === "loading" ? "100%" : "calc(100% - 116px)",
+                    borderRadius: isSelectingPax ? 28 : 24,
                   }}
                   transition={{
                     type: "spring",
-                    stiffness: 340,
-                    damping: 32,
-                    mass: 0.8,
+                    stiffness: 440,
+                    damping: 34,
+                    mass: 0.65,
                   }}
-                  className={`pointer-events-auto overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.55)] border border-slate-800/80 bg-slate-950 text-white gpu-layer rounded-[24px] ${
-                    confirmState === "loading" || isSelectingPax
-                      ? "p-3.5 sm:p-4"
-                      : "h-12 p-1 flex items-center"
-                  }`}
+                  style={{
+                    willChange: "transform, opacity, width",
+                    transform: "translateZ(0)",
+                    backfaceVisibility: "hidden",
+                    WebkitBackfaceVisibility: "hidden",
+                  }}
+                  className="pointer-events-auto overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-slate-800/80 bg-slate-950 text-white"
                 >
                   <AnimatePresence mode="popLayout" initial={false}>
                     {confirmState === "loading" ? (
                       <motion.div
                         key="loading"
                         layout="position"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1, transition: { duration: 0.15 } }}
-                        exit={{ opacity: 0, transition: { duration: 0.1 } }}
-                        className="w-full flex items-center justify-between gap-2 px-2 py-1 select-none whitespace-nowrap"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                        className="w-full flex items-center justify-between gap-2 px-3.5 py-3 select-none whitespace-nowrap"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <svg className="h-4 w-4 animate-spin text-white shrink-0" viewBox="0 0 24 24" fill="none">
@@ -2536,20 +2539,40 @@ function CustomerView() {
                     ) : isSelectingPax ? (
                       <motion.div
                         key="selecting"
-                        initial={{ opacity: 0 }}
+                        initial={{
+                          opacity: 0,
+                          maxHeight: 48,
+                        }}
                         animate={{
                           opacity: 1,
+                          maxHeight: 280,
                           transition: {
-                            delay: 0.22,
-                            duration: 0.15,
-                            ease: "easeOut",
+                            maxHeight: {
+                              delay: 0.07,
+                              type: "spring",
+                              stiffness: 380,
+                              damping: 30,
+                              mass: 0.65,
+                            },
+                            opacity: {
+                              delay: 0.09,
+                              duration: 0.16,
+                              ease: [0.16, 1, 0.3, 1],
+                            },
                           },
                         }}
                         exit={{
                           opacity: 0,
-                          transition: { duration: 0.08, ease: "easeIn" },
+                          maxHeight: 48,
+                          transition: {
+                            opacity: { duration: 0.08, ease: "easeIn" },
+                            maxHeight: { duration: 0.12, ease: [0.4, 0, 1, 1] },
+                          },
                         }}
-                        className="w-full space-y-3.5 select-none"
+                        style={{
+                          willChange: "opacity, max-height",
+                        }}
+                        className="w-full p-4 space-y-3.5 select-none overflow-hidden"
                       >
                         {/* Cabecera de selección con botón de cerrar */}
                         <div className="flex items-center justify-between px-1 gap-2">
@@ -2595,9 +2618,12 @@ function CustomerView() {
                         key="collapsed"
                         layout="position"
                         initial={{ opacity: 0 }}
-                        animate={{ opacity: 1, transition: { duration: 0.16 } }}
-                        exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                        className="w-full h-full flex justify-center items-center whitespace-nowrap select-none"
+                        animate={{ opacity: 1, transition: { duration: 0.12 } }}
+                        exit={{ opacity: 0, transition: { duration: 0.06 } }}
+                        style={{
+                          willChange: "opacity",
+                        }}
+                        className="w-full h-12 p-1 flex justify-center items-center whitespace-nowrap select-none"
                       >
                         <button
                           id="btn-confirm"

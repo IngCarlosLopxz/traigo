@@ -112,11 +112,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
                 {/* Indicador numérico (Badge) en lugar del puntico */}
                 {shouldShowBadge && (
                   <span
-                    className={`absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white shadow-xs transition-all ${
-                      item.isActive
-                        ? 'bg-emerald-500 ring-2 ring-black'
-                        : 'bg-emerald-500 ring-2 ring-white'
-                    }`}
+                    className="absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-xs"
                     aria-label={`${item.label}: ${badgeValue}`}
                   >
                     {badgeValue}
