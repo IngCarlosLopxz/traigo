@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
+import { StatusBar, Style } from "@capacitor/status-bar";
 import { useAuth } from "./context/AuthContext";
 import { useAppPermissions } from "./hooks/useAppPermissions";
 import logoImg from "./assets/traigo-logo-transparent.png";
@@ -37,6 +38,10 @@ export default function App() {
   useAppPermissions();
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+      StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    }
     if (!isLoading) {
       if (Capacitor.isNativePlatform()) {
         SplashScreen.hide().catch(() => {});

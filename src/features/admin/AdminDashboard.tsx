@@ -181,33 +181,35 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden bg-slate-50 text-slate-800 flex flex-col font-sans antialiased touch-pan-y overscroll-contain">
       {/* ============================================================== */}
-      {/* BARRA SUPERIOR (HEADER LIMPIO CON BOTÓN DE 3 RAYAS DEL CLIENTE) */}
+      {/* BARRA SUPERIOR (HEADER LIMPIO CON RESPETO DE SAFE AREA / NOTCH) */}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 py-2.5 relative flex items-center justify-between shadow-2xs">
-        {/* Lado izquierdo: Botón de 3 rayas */}
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Abrir menú de navegación"
-            className="tap w-12 h-12 aspect-square rounded-full border border-slate-200/90 shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors bg-white text-slate-800 hover:bg-slate-50 shrink-0"
-          >
-            <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
-          </button>
-        </div>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 pt-[max(env(safe-area-inset-top),12px)] pb-3 shadow-2xs">
+        <div className="relative flex items-center justify-between w-full h-12">
+          {/* Lado izquierdo: Botón de 3 rayas */}
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Abrir menú de navegación"
+              className="tap w-12 h-12 aspect-square rounded-full border border-slate-200/90 shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors bg-white text-slate-800 hover:bg-slate-50 shrink-0"
+            >
+              <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
+            </button>
+          </div>
 
-        {/* Centro absoluto: Logo de Traigo perfectamente centrado */}
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
-          <img 
-            src={logoImg} 
-            alt="Traigo" 
-            className="h-8 w-auto object-contain cursor-pointer transition-transform hover:scale-105" 
-            onClick={() => setDrawerOpen(true)} 
-          />
-        </div>
+          {/* Centro absoluto: Logo de Traigo centrado verticalmente debajo del notch/cámara */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+            <img 
+              src={logoImg} 
+              alt="Traigo" 
+              className="h-8 w-auto object-contain cursor-pointer transition-transform hover:scale-105" 
+              onClick={() => setDrawerOpen(true)} 
+            />
+          </div>
 
-        {/* Lado derecho: Espaciador invisible para equilibrio simétrico sin botón */}
-        <div className="w-12 h-12 shrink-0 pointer-events-none" />
+          {/* Lado derecho: Espaciador invisible para equilibrio simétrico sin botón */}
+          <div className="w-12 h-12 shrink-0 pointer-events-none" />
+        </div>
       </header>
 
       {/* ============================================================== */}
