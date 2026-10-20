@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { adminService, DEFAULT_SETTINGS } from "../../lib/adminService";
 import type {
@@ -35,6 +36,8 @@ import {
   Search,
   Menu,
   LayoutGrid,
+  User,
+  Shield,
 } from "lucide-react";
 
 type AdminTab =
@@ -65,7 +68,7 @@ export const AdminDashboard: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isCollageOpen, setIsCollageOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Modales
   const [guildModalOpen, setGuildModalOpen] = useState(false);
@@ -142,246 +145,208 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  // Definición centralizada de todos los módulos del sistema (Colores oficiales Traigo)
+  const ALL_MODULES = [
+    { id: "modules" as AdminTab, label: "Módulos & KillSwitch", icon: Sliders },
+    { id: "guilds" as AdminTab, label: "Gestión de Gremios", icon: Award },
+    { id: "restaurants" as AdminTab, label: "Comidas & Menú", icon: UtensilsCrossed },
+    { id: "banners" as AdminTab, label: "Banners Carrusel", icon: ImageIcon },
+    { id: "promos_points" as AdminTab, label: "Tiquetes & Puntos", icon: TicketPercent },
+    { id: "users_messages" as AdminTab, label: "Personas & Métricas", icon: Users },
+    { id: "database" as AdminTab, label: "Base de Datos Supabase", icon: Database },
+  ];
+
+  const currentModule = ALL_MODULES.find((m) => m.id === activeTab) || ALL_MODULES[0];
+  const CurrentIcon = currentModule.icon;
+
+  // Cerrar collage con la tecla Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && drawerOpen) {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [drawerOpen]);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans select-none antialiased">
       {/* ============================================================== */}
-      {/* BARRA SUPERIOR (HEADER DEL PANEL ADMIN - FONDO BLANCO LIMPIO)   */}
+      {/* BARRA SUPERIOR (HEADER LIMPIO CON BOTÓN DE 3 RAYAS DEL CLIENTE) */}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-8 py-3 flex items-center justify-between shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <img src={logoImg} alt="Traigo" className="h-8 w-auto object-contain" />
-          <div className="h-5 w-[1px] bg-slate-200" />
-          <span className="text-base font-bold text-slate-800 tracking-tight">
-            Administración
-          </span>
-        </div>
-
-        {/* Acciones de cabecera */}
-        <div className="flex items-center gap-2 md:gap-3">
-          {/* Indicador KillSwitch */}
-          <div
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-              settings.app_active
-                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                : "bg-rose-50 border-rose-200 text-rose-700 animate-pulse"
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                settings.app_active ? "bg-emerald-500" : "bg-rose-500"
-              }`}
-            />
-            <span className="hidden md:inline">
-              {settings.app_active ? "App En Línea" : "En Mantenimiento"}
-            </span>
-          </div>
-
-          {/* Botón Refrescar */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 py-2.5 flex items-center justify-between shadow-2xs">
+        <div className="flex items-center gap-3">
+          {/* BOTÓN DE LAS 3 RAYAS: IDÉNTICO AL DE LA VISTA DEL CLIENTE */}
           <button
-            onClick={loadAllData}
-            disabled={isLoading}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-slate-200"
-            title="Recargar datos"
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Abrir menú de módulos"
+            className="tap w-12 h-12 aspect-square rounded-full border border-slate-200/90 shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors bg-white text-slate-800 hover:bg-slate-50 shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+            <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
           </button>
 
-          {/* Perfil & Logout */}
-          <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-            <div className="hidden lg:block text-right">
-              <p className="text-xs font-bold text-slate-900 leading-tight">
-                {profile?.full_name || user?.email || "Administrador"}
-              </p>
-              <p className="text-[10px] text-emerald-600 font-mono font-bold">{user?.email || "admin@traigo.app"}</p>
-            </div>
-
-            <button
-              onClick={() => signOut()}
-              className="tap p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer border border-rose-200"
-              title="Cerrar sesión"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+          <img 
+            src={logoImg} 
+            alt="Traigo" 
+            className="h-8 w-auto object-contain cursor-pointer transition-transform hover:scale-105" 
+            onClick={() => setDrawerOpen(true)} 
+          />
         </div>
+
+        {/* Indicador del módulo actual en cabecera */}
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="tap flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold transition-all cursor-pointer border border-slate-200/80 shadow-2xs"
+          title="Toca para cambiar de módulo"
+        >
+          <CurrentIcon className="w-4 h-4 text-brand-500 shrink-0" />
+          <span className="font-bold truncate max-w-[150px] sm:max-w-none">{currentModule.label}</span>
+          <span className="text-[10px] text-slate-400">▾</span>
+        </button>
       </header>
 
       {/* ============================================================== */}
-      {/* TABS DE NAVEGACIÓN PRINCIPAL (MINIMALISTA CLARO)                 */}
+      {/* MENÚ PANTALLA COMPLETA (DRAWER IDÉNTICO A LA VISTA DEL CLIENTE) */}
       {/* ============================================================== */}
-      <nav className="bg-white border-b border-slate-200 px-4 md:px-8 py-2.5 overflow-x-auto no-scrollbar flex items-center gap-2">
-        {/* Botón 3 rayas para abrir el Panel Collage de Vistas */}
-        <button
-          onClick={() => setIsCollageOpen(true)}
-          className="tap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-all cursor-pointer shadow-xs shrink-0"
-          title="Abrir panel collage de vistas"
-        >
-          <Menu className="w-4 h-4 text-emerald-400 stroke-[2.5]" />
-          <span>Vistas (Collage)</span>
-        </button>
+      <AnimatePresence>
+        {drawerOpen && (
+          <>
+            {/* Fondo oscurecido con desenfoque idéntico al cliente */}
+            <motion.div
+              key="admin-drawer-backdrop"
+              id="backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setDrawerOpen(false)}
+              className="backdrop fixed inset-0 z-50 bg-slate-900/50 pointer-events-auto"
+            />
 
-        <div className="h-5 w-[1px] bg-slate-200 shrink-0 mx-1" />
-
-        {[
-          { id: "modules", label: "Módulos & KillSwitch", icon: Sliders },
-          { id: "guilds", label: "Gremios", icon: Award },
-          { id: "restaurants", label: "Comidas & Menú", icon: UtensilsCrossed },
-          { id: "banners", label: "Banners Carrusel", icon: ImageIcon },
-          { id: "promos_points", label: "Tiquetes & Puntos", icon: TicketPercent },
-          { id: "users_messages", label: "Personas & Métricas", icon: Users },
-          { id: "database", label: "Base de Datos Supabase", icon: Database },
-        ].map((tab) => {
-          const active = activeTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as AdminTab)}
-              className={`tap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                active
-                  ? "bg-slate-100 text-slate-900 border border-slate-300/80 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
+            {/* Panel de Drawer a pantalla completa idéntico al cliente (Scroll fluido completo) */}
+            <motion.aside
+              key="admin-drawer-panel"
+              id="drawer"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{
+                type: "spring",
+                stiffness: 320,
+                damping: 32,
+                mass: 0.7,
+              }}
+              className="drawer fixed inset-0 w-full h-full z-[60] flex flex-col p-6 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar gpu-layer shadow-2xl bg-white border-slate-100 text-slate-900"
             >
-              <Icon className={`w-4 h-4 shrink-0 ${active ? "text-emerald-600" : "text-slate-400"}`} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* ============================================================== */}
-      {/* PANEL COLLAGE DE MÓDULOS / VISTAS (MODAL MOSAICO VISUAL)        */}
-      {/* ============================================================== */}
-      {isCollageOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setIsCollageOpen(false)}
-        >
-          <div 
-            className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl p-6 md:p-8 flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-6 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center border border-emerald-100 text-emerald-600">
-                  <LayoutGrid className="w-5 h-5" />
+              {/* Cabecera usuario (Idéntica a la vista del cliente) */}
+              <div className="flex items-start justify-between gap-3 pt-1 mb-3">
+                <div className="flex items-center gap-3.5">
+                  <div className="h-14 w-14 rounded-full bg-slate-900 grid place-items-center text-white shrink-0 shadow-soft">
+                    <User className="h-7 w-7 text-white" />
+                  </div>
+                  <div>
+                    <p className="font-extrabold text-base leading-tight text-slate-900">
+                      {profile?.full_name || "Administrador Traigo"}
+                    </p>
+                    <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
+                      <span className="w-2 h-2 rounded-full bg-brand-500 shrink-0" />
+                      <span className="font-mono text-brand-700 font-semibold">{user?.email || "admin@traigo.app"}</span>
+                      <span className="text-slate-300">•</span>
+                      <span className="font-semibold text-slate-500">Admin</span>
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-xl font-black text-slate-900 tracking-tight">Panel Collage de Vistas</h2>
-                  <p className="text-xs text-slate-500 font-medium">Acceso directo a todos los módulos y pantallas del sistema</p>
+
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="tap p-2 rounded-full transition-colors cursor-pointer shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-600"
+                  aria-label="Cerrar menú"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Tarjeta estado de la app en 1 sola línea (Limpia, sin relleno excesivo) */}
+              <div className="w-full text-left mt-3 p-4 rounded-2xl border transition-all bg-brand-50/80 border-brand-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-brand-600 flex items-center gap-1.5 uppercase tracking-wider">
+                    <Sparkles className="h-4 w-4" /> Estado de la App
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                      <span className={`w-2 h-2 rounded-full ${settings.app_active ? "bg-brand-500 animate-pulse" : "bg-rose-500"}`} />
+                      <span>{settings.app_active ? "En Línea" : "En Pausa"}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => loadAllData()}
+                      disabled={isLoading}
+                      className="tap p-1 rounded-lg text-slate-400 hover:text-brand-700 hover:bg-brand-100 transition-colors cursor-pointer"
+                      title="Recargar datos"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+                    </button>
+                  </div>
                 </div>
               </div>
-              <button
-                onClick={() => setIsCollageOpen(false)}
-                className="p-2.5 rounded-2xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-6">
-              {[
-                {
-                  id: "modules",
-                  title: "Módulos & KillSwitch",
-                  desc: "Activa o desactiva la app completa, motocarros, clientes y gremios.",
-                  icon: Sliders,
-                  badge: settings.app_active ? "En Línea" : "En Pausa",
-                  badgeColor: settings.app_active ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
-                },
-                {
-                  id: "guilds",
-                  title: "Gestión de Gremios",
-                  desc: "Control de gremios de motocarro, miembros, ratings y ranking.",
-                  icon: Award,
-                  badge: `${guilds.length} Registrados`,
-                  badgeColor: "bg-amber-50 text-amber-700",
-                },
-                {
-                  id: "restaurants",
-                  title: "Comidas & Menú",
-                  desc: "Restaurantes, productos de comida rápida, gourmet y precios.",
-                  icon: UtensilsCrossed,
-                  badge: `${restaurants.length} Restaurantes`,
-                  badgeColor: "bg-indigo-50 text-indigo-700",
-                },
-                {
-                  id: "banners",
-                  title: "Banners Carrusel",
-                  desc: "Banners promocionales visibles para clientes en la pantalla principal.",
-                  icon: ImageIcon,
-                  badge: `${banners.length} Activos`,
-                  badgeColor: "bg-blue-50 text-blue-700",
-                },
-                {
-                  id: "promos_points",
-                  title: "Tiquetes & Puntos",
-                  desc: "Gestión del valor de puntos por precio, promociones y canjes.",
-                  icon: TicketPercent,
-                  badge: `${promotions.length} Promos`,
-                  badgeColor: "bg-purple-50 text-purple-700",
-                },
-                {
-                  id: "users_messages",
-                  title: "Personas & Métricas",
-                  desc: "Supervisión de clientes, conductores, repartidores y mensajes.",
-                  icon: Users,
-                  badge: `${usersList.length} Personas`,
-                  badgeColor: "bg-slate-100 text-slate-800",
-                },
-                {
-                  id: "database",
-                  title: "Base de Datos Supabase",
-                  desc: "Diagnóstico de tablas en tiempo real y conectividad con la nube.",
-                  icon: Database,
-                  badge: "Nube Activa",
-                  badgeColor: "bg-emerald-50 text-emerald-700",
-                },
-              ].map((item) => {
-                const Icon = item.icon;
-                const isCurrent = activeTab === item.id;
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => {
-                      setActiveTab(item.id as AdminTab);
-                      setIsCollageOpen(false);
-                    }}
-                    className={`p-5 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between group hover:shadow-md ${
-                      isCurrent
-                        ? "bg-slate-900 text-white border-slate-800"
-                        : "bg-white hover:bg-slate-50 border-slate-200 text-slate-800"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <div
-                          className={`w-10 h-10 rounded-2xl flex items-center justify-center ${
-                            isCurrent ? "bg-white/10 text-emerald-400" : "bg-slate-100 text-slate-700 group-hover:bg-emerald-50 group-hover:text-emerald-600"
-                          }`}
-                        >
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isCurrent ? "bg-white/20 text-white" : item.badgeColor}`}>
-                          {item.badge}
-                        </span>
-                      </div>
-                      <h3 className="font-bold text-sm mb-1">{item.title}</h3>
-                      <p className={`text-xs ${isCurrent ? "text-slate-300" : "text-slate-500"}`}>{item.desc}</p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-slate-100/20 flex items-center justify-between text-xs font-semibold">
-                      <span className={isCurrent ? "text-emerald-400" : "text-slate-400 group-hover:text-emerald-600"}>
-                        {isCurrent ? "Vista Actual" : "Abrir vista →"}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+              {/* Título de sección de módulos */}
+              <div className="mt-5 mb-1 px-1 flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Módulos de Administración
+                </span>
+                <span className="text-[10px] font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full border border-brand-100">
+                  {ALL_MODULES.length} Vistas
+                </span>
+              </div>
+
+              {/* Lista de navegación con colores oficiales Traigo (Idéntico a CustomerView) */}
+              <nav className="mt-2 space-y-1">
+                {ALL_MODULES.map((item) => {
+                  const active = activeTab === item.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id as AdminTab);
+                        setDrawerOpen(false);
+                      }}
+                      className={`tap w-full flex items-center gap-4 rounded-2xl px-3.5 py-3.5 font-semibold text-left cursor-pointer transition-colors ${
+                        active
+                          ? "text-brand-700 bg-brand-50 font-bold border border-brand-100"
+                          : "text-slate-700 hover:bg-slate-100 active:bg-slate-200"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5 text-brand-500 shrink-0" />
+                      <span className="flex-1 text-sm">{item.label}</span>
+                      <span className="text-xs text-slate-400">›</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Botón cerrar sesión al final de la lista (fluye con el scroll, no estático) */}
+              <button
+                type="button"
+                onClick={async () => {
+                  setDrawerOpen(false);
+                  await signOut();
+                }}
+                className="tap mt-6 mb-8 h-14 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700"
+              >
+                <LogOut className="h-5 w-5 text-rose-500" />
+                <span>Cerrar sesión</span>
+              </button>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Toast Notification */}
       {toastMessage && (

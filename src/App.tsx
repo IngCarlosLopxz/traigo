@@ -76,7 +76,13 @@ export default function App() {
   }
 
   // 3. Administrador central: Acceso directo sin selección de rol
-  if (role === "administrador") {
+  const isAdmin =
+    role === "administrador" ||
+    profile?.role === "administrador" ||
+    user?.email?.toLowerCase() === "admin@traigo.app" ||
+    user?.user_metadata?.role === "administrador";
+
+  if (isAdmin) {
     return <AdminDashboard />;
   }
 

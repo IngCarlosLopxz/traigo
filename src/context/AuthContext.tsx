@@ -79,20 +79,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (raw) localSaved = JSON.parse(raw);
       } catch {}
 
+      const isKnownAdmin =
+        user?.email?.toLowerCase() === "admin@traigo.app" ||
+        userMeta?.email?.toLowerCase() === "admin@traigo.app" ||
+        userMeta?.role === "administrador";
+
       if (data) {
+        const resolvedRole: UserRole =
+          isKnownAdmin || data.role === "administrador"
+            ? "administrador"
+            : (data.role as UserRole) || "cliente";
+
         setProfile({
           ...(data as Profile),
+          role: resolvedRole,
           avatar_url: data.avatar_url || userMeta?.avatar_url || localSaved?.avatar_url || "",
-          full_name: data.full_name || localSaved?.full_name || userMeta?.full_name || "Usuario",
-          phone: data.phone || localSaved?.phone || userMeta?.phone || "",
+          full_name: data.full_name || localSaved?.full_name || userMeta?.full_name || (isKnownAdmin ? "Administrador Traigo" : "Usuario"),
+          phone: data.phone || localSaved?.phone || userMeta?.phone || (isKnownAdmin ? "+573001234567" : ""),
         });
-      } else if (userMeta || localSaved) {
+      } else if (userMeta || localSaved || isKnownAdmin) {
         // Fallback mientras se sincroniza el trigger
         setProfile({
           id: userId,
-          full_name: localSaved?.full_name || userMeta?.full_name || "Usuario",
-          phone: localSaved?.phone || userMeta?.phone || "",
-          role: (localSaved?.role as UserRole) || (userMeta?.role as UserRole) || "cliente",
+          full_name: localSaved?.full_name || userMeta?.full_name || (isKnownAdmin ? "Administrador Traigo" : "Usuario"),
+          phone: localSaved?.phone || userMeta?.phone || (isKnownAdmin ? "+573001234567" : ""),
+          role: isKnownAdmin ? "administrador" : (localSaved?.role as UserRole) || (userMeta?.role as UserRole) || "cliente",
           avatar_url: localSaved?.avatar_url || userMeta?.avatar_url || "",
           is_available: true,
         });
@@ -263,6 +274,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(null);
     // Limpieza de caché local para evitar re-inicios automáticos
     try {
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_")) {
+          localStorage.removeItem(k);
+        }
+      });
     } catch {}
   };
 
@@ -390,7 +406,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const currentRole = profile?.role || (user?.user_metadata?.role as UserRole) || null;
+  const isAdmin =
+    user?.email?.toLowerCase() === "admin@traigo.app" ||
+    profile?.role === "administrador" ||
+    user?.user_metadata?.role === "administrador";
+
+  const currentRole: UserRole | null = isAdmin
+    ? "administrador"
+    : profile?.role || (user?.user_metadata?.role as UserRole) || null;
 
   return (
     <AuthContext.Provider
