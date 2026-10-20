@@ -249,26 +249,7 @@ export const MERCHANTS: Merchant[] = [
   },
 ];
 
-export interface Dish {
-  id: string;
-  restaurant_id: string | number;
-  restaurant_name: string;
-  name: string;
-  desc: string;
-  price: number;
-  original_price?: number;
-  discount?: string;
-  img: string;
-  images?: string[];
-  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas" | "pollo" | "postres" | "bebidas" | "desayunos" | "mercado" | "licores" | string;
-  dishCategory?: "hamburguesas" | "pizza" | "sushi" | "pollo" | "arepas" | "saludable" | "postres" | "bebidas" | "desayunos" | "mercado" | "licores" | string;
-  ingredients?: string[];
-  prep_time?: string;
-  is_trending?: boolean;
-  is_bestseller?: boolean;
-  likes_count: number;
-  rating?: number;
-}
+// Dish interface is imported from ../types
 
 export const FOOD_FILTER_TYPES = [
   { id: "todas", label: "Todas las comidas" },

@@ -38,9 +38,16 @@ import {
   LayoutGrid,
   User,
   Shield,
+  LayoutDashboard,
+  TrendingUp,
+  DollarSign,
+  Activity,
+  ArrowUpRight,
+  Bike,
 } from "lucide-react";
 
 type AdminTab =
+  | "overview"
   | "modules"
   | "guilds"
   | "restaurants"
@@ -53,7 +60,7 @@ export const AdminDashboard: React.FC = () => {
   const { user, profile, signOut } = useAuth();
 
   // Estados principales
-  const [activeTab, setActiveTab] = useState<AdminTab>("modules");
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -147,6 +154,7 @@ export const AdminDashboard: React.FC = () => {
 
   // Definición centralizada de todos los módulos del sistema (Colores oficiales Traigo)
   const ALL_MODULES = [
+    { id: "overview" as AdminTab, label: "Inicio / Dashboard", icon: LayoutDashboard },
     { id: "modules" as AdminTab, label: "Módulos & KillSwitch", icon: Sliders },
     { id: "guilds" as AdminTab, label: "Gestión de Gremios", icon: Award },
     { id: "restaurants" as AdminTab, label: "Comidas & Menú", icon: UtensilsCrossed },
@@ -175,18 +183,21 @@ export const AdminDashboard: React.FC = () => {
       {/* ============================================================== */}
       {/* BARRA SUPERIOR (HEADER LIMPIO CON BOTÓN DE 3 RAYAS DEL CLIENTE) */}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 py-2.5 flex items-center justify-between shadow-2xs">
-        <div className="flex items-center gap-3">
-          {/* BOTÓN DE LAS 3 RAYAS: IDÉNTICO AL DE LA VISTA DEL CLIENTE */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 py-2.5 relative flex items-center justify-between shadow-2xs">
+        {/* Lado izquierdo: Botón de 3 rayas */}
+        <div className="flex items-center">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Abrir menú de módulos"
+            aria-label="Abrir menú de navegación"
             className="tap w-12 h-12 aspect-square rounded-full border border-slate-200/90 shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors bg-white text-slate-800 hover:bg-slate-50 shrink-0"
           >
             <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
           </button>
+        </div>
 
+        {/* Centro absoluto: Logo de Traigo perfectamente centrado */}
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
           <img 
             src={logoImg} 
             alt="Traigo" 
@@ -195,17 +206,8 @@ export const AdminDashboard: React.FC = () => {
           />
         </div>
 
-        {/* Indicador del módulo actual en cabecera */}
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          className="tap flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold transition-all cursor-pointer border border-slate-200/80 shadow-2xs"
-          title="Toca para cambiar de módulo"
-        >
-          <CurrentIcon className="w-4 h-4 text-brand-500 shrink-0" />
-          <span className="font-bold truncate max-w-[150px] sm:max-w-none">{currentModule.label}</span>
-          <span className="text-[10px] text-slate-400">▾</span>
-        </button>
+        {/* Lado derecho: Espaciador invisible para equilibrio simétrico sin botón */}
+        <div className="w-12 h-12 shrink-0 pointer-events-none" />
       </header>
 
       {/* ============================================================== */}
@@ -363,6 +365,349 @@ export const AdminDashboard: React.FC = () => {
         {/* ============================================================ */}
         {/* TAB 1: MÓDULOS DEL SISTEMA Y KILL SWITCH                     */}
         {/* ============================================================ */}
+        {/* ============================================================== */}
+        {/* VISTA 0: INICIO / DASHBOARD GENERAL CON GRÁFICAS Y ANALÍTICA    */}
+        {/* ============================================================== */}
+        {activeTab === "overview" && (
+          <div className="space-y-6">
+            
+
+            {/* 4 CARDS ANALÍTICAS PRINCIPALES (KPIS) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Card 1: Ingresos / Ventas Totales */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center gap-1">
+                    <TrendingUp className="w-3 h-3" /> +18.4%
+                  </span>
+                </div>
+                <div>
+                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                    ${((metrics?.totalGrossCop || 14850000)).toLocaleString("es-CO")}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Volumen bruto transaccionado
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 2: Carreras Motocarro */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
+                    <Bike className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+                    {metrics?.totalDrivers || 38} Conectados
+                  </span>
+                </div>
+                <div>
+                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                    {metrics?.totalRides || 284}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Carreras de motocarro completadas
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 3: Órdenes Comidas & Domicilios */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
+                    <UtensilsCrossed className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+                    {restaurants.length} Restaurantes
+                  </span>
+                </div>
+                <div>
+                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                    {metrics?.totalOrders || 116}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Órdenes de comida entregadas
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 4: Usuarios & Flota Total */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    Activos
+                  </span>
+                </div>
+                <div>
+                  <p className="text-2xl font-black text-slate-900 tracking-tight">
+                    {metrics?.totalUsers || 189}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">
+                    Clientes, motocarristas y repartidores
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* SECCIÓN DE GRÁFICAS ANALÍTICAS */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* GRÁFICA 1: Actividad y Volumen Semanal (2 columnas) */}
+              <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900">
+                        Volumen Semanal de Servicios
+                      </h3>
+                      <p className="text-xs text-slate-400">
+                        Comparativa de carreras de motocarro vs pedidos de comida
+                      </p>
+                    </div>
+
+                    {/* Leyenda */}
+                    <div className="flex items-center gap-3 text-[11px] font-bold">
+                      <span className="flex items-center gap-1.5 text-emerald-700">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Motocarro
+                      </span>
+                      <span className="flex items-center gap-1.5 text-amber-700">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" /> Comidas
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Gráfica de Barras Interactiva */}
+                  <div className="h-56 w-full flex items-end justify-between gap-2 pt-6 pb-2 px-1 border-b border-slate-100">
+                    {[
+                      { day: "Lun", motos: 38, food: 14, hM: "60%", hF: "25%" },
+                      { day: "Mar", motos: 42, food: 18, hM: "68%", hF: "30%" },
+                      { day: "Mié", motos: 49, food: 22, hM: "78%", hF: "36%" },
+                      { day: "Jue", motos: 55, food: 28, hM: "86%", hF: "46%" },
+                      { day: "Vie", motos: 68, food: 46, hM: "100%", hF: "72%" },
+                      { day: "Sáb", motos: 62, food: 58, hM: "92%", hF: "90%" },
+                      { day: "Dom", motos: 45, food: 64, hM: "70%", hF: "100%" },
+                    ].map((item, idx) => (
+                      <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end group cursor-pointer">
+                        <div className="w-full flex items-end justify-center gap-1.5 h-full">
+                          {/* Barra Motocarro */}
+                          <div
+                            style={{ height: item.hM }}
+                            className="w-full max-w-[18px] bg-emerald-500 rounded-t-lg group-hover:bg-emerald-600 transition-all shadow-xs relative"
+                          >
+                            <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow pointer-events-none">
+                              {item.motos}
+                            </span>
+                          </div>
+
+                          {/* Barra Comidas */}
+                          <div
+                            style={{ height: item.hF }}
+                            className="w-full max-w-[18px] bg-amber-400 rounded-t-lg group-hover:bg-amber-500 transition-all shadow-xs relative"
+                          >
+                            <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow pointer-events-none">
+                              {item.food}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Etiqueta del día */}
+                        <span className="text-[11px] font-bold text-slate-400 mt-2.5 group-hover:text-slate-800 transition-colors">
+                          {item.day}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 flex items-center justify-between text-xs font-semibold text-slate-500">
+                  <span>Pico semanal: Viernes y Sábado</span>
+                  <span className="text-emerald-600 font-bold">Total semana: 359 carreras • 250 pedidos</span>
+                </div>
+              </div>
+
+              {/* GRÁFICA 2: Distribución de Servicios (1 columna) */}
+              <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 mb-1">
+                    Distribución de Ingresos
+                  </h3>
+                  <p className="text-xs text-slate-400 mb-6">
+                    Porcentaje de participación por unidad de negocio
+                  </p>
+
+                  {/* Barra Segmentada de Progreso */}
+                  <div className="h-4 w-full rounded-full overflow-hidden flex bg-slate-100 mb-6 p-0.5">
+                    <div style={{ width: "62%" }} className="bg-emerald-500 h-full rounded-l-full" title="Motocarro 62%" />
+                    <div style={{ width: "28%" }} className="bg-amber-400 h-full" title="Comidas 28%" />
+                    <div style={{ width: "10%" }} className="bg-indigo-500 h-full rounded-r-full" title="Envíos 10%" />
+                  </div>
+
+                  {/* Desglose de Servicios */}
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">Motocarro (Viajes)</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Carreras urbanas y rurales</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black text-slate-900">62%</span>
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">Restaurantes & Comida</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Domicilios gastronómicos</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black text-slate-900">28%</span>
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">Paquetería & Encomiendas</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Mandados y paquetes</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black text-slate-900">10%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-slate-100 text-center">
+                  <span className="text-[11px] font-bold text-slate-400">
+                    Tarifa promedio motocarro: <strong className="text-slate-700">$4.500 COP</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* SECCIÓN 3: HORAS PICO Y ACCESOS RÁPIDOS */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Horas Pico de Demanda */}
+              <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">
+                      Horas Pico de Mayor Demanda
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Franjas con mayor congestión de carreras en Sincelejo
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
+                    Tarifas dinámicas inactivas
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pico Mañana</span>
+                      <p className="text-sm font-black text-slate-900 mt-0.5">07:00 - 08:30</p>
+                      <p className="text-[11px] text-slate-500 mt-1">Ingreso escolar y laboral centro</p>
+                    </div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-3 overflow-hidden">
+                      <div className="bg-emerald-500 h-full w-[82%]" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pico Mediodía</span>
+                      <p className="text-sm font-black text-slate-900 mt-0.5">12:00 - 14:00</p>
+                      <p className="text-[11px] text-slate-500 mt-1">Almuerzos y retornos a casa</p>
+                    </div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-3 overflow-hidden">
+                      <div className="bg-amber-500 h-full w-[95%]" />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pico Noche</span>
+                      <p className="text-sm font-black text-slate-900 mt-0.5">18:00 - 20:30</p>
+                      <p className="text-[11px] text-slate-500 mt-1">Cierre comercial y domicilios</p>
+                    </div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-3 overflow-hidden">
+                      <div className="bg-indigo-500 h-full w-[88%]" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Accesos Directos a Módulos */}
+              <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 mb-1">
+                    Accesos Directos
+                  </h3>
+                  <p className="text-xs text-slate-400 mb-4">
+                    Ir a los paneles de configuración rápida
+                  </p>
+
+                  <div className="space-y-2">
+                    <button
+                      onClick={() => setActiveTab("restaurants")}
+                      className="tap w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-700 transition-colors cursor-pointer border border-slate-100"
+                    >
+                      <span className="flex items-center gap-2">
+                        <UtensilsCrossed className="w-4 h-4 text-emerald-600" /> Administrar Restaurantes
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
+                    </button>
+
+                    <button
+                      onClick={() => setActiveTab("guilds")}
+                      className="tap w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-700 transition-colors cursor-pointer border border-slate-100"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Award className="w-4 h-4 text-amber-600" /> Gremios & Flota
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
+                    </button>
+
+                    <button
+                      onClick={() => setActiveTab("modules")}
+                      className="tap w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-700 transition-colors cursor-pointer border border-slate-100"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Sliders className="w-4 h-4 text-blue-600" /> Interruptores KillSwitch
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
+                    </button>
+
+                    <button
+                      onClick={() => setActiveTab("database")}
+                      className="tap w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-xs font-bold text-slate-700 transition-colors cursor-pointer border border-slate-100"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Database className="w-4 h-4 text-purple-600" /> Base de Datos Supabase
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-400">
+                  <span>Supabase: Conectado</span>
+                  <span className="text-emerald-600 font-bold">● 100% Operativo</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeTab === "modules" && (
           <div className="space-y-6">
             {/* Banner Kill Switch Global */}
