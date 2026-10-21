@@ -45,32 +45,33 @@ foreach ($item in $iconSizes) {
 Write-Host "splash_icon.png generados correctamente."
 
 # 2. Generar branding.png para Android 12+ (windowSplashScreenBrandingImage)
-$brandingTargets = @(
-    "android/app/src/main/res/drawable/branding.png",
-    "android/app/src/main/res/drawable-port-mdpi/branding.png",
-    "android/app/src/main/res/drawable-port-hdpi/branding.png",
-    "android/app/src/main/res/drawable-port-xhdpi/branding.png",
-    "android/app/src/main/res/drawable-port-xxhdpi/branding.png",
-    "android/app/src/main/res/drawable-port-xxxhdpi/branding.png",
-    "android/app/src/main/res/drawable-land-mdpi/branding.png",
-    "android/app/src/main/res/drawable-land-hdpi/branding.png",
-    "android/app/src/main/res/drawable-land-xhdpi/branding.png",
-    "android/app/src/main/res/drawable-land-xxhdpi/branding.png",
-    "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"
+$brandingConfigs = @(
+    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 720; H = 240; FontSize = 56 },
+    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80; FontSize = 20 },
+    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 360; H = 120; FontSize = 30 },
+    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 480; H = 160; FontSize = 40 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 720; H = 240; FontSize = 56 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 960; H = 320; FontSize = 74 },
+    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 240; H = 80; FontSize = 20 },
+    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 360; H = 120; FontSize = 30 },
+    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 480; H = 160; FontSize = 40 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 720; H = 240; FontSize = 56 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 960; H = 320; FontSize = 74 }
 )
 
-$bw = 480
-$bh = 140
-foreach ($bPath in $brandingTargets) {
-    $fullPath = Join-Path $projectRoot $bPath
+foreach ($b in $brandingConfigs) {
+    $fullPath = Join-Path $projectRoot $b.Path
+    $bw = $b.W
+    $bh = $b.H
     $bmp = New-Object System.Drawing.Bitmap($bw, $bh, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $font = New-Object System.Drawing.Font("Segoe UI", 22, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 100, 116, 139))
+    $font = New-Object System.Drawing.Font("Segoe UI", [float]$b.FontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    # Color slate-700 / slate-800 (#334155) para maxima legibilidad en fondo blanco
+    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 51, 65, 85))
     $format = New-Object System.Drawing.StringFormat
     $format.Alignment = [System.Drawing.StringAlignment]::Center
     $format.LineAlignment = [System.Drawing.StringAlignment]::Center
@@ -86,7 +87,7 @@ foreach ($bPath in $brandingTargets) {
     $g.Dispose()
     $bmp.Dispose()
 }
-Write-Host "branding.png generados correctamente en todos los directorios."
+Write-Host "branding.png generados correctamente en todos los directorios con resoluciones nativas por densidad."
 
 # 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
