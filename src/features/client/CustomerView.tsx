@@ -195,6 +195,7 @@ export function CustomerView() {
 
   const [confirmState, setConfirmState] = useState<"idle" | "loading" | "done">("idle");
   const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
+  const [rideStartTime, setRideStartTime] = useState<number | null>(null);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
   const [foodSearch, setFoodSearch] = useState<string>("");
 
@@ -474,6 +475,10 @@ export function CustomerView() {
   };
 
   const handleCancelActiveOrder = async (orderId?: string) => {
+    if (orderElapsedSeconds >= 120) {
+      showToast("⚠️ Han pasado más de 2 minutos. El restaurante ya preparó tu pedido y no es posible cancelarlo.");
+      return;
+    }
     try {
       setActiveFoodOrder(null);
       if (typeof window !== "undefined") {
@@ -1204,11 +1209,21 @@ export function CustomerView() {
       uEl.innerHTML = `
         <div class="absolute h-64 w-64 rounded-full border-2 border-brand-500/60 bg-brand-500/10 radar-circle pointer-events-none"></div>
         <div class="absolute h-64 w-64 rounded-full border-2 border-brand-500/40 bg-brand-500/10 radar-circle-delay pointer-events-none"></div>
-        <div class="relative h-6 w-6 rounded-full bg-brand-500 border-[3.5px] border-white shadow-float pulse-ring z-10"></div>
+        <div class="flex flex-col items-center select-none pointer-events-none z-10">
+          <div style="background: rgba(15,23,42,0.92); border: 1.5px solid #10b981; color: #34d399; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 9999px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-bottom: 3px; white-space: nowrap;">
+            📍 Tu ubicación
+          </div>
+          <div class="relative h-6 w-6 rounded-full bg-brand-500 border-[3.5px] border-white shadow-float pulse-ring"></div>
+        </div>
       `;
     } else {
       uEl.innerHTML = `
-        <div class="h-5 w-5 rounded-full bg-brand-500 border-[3px] border-white shadow-float pulse-ring"></div>
+        <div class="flex flex-col items-center select-none pointer-events-none">
+          <div style="background: rgba(15,23,42,0.92); border: 1.5px solid #10b981; color: #34d399; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 9999px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-bottom: 3px; white-space: nowrap;">
+            📍 Tu ubicación
+          </div>
+          <div class="h-5 w-5 rounded-full bg-brand-500 border-[3px] border-white shadow-float pulse-ring"></div>
+        </div>
       `;
     }
 
@@ -1260,26 +1275,37 @@ export function CustomerView() {
       const nearby = getNearbyLocations(coords);
 
       // Marcador de la Tienda / Restaurante
+      const restName = activeFoodOrder?.restaurantName || "Restaurante";
       const rEl = document.createElement("div");
-      rEl.className = "h-9 w-9 rounded-2xl bg-amber-500 border-2 border-white shadow-float grid place-items-center text-white";
+      rEl.className = "flex flex-col items-center select-none cursor-pointer";
       rEl.innerHTML = `
-        <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M18 2h-3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3z"/>
-          <path d="M6 2H3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3z"/>
-        </svg>
+        <div style="background: rgba(15,23,42,0.92); border: 1.5px solid #f59e0b; color: #fbbf24; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-bottom: 4px; white-space: nowrap;">
+          🍽️ ${restName}
+        </div>
+        <div class="h-10 w-10 rounded-2xl bg-amber-500 border-2 border-white shadow-xl grid place-items-center text-white">
+          <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M18 2h-3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3z"/>
+            <path d="M6 2H3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3z"/>
+          </svg>
+        </div>
       `;
       restaurantMarkerRef.current = new Marker({ element: rEl }).setLngLat(nearby.restaurantCoords).addTo(map);
 
       // Marcador del Domiciliario en moto
       const cEl = document.createElement("div");
-      cEl.className = "h-11 w-11 rounded-full bg-brand-500 border-[3px] border-white shadow-float grid place-items-center text-white scale-110";
+      cEl.className = "flex flex-col items-center select-none cursor-pointer";
       cEl.innerHTML = `
-        <svg class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <circle cx="18.5" cy="17.5" r="3.5"/>
-          <circle cx="5.5" cy="17.5" r="3.5"/>
-          <circle cx="15" cy="5" r="1"/>
-          <path d="M12 17.5V14l-3-3 4-3 2 3h2"/>
-        </svg>
+        <div style="background: rgba(16,185,129,0.95); border: 1.5px solid #ffffff; color: #022c22; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-bottom: 4px; white-space: nowrap;">
+          🛵 Domiciliario
+        </div>
+        <div class="h-11 w-11 rounded-full bg-emerald-500 border-[3px] border-white shadow-xl grid place-items-center text-white scale-105">
+          <svg class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="18.5" cy="17.5" r="3.5"/>
+            <circle cx="5.5" cy="17.5" r="3.5"/>
+            <circle cx="15" cy="5" r="1"/>
+            <path d="M12 17.5V14l-3-3 4-3 2 3h2"/>
+          </svg>
+        </div>
       `;
       foodCourierMarkerRef.current = new Marker({ element: cEl }).setLngLat(nearby.courierCoords).addTo(map);
     }
@@ -1335,13 +1361,20 @@ export function CustomerView() {
       if (rideStatus === "done") {
         toggleRouteLine(map, true);
         toggleDriverMarker(map, true, effectiveCoords);
-        map.fitBounds([effectiveCoords, nearby.driverCoords], { padding: { top: 120, bottom: 270, left: 50, right: 50 }, duration: 800 });
+        map.fitBounds([effectiveCoords, nearby.driverCoords], {
+          padding: { top: 120, bottom: 270, left: 50, right: 50 },
+          duration: 800,
+          maxZoom: 16.0,
+          minZoom: 13.0,
+        });
       } else if (activeFoodOrder) {
         toggleRouteLine(map, false);
         toggleDriverMarker(map, false);
         map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
           padding: { top: 120, bottom: 290, left: 60, right: 60 },
           duration: 900,
+          maxZoom: 15.8,
+          minZoom: 13.0,
         });
       } else {
         toggleRouteLine(map, false);
@@ -1361,7 +1394,9 @@ export function CustomerView() {
         toggleFoodMarkers(map, true, effectiveCoords);
         map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
           padding: { top: 120, bottom: 310, left: 60, right: 60 },
-          duration: 900
+          duration: 900,
+          maxZoom: 15.8,
+          minZoom: 13.0,
         });
       } else {
         toggleFoodRouteLine(map, false);
@@ -1500,6 +1535,7 @@ export function CustomerView() {
     }
 
     setConfirmState("loading");
+    setRideStartTime(Date.now());
 
     if (mapInstance.current) {
       renderUserMarker(mapInstance.current, true, activeCoords);
@@ -1577,6 +1613,8 @@ export function CustomerView() {
                 map.fitBounds([currentActiveCoords, [driverLng, driverLat]], {
                   padding: { top: 130, bottom: 270, left: 60, right: 60 },
                   duration: 1000,
+                  maxZoom: 16.0,
+                  minZoom: 13.0,
                 });
               }
             }
@@ -1590,8 +1628,15 @@ export function CustomerView() {
     };
   }, [activeRideOrder?.id]);
 
-  // Cancelar viaje para volver al estado inicial
+  // Cancelar viaje para volver al estado inicial (con regla de 2 minutos tras aceptación)
   const handleCancelRide = async () => {
+    if (confirmState === "done" && rideStartTime) {
+      const elapsed = Math.floor((Date.now() - rideStartTime) / 1000);
+      if (elapsed >= 120) {
+        showToast("⚠️ Han pasado más de 2 minutos. El mototaxi ya está en camino a recogerte y no puede cancelarse.");
+        return;
+      }
+    }
     if (activeRideOrder?.id) {
       await supabase
         .from("orders")
@@ -1599,6 +1644,7 @@ export function CustomerView() {
         .eq("id", activeRideOrder.id);
     }
     setActiveRideOrder(null);
+    setRideStartTime(null);
     setConfirmState("idle");
     setIsSelectingPax(false);
     showToast("Viaje cancelado");
@@ -1700,6 +1746,8 @@ export function CustomerView() {
       map.fitBounds([nearby.restaurantCoords, currentActiveCoords], {
         padding: { top: 130, bottom: 290, left: 60, right: 60 },
         duration: 1000,
+        maxZoom: 15.8,
+        minZoom: 13.0,
       });
     }
   };
@@ -2131,14 +2179,23 @@ export function CustomerView() {
 
                   <button
                     type="button"
+                    disabled={orderElapsedSeconds >= 120}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (orderElapsedSeconds >= 120) {
+                        showToast("⚠️ Han pasado más de 2 minutos. Tu pedido ya está en preparación y no puede cancelarse.");
+                        return;
+                      }
                       handleCancelActiveOrder(activeFoodOrder.id);
                     }}
-                    className="tap h-8 px-2.5 rounded-xl border border-rose-500/40 hover:bg-rose-500/10 text-rose-500 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
-                    title="Cancelar pedido"
+                    className={`tap h-8 px-2.5 rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                      orderElapsedSeconds >= 120
+                        ? "border-slate-500/30 text-slate-400 opacity-60 cursor-not-allowed"
+                        : "border-rose-500/40 hover:bg-rose-500/10 text-rose-500 font-bold"
+                    }`}
+                    title={orderElapsedSeconds >= 120 ? "Superó el límite de 2 minutos" : "Cancelar pedido"}
                   >
-                    Cancelar
+                    {orderElapsedSeconds >= 120 ? "En cocina" : "Cancelar"}
                   </button>
                 </div>
               </div>
@@ -2272,15 +2329,24 @@ export function CustomerView() {
                         <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
                         <span>Mensajes</span>
                       </button>
-                      <button
-                        onClick={handleCancelRide}
-                        className={`tap h-11 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center active:scale-95 transition-colors ${
-                          isDarkMode ? "bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400" : "bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500"
-                        }`}
-                        title="Cancelar viaje"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+                      {(() => {
+                        const rideElapsed = rideStartTime ? Math.floor((Date.now() - rideStartTime) / 1000) : 0;
+                        const canCancelRide = rideElapsed < 120;
+                        return (
+                          <button
+                            onClick={handleCancelRide}
+                            className={`tap h-11 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 active:scale-95 transition-colors ${
+                              canCancelRide
+                                ? (isDarkMode ? "bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400" : "bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-500")
+                                : "opacity-40 cursor-not-allowed text-slate-500 bg-slate-800/40"
+                            }`}
+                            title={canCancelRide ? `Cancelar viaje (${Math.max(0, 120 - rideElapsed)}s restantes)` : "Límite de 2 min superado"}
+                          >
+                            <X className="h-4 w-4" />
+                            {canCancelRide && <span className="text-[10px] font-mono">{Math.max(0, 120 - rideElapsed)}s</span>}
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
                 )}
@@ -2611,16 +2677,27 @@ export function CustomerView() {
                             onClick={() => handleOpenOrderDetails(activeFoodOrder)}
                             className="tap flex-1 h-9 rounded-xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                           >
-                            <span>Ver información del pedido</span>
+                            <span>Ver seguimiento</span>
                             <ChevronRight className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleCancelActiveOrder(activeFoodOrder.id)}
-                            className="tap h-9 px-3 rounded-xl border border-rose-500/30 hover:bg-rose-500/10 text-rose-500 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
-                            title="Cancelar pedido"
+                            disabled={orderElapsedSeconds >= 120}
+                            onClick={() => {
+                              if (orderElapsedSeconds >= 120) {
+                                showToast("⚠️ Han pasado más de 2 minutos. El restaurante ya preparó tu pedido y no puede cancelarse.");
+                                return;
+                              }
+                              handleCancelActiveOrder(activeFoodOrder.id);
+                            }}
+                            className={`tap h-9 px-3 rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                              orderElapsedSeconds >= 120
+                                ? "border-slate-500/30 text-slate-400 opacity-60 cursor-not-allowed"
+                                : "border-rose-500/30 hover:bg-rose-500/10 text-rose-500 font-bold"
+                            }`}
+                            title={orderElapsedSeconds >= 120 ? "Superó el límite de 2 minutos" : "Cancelar pedido"}
                           >
-                            Cancelar
+                            {orderElapsedSeconds >= 120 ? "En cocina" : "Cancelar"}
                           </button>
                         </div>
                       </div>
