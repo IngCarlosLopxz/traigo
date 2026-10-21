@@ -80,8 +80,13 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Dibujar la imagen original ocupando el lienzo 2:1 directamente sin deformar
-    $g.DrawImage($brandingImg, 0, 0, $bw, $bh)
+    # Dibujar la imagen a menor escala conservando exactamente su proporción natural 2:1 sin estirar
+    $scale = 0.62
+    $drawW = [int]($bw * $scale)
+    $drawH = [int]($bh * $scale)
+    $drawX = [int](($bw - $drawW) / 2)
+    $drawY = [int](($bh - $drawH) / 2)
+    $g.DrawImage($brandingImg, $drawX, $drawY, $drawW, $drawH)
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
@@ -132,11 +137,11 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la imagen de marca de Leapcol a su proporción normal 2:1
+    # Ubicar la imagen de marca de Leapcol a menor escala con su proporción natural 2:1
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.35)
+        $drawW = [int]($h * 0.22)
     } else {
-        $drawW = [int]($w * 0.40)
+        $drawW = [int]($w * 0.26)
     }
     $drawH = [int]($drawW / 2.0)
     $drawX = [int](($w - $drawW) / 2)
