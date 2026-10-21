@@ -44,7 +44,7 @@ foreach ($item in $iconSizes) {
 }
 Write-Host "splash_icon.png generados correctamente."
 
-# 2. Cargar el logo final de Leapcol a su tamaño y proporción normal sin recortes
+# 2. Cargar el logo actualizado de Leapcol (public/leapcolplash.png)
 $logoSourcePath = Join-Path $projectRoot "public\leapcolplash.png"
 if (-not (Test-Path $logoSourcePath)) {
     $fallbackPath = Join-Path $projectRoot "public\leapcolsplashlogo.png"
@@ -53,19 +53,19 @@ if (-not (Test-Path $logoSourcePath)) {
 
 $brandingImg = [System.Drawing.Image]::FromFile($logoSourcePath)
 
-# Generar branding.png manteniendo exactamente la proporción 2:1 original de leapcolplash.png (600x300)
+# Generar branding.png manteniendo la proporción original 3:1 (300x100) de leapcolplash.png
 $brandingConfigs = @(
-    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 600; H = 300 },
-    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 160; H = 80 },
-    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 240; H = 120 },
-    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 320; H = 160 },
-    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 480; H = 240 },
-    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 600; H = 300 },
-    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 160; H = 80 },
-    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 240; H = 120 },
-    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 320; H = 160 },
-    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 480; H = 240 },
-    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 600; H = 300 }
+    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 600; H = 200 },
+    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80 },
+    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 360; H = 120 },
+    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 480; H = 160 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 720; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 900; H = 300 },
+    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 240; H = 80 },
+    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 360; H = 120 },
+    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 480; H = 160 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 720; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 900; H = 300 }
 )
 
 foreach ($b in $brandingConfigs) {
@@ -80,20 +80,15 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Dibujar la imagen a menor escala conservando exactamente su proporción natural 2:1 sin estirar
-    $scale = 0.62
-    $drawW = [int]($bw * $scale)
-    $drawH = [int]($bh * $scale)
-    $drawX = [int](($bw - $drawW) / 2)
-    $drawY = [int](($bh - $drawH) / 2)
-    $g.DrawImage($brandingImg, $drawX, $drawY, $drawW, $drawH)
+    # Dibujar la imagen directamente ocupando el canvas 3:1 con fidelidad 1:1 absoluta
+    $g.DrawImage($brandingImg, 0, 0, $bw, $bh)
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
     $g.Dispose()
     $bmp.Dispose()
 }
-Write-Host "branding.png generados a su tamaño y proporción normal 2:1 sin recortes."
+Write-Host "branding.png generados a partir del logo actualizado leapcolplash.png (3:1)."
 
 # 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
@@ -137,13 +132,13 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la imagen de marca de Leapcol a menor escala con su proporción natural 2:1
+    # Ubicar la imagen de marca de Leapcol con su proporción original 3:1 (300x100)
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.22)
+        $drawW = [int]($h * 0.35)
     } else {
-        $drawW = [int]($w * 0.26)
+        $drawW = [int]($w * 0.42)
     }
-    $drawH = [int]($drawW / 2.0)
+    $drawH = [int]($drawW / 3.0)
     $drawX = [int](($w - $drawW) / 2)
     $footerMargin = [float]($h * 0.055)
     $drawY = [int]($h - $footerMargin - ($drawH / 2))
