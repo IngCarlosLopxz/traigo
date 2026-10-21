@@ -190,8 +190,22 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
             </label>
             <input
               type="tel"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={10}
               value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
+              onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              onKeyDown={(e) => {
+                if (
+                  ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                  (e.ctrlKey || e.metaKey)
+                ) {
+                  return;
+                }
+                if (!/^[0-9]$/.test(e.key)) {
+                  e.preventDefault();
+                }
+              }}
               placeholder="Ej: 310 123 4567"
               className={`w-full h-11 px-3.5 rounded-2xl border text-xs font-semibold outline-none ${
                 isDarkMode ? 'bg-slate-800/80 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'

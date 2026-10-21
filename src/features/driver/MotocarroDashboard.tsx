@@ -2972,8 +2972,22 @@ export const MotocarroDashboard: React.FC = () => {
                         </label>
                         <input
                           type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={10}
                           value={driverPhone}
-                          onChange={(e) => setDriverPhone(e.target.value)}
+                          onChange={(e) => setDriverPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                          onKeyDown={(e) => {
+                            if (
+                              ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                              (e.ctrlKey || e.metaKey)
+                            ) {
+                              return;
+                            }
+                            if (!/^[0-9]$/.test(e.key)) {
+                              e.preventDefault();
+                            }
+                          }}
                           placeholder="Ej: 300 123 4567"
                           className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
                         />

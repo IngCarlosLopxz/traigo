@@ -256,8 +256,21 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                 <input
                   type="tel"
                   inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={10}
                   value={phone}
                   onChange={(e) => handlePhoneChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                      (e.ctrlKey || e.metaKey)
+                    ) {
+                      return;
+                    }
+                    if (!/^[0-9]$/.test(e.key)) {
+                      e.preventDefault();
+                    }
+                  }}
                   placeholder="312 345 6789"
                   className="w-full pl-3 bg-transparent font-bold text-sm text-slate-900 outline-none placeholder:text-slate-300"
                   required

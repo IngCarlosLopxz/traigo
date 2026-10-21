@@ -350,9 +350,22 @@ export function CompleteProfileModal() {
                   <input
                     type="tel"
                     inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={10}
                     required
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                        (e.ctrlKey || e.metaKey)
+                      ) {
+                        return;
+                      }
+                      if (!/^[0-9]$/.test(e.key)) {
+                        e.preventDefault();
+                      }
+                    }}
                     placeholder="300 123 4567"
                     className="w-full bg-transparent font-bold text-xs text-white outline-none placeholder:text-slate-500"
                   />
