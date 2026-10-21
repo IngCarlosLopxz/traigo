@@ -22,6 +22,7 @@ import { DomiciliosView } from "../../components/DomiciliosView";
 import { CarrosView } from "../../components/CarrosView";
 import { EntregasView } from "../../components/EntregasView";
 import { CustomerMessagesModal } from "../../components/CustomerMessagesModal";
+import { OrderDetailsModal } from "../../components/OrderDetailsModal";
 
 import {
   Menu,
@@ -462,6 +463,46 @@ export function CustomerView() {
   // Modal de mensajes y llamadas con cada conductor (estilo motocarro)
   const [messagesModalOpen, setMessagesModalOpen] = useState<boolean>(false);
   const [customerMessagesBadgeCount] = useState<number>(0);
+
+  // Modal de información y detalle de pedidos
+  const [orderDetailsModalOpen, setOrderDetailsModalOpen] = useState<boolean>(false);
+  const [selectedOrderDetails, setSelectedOrderDetails] = useState<ActiveFoodOrder | Order | null>(null);
+
+  const handleOpenOrderDetails = (order: ActiveFoodOrder | Order) => {
+    setSelectedOrderDetails(order);
+    setOrderDetailsModalOpen(true);
+  };
+
+  const handleCancelActiveOrder = async (orderId?: string) => {
+    try {
+      setActiveFoodOrder(null);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem("traigo_active_food_order");
+        } catch {}
+      }
+      if (user) {
+        if (orderId && !orderId.startsWith("DOM-")) {
+          await supabase.from("orders").update({ status: "cancelado" }).eq("id", orderId);
+        } else {
+          await supabase
+            .from("orders")
+            .update({ status: "cancelado" })
+            .eq("client_id", user.id)
+            .in("status", ["solicitado", "en_camino", "confirmado"]);
+        }
+        fetchOrders();
+      }
+      if (mapInstance.current) {
+        toggleFoodRouteLine(mapInstance.current, false);
+        toggleFoodMarkers(mapInstance.current, false);
+      }
+      showToast("Pedido cancelado correctamente");
+    } catch (err: any) {
+      console.warn("Aviso al cancelar pedido:", err);
+      showToast("Pedido cancelado");
+    }
+  };
 
   // Modal de chat en pantalla completa con el conductor o domiciliario
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -1370,6 +1411,26 @@ export function CustomerView() {
   const handleOpenDrawer = useCallback(() => setDrawerOpen(true), []);
   const handleCloseMessagesModal = useCallback(() => setMessagesModalOpen(false), []);
 
+  const activeRideDriver = useMemo(() => {
+    if (confirmState === "done") {
+      return {
+        name: "Juan Pablo Pérez",
+        avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
+        vehicle: "Chevrolet Onix · UER 482",
+        phone: "300 123 4567",
+      };
+    }
+    if (activeFoodOrder) {
+      return {
+        name: "Carlos Ramírez",
+        avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
+        vehicle: `Moto AKT 125 · Domiciliario (${activeFoodOrder.restaurantName})`,
+        phone: "310 987 6543",
+      };
+    }
+    return null;
+  }, [confirmState, activeFoodOrder?.restaurantName]);
+
   // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y enfoca el mapa de inmediato
   const handleRecenter = () => {
     if (locateState === "loading") return;
@@ -1770,41 +1831,6 @@ export function CustomerView() {
               </AnimatePresence>
             )}
 
-            {/* BOTÓN DE CARRITO EN MODO COMIDA: ARRIBA A LA DERECHA */}
-            {mode === "food" && !viewingCart && (
-              <AnimatePresence initial={false}>
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute right-0 top-0 z-10 pointer-events-auto"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setViewingCart(true)}
-                    aria-label="Ver carrito"
-                    title="Ver carrito de compras"
-                    className={`tap w-12 h-12 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative ${
-                      isDarkMode
-                        ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
-                        : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
-                    }`}
-                  >
-                    <ShoppingBag className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
-                    {cartCount > 0 && (
-                      <span
-                        className={`absolute -top-1 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-sm pointer-events-none ring-2 ${
-                          isDarkMode ? "ring-slate-900" : "ring-white"
-                        }`}
-                      >
-                        {cartCount}
-                      </span>
-                    )}
-                  </button>
-                </motion.div>
-              </AnimatePresence>
-            )}
 
             {/* CONTENEDOR DE LA ISLA DINÁMICA: RÁPIDO, FLUIDO Y EXPANSION SIMULTÁNEA CON MICRO-DELAY HACIA ABAJO */}
             {mode === "ride" && confirmState !== "done" && (
@@ -2032,7 +2058,8 @@ export function CustomerView() {
             }}
           >
             <div
-              className={`rounded-2xl border p-3.5 transition-colors shadow-[0_16px_40px_rgba(0,0,0,0.25)] ${
+              onClick={() => handleOpenOrderDetails(activeFoodOrder)}
+              className={`rounded-2xl border p-3.5 transition-colors shadow-[0_16px_40px_rgba(0,0,0,0.25)] cursor-pointer ${
                 isDarkMode
                   ? "bg-slate-900 border-slate-700/80 text-white shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
                   : "bg-white border-slate-200/90 text-slate-900 shadow-[0_16px_40px_rgba(15,23,42,0.12)]"
@@ -2082,35 +2109,36 @@ export function CustomerView() {
                 </div>
               </div>
 
-              {/* Fila inferior: Resumen de platos y botones de acción sin botón X */}
-              <div className="flex items-center justify-between gap-3 pt-2.5">
+              {/* Fila inferior: Resumen de platos y botones de acción */}
+              <div className="flex items-center justify-between gap-2 pt-2.5">
                 <p className={`text-xs font-medium truncate flex-1 min-w-0 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
                   {activeFoodOrder.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Pedido en preparación'}
                 </p>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => showToast("Llamando a Carlos Ramírez (Domiciliario)…")}
-                    className={`tap h-8 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-colors shadow-2xs ${
-                      isDarkMode ? "bg-emerald-500 text-slate-950 font-black" : "bg-slate-900 text-white"
-                    }`}
-                    title="Llamar al domiciliario"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenOrderDetails(activeFoodOrder);
+                    }}
+                    className="tap h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all"
+                    title="Ver detalles completos del pedido"
                   >
-                    <Phone className="h-3 w-3" />
-                    <span>Llamar</span>
+                    <span>Ver pedido</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setMessagesModalOpen(true)}
-                    className={`tap h-8 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-colors ${
-                      isDarkMode ? "bg-slate-800 text-slate-200 hover:bg-slate-700" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
-                    }`}
-                    title="Mensajes con el domiciliario"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCancelActiveOrder(activeFoodOrder.id);
+                    }}
+                    className="tap h-8 px-2.5 rounded-xl border border-rose-500/40 hover:bg-rose-500/10 text-rose-500 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
+                    title="Cancelar pedido"
                   >
-                    <MessageSquare className="h-3 w-3" />
-                    <span>Mensaje</span>
+                    Cancelar
                   </button>
                 </div>
               </div>
@@ -2575,52 +2603,46 @@ export function CustomerView() {
                             Total: {money(activeFoodOrder.total)}
                           </span>
                         </div>
+
+                        {/* Botones de acción directa */}
+                        <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenOrderDetails(activeFoodOrder)}
+                            className="tap flex-1 h-9 rounded-xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                          >
+                            <span>Ver información del pedido</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCancelActiveOrder(activeFoodOrder.id)}
+                            className="tap h-9 px-3 rounded-xl border border-rose-500/30 hover:bg-rose-500/10 text-rose-500 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
+                            title="Cancelar pedido"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
                       </div>
                     )}
 
-                    {/* Buscador inteligente y Botón de Carrito de Compras */}
-                    <div className="flex items-center gap-2.5">
-                      <label className={`flex-1 flex items-center gap-3 h-12 rounded-2xl px-4 border transition-colors ${
-                        isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
-                      }`}>
-                        <Search className="h-4 w-4 text-slate-400 shrink-0" />
-                        <input
-                          value={foodSearch}
-                          onChange={(e) => setFoodSearch(e.target.value)}
-                          placeholder="Buscar comidas, platos, restaurantes o tiendas…"
-                          className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-xs"
-                        />
-                        {foodSearch && (
-                          <button onClick={() => setFoodSearch("")} className="tap text-slate-400 hover:text-slate-600">
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </label>
-
-                      {/* Botón Carrito al lado derecho del buscador */}
-                      <button
-                        type="button"
-                        onClick={() => setViewingCart(true)}
-                        aria-label="Ver carrito de compras"
-                        title="Carrito de compras"
-                        className={`tap relative h-12 w-12 aspect-square rounded-2xl border flex items-center justify-center shrink-0 cursor-pointer shadow-sm transition-all active:scale-95 ${
-                          cartCount > 0
-                            ? isDarkMode
-                              ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-900/30"
-                              : "bg-slate-900 border-slate-900 text-white shadow-slate-900/20"
-                            : isDarkMode
-                            ? "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
-                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        <ShoppingBag className="w-5 h-5 stroke-[2.2]" />
-                        {cartCount > 0 && (
-                          <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-emerald-500 text-white font-black text-[10px] flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-xs animate-in zoom-in-50 duration-200">
-                            {cartCount}
-                          </span>
-                        )}
-                      </button>
-                    </div>
+                    {/* Buscador inteligente */}
+                    <label className={`w-full flex items-center gap-3 h-12 rounded-2xl px-4 border transition-colors ${
+                      isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
+                    }`}>
+                      <Search className="h-4 w-4 text-slate-400 shrink-0" />
+                      <input
+                        value={foodSearch}
+                        onChange={(e) => setFoodSearch(e.target.value)}
+                        placeholder="Buscar comidas, platos, restaurantes o tiendas…"
+                        className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-xs"
+                      />
+                      {foodSearch && (
+                        <button onClick={() => setFoodSearch("")} className="tap text-slate-400 hover:text-slate-600">
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </label>
 
                     {/* Filtros superiores: Permite seleccionar entre Tiendas, Todas las comidas y demás categorías (sin emojis) */}
                     <div>
@@ -3169,147 +3191,6 @@ export function CustomerView() {
         </motion.div>
         )}
 
-        {/* CHAT EN PANTALLA COMPLETA CON EL CONDUCTOR O DOMICILIARIO */}
-        {chatOpen && (
-          <div className={`absolute inset-0 z-50 flex flex-col fade-in ${
-            isDarkMode ? "bg-slate-950 text-slate-100" : "bg-white text-slate-900"
-          }`}>
-            {/* Header del Chat */}
-            <div className={`px-4 pt-[max(env(safe-area-inset-top),16px)] pb-3 border-b flex items-center justify-between shadow-xs ${
-              isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
-            }`}>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setChatOpen(false)}
-                  className={`tap h-10 w-10 rounded-full grid place-items-center ${
-                    isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
-                  }`}
-                  aria-label="Cerrar chat"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <div className="relative">
-                  <div className="h-10 w-10 rounded-full bg-brand-500 text-white font-extrabold grid place-items-center text-sm shadow-xs">
-                    {chatTitle.charAt(0)}
-                  </div>
-                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-brand-500 border-2 border-white dark:border-slate-900"></span>
-                </div>
-                <div>
-                  <h4 className={`font-extrabold text-sm leading-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>{chatTitle}</h4>
-                  <p className="text-[11px] text-emerald-500 font-bold">{chatSubtitle}</p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => showToast(`Llamando a ${chatTitle}…`)}
-                className={`tap h-10 w-10 rounded-full grid place-items-center ${
-                  isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-emerald-400" : "bg-slate-100 hover:bg-slate-200 text-brand-600"
-                }`}
-              >
-                <Phone className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Mensajes del Chat con scroll nativo bidireccional y min-h-0 */}
-            <div
-              ref={chatContainerRef}
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y p-4 space-y-3 select-text ${
-                isDarkMode ? "bg-slate-950" : "bg-[#f8fafc]"
-              }`}
-              style={{ WebkitOverflowScrolling: "touch" }}
-            >
-              <div className="text-center my-2">
-                <span className={`text-[11px] font-bold px-3 py-1 rounded-full shadow-2xs ${
-                  isDarkMode ? "bg-slate-900 text-slate-400" : "bg-white text-slate-400"
-                }`}>
-                  Hoy · Servicio activo
-                </span>
-              </div>
-
-              {chatMessages.map((msg) => {
-                const isUser = msg.sender === "user";
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
-                  >
-                    <div
-                      className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-[13px] font-medium leading-relaxed select-text ${
-                        isUser
-                          ? isDarkMode
-                            ? "bg-emerald-600 text-white rounded-br-xs shadow-soft"
-                            : "bg-slate-900 text-white rounded-br-xs shadow-soft"
-                          : isDarkMode
-                          ? "bg-slate-800 text-slate-100 rounded-bl-xs shadow-soft border border-slate-700"
-                          : "bg-white text-slate-900 rounded-bl-xs shadow-soft border border-slate-100"
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
-                    <span className="text-[10px] text-slate-400 mt-1 px-1 font-semibold">{msg.time}</span>
-                  </div>
-                );
-              })}
-              <div ref={chatEndRef} />
-            </div>
-
-            {/* Chips de Respuestas Rápidas para el Pasajero (diseño compacto, sin cortarse) */}
-            <div className={`shrink-0 w-full py-2.5 px-3 border-t overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain ${
-              isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
-            }`}>
-              <div className="flex items-center gap-1.5 whitespace-nowrap min-w-max pr-6">
-                {[
-                  "¡Ya salgo!",
-                  "Estoy afuera",
-                  "¿Cuánto tardas?",
-                  "Voy bajando",
-                  "Listo, gracias",
-                ].map((chip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleSendMessage(undefined, chip)}
-                    className={`tap inline-flex items-center shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer shadow-2xs ${
-                      isDarkMode
-                        ? "bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 border-slate-700"
-                        : "bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 border-slate-200/80"
-                    }`}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Input para responder */}
-            <form
-              onSubmit={(e) => handleSendMessage(e)}
-              className={`shrink-0 p-3 border-t flex items-center gap-2 pb-[max(env(safe-area-inset-bottom),12px)] ${
-                isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
-              }`}
-            >
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Escribe un mensaje…"
-                className={`flex-1 h-12 rounded-2xl px-4 text-sm font-semibold outline-none select-text ${
-                  isDarkMode
-                    ? "bg-slate-800 text-white placeholder:text-slate-400 border border-slate-700"
-                    : "bg-slate-100 text-slate-900 placeholder:text-slate-400"
-                }`}
-              />
-              <button
-                type="submit"
-                disabled={!chatInput.trim()}
-                className="tap h-12 w-12 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-40 text-white grid place-items-center shrink-0 shadow-soft transition-all cursor-pointer"
-              >
-                <Send className="h-5 w-5" />
-              </button>
-            </form>
-          </div>
-        )}
-
         {/* TOAST */}
         {toastText && (
           <div id="toast" className="absolute left-1/2 top-24 -translate-x-1/2 z-50 transition-all duration-300">
@@ -3473,7 +3354,8 @@ export function CustomerView() {
                         .map((order) => (
                           <div
                             key={order.id}
-                            className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                            onClick={() => handleOpenOrderDetails(order)}
+                            className={`tap p-3.5 rounded-2xl border space-y-1.5 cursor-pointer hover:scale-[1.01] active:scale-[0.99] transition-all ${
                               isDarkMode ? "bg-slate-800/90 border-slate-700/80 text-white" : "bg-slate-50 border-slate-100 text-slate-900"
                             }`}
                           >
@@ -3485,13 +3367,18 @@ export function CustomerView() {
                               <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>
                                 {new Date(order.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                               </span>
-                              <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
-                                order.status === "finalizado"
-                                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                                  : "bg-brand-500/20 text-brand-400 border border-brand-500/30"
-                              }`}>
-                                {order.status}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${
+                                  order.status === "finalizado"
+                                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                                    : order.status === "cancelado"
+                                    ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
+                                    : "bg-brand-500/20 text-brand-400 border border-brand-500/30"
+                                }`}>
+                                  {order.status}
+                                </span>
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                              </div>
                             </div>
                           </div>
                         ))
@@ -4980,23 +4867,7 @@ export function CustomerView() {
           isOpen={messagesModalOpen}
           onClose={handleCloseMessagesModal}
           isDarkMode={isDarkMode}
-          activeRideDriver={
-            confirmState === "done"
-              ? {
-                  name: "Juan Pablo Pérez",
-                  avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
-                  vehicle: "Chevrolet Onix · UER 482",
-                  phone: "300 123 4567",
-                }
-              : activeFoodOrder
-              ? {
-                  name: "Carlos Ramírez",
-                  avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
-                  vehicle: `Moto AKT 125 · Domiciliario (${activeFoodOrder.restaurantName})`,
-                  phone: "310 987 6543",
-                }
-              : null
-          }
+          activeRideDriver={activeRideDriver}
           showToast={showToast}
         />
 

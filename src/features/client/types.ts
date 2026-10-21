@@ -17,6 +17,10 @@ export interface ActiveFoodOrder {
   status: string;
   createdAt: string;
   startTime?: number;
+  deliveryAddress?: string;
+  driverName?: string;
+  driverPhone?: string;
+  driverVehicle?: string;
 }
 
 export interface MenuItem {

@@ -83,8 +83,10 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedConversation, setSelectedConversation] = useState<DriverConversation | null>(null);
   const [chatInput, setChatInput] = useState('');
-  const [isLoadingData, setIsLoadingData] = useState(false);
   const chatMessagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Registro de conductores eliminados explícitamente por el usuario para no resucitarlos automáticamente
+  const deletedDriversRef = useRef<Set<string>>(new Set());
 
   // Selector de opciones de llamada
   const [callTarget, setCallTarget] = useState<{
@@ -122,9 +124,8 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   }, []);
 
-  // Cargar datos reales de Supabase al abrir el modal
+  // Cargar datos reales de Supabase al abrir el modal (SIN duplicar chats)
   const fetchSupabaseData = useCallback(async () => {
-    setIsLoadingData(true);
     try {
       // 1. Obtener chats con sus mensajes
       const { data: dbChats, error: chatErr } = await supabase
@@ -132,101 +133,74 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
         .select('*, chat_messages(*)')
         .order('updated_at', { ascending: false });
 
+      let formattedConvs: DriverConversation[] = [];
       if (!chatErr && dbChats) {
-        const formattedConvs: DriverConversation[] = dbChats.map((c) => ({
-          id: c.id,
-          driverName: c.driver_name,
-          driverAvatar: c.driver_avatar || undefined,
-          driverVehicle: c.driver_vehicle || '',
-          driverRating: Number(c.driver_rating) || 5.0,
-          phone: c.driver_phone || '',
-          isActiveRide: c.is_active_ride || false,
-          lastMessage: c.last_message || '',
-          lastMessageTime: c.last_message_time || 'Ahora',
-          messages: (c.chat_messages || [])
-            .sort(
-              (a: any, b: any) =>
-                new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-            )
-            .map((m: any) => ({
-              id: m.id,
-              sender: m.sender as 'customer' | 'driver',
-              text: m.text,
-              time: m.time,
-            })),
-        }));
-        setConversations(formattedConvs);
+        // Deduplicar estrictamente por nombre de conductor
+        const seenNames = new Set<string>();
+        formattedConvs = dbChats
+          .filter((c) => {
+            if (seenNames.has(c.driver_name)) return false;
+            seenNames.add(c.driver_name);
+            return true;
+          })
+          .map((c) => ({
+            id: c.id,
+            driverName: c.driver_name,
+            driverAvatar: c.driver_avatar || undefined,
+            driverVehicle: c.driver_vehicle || '',
+            driverRating: Number(c.driver_rating) || 5.0,
+            phone: c.driver_phone || '',
+            isActiveRide: activeRideDriver?.name === c.driver_name ? true : c.is_active_ride || false,
+            lastMessage: c.last_message || '',
+            lastMessageTime: c.last_message_time || 'Ahora',
+            messages: (c.chat_messages || [])
+              .sort(
+                (a: any, b: any) =>
+                  new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+              )
+              .map((m: any) => ({
+                id: m.id,
+                sender: m.sender as 'customer' | 'driver',
+                text: m.text,
+                time: m.time,
+              })),
+          }));
       }
 
-      // 2. Obtener historial real de llamadas
-      const { data: dbCalls, error: callErr } = await supabase
-        .from('call_logs')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (!callErr && dbCalls) {
-        const formattedCalls: CustomerCallLog[] = dbCalls.map((cl) => ({
-          id: cl.id,
-          driverName: cl.driver_name,
-          driverAvatar: cl.driver_avatar || undefined,
-          driverVehicle: cl.driver_vehicle || '',
-          phone: cl.driver_phone || '',
-          type: (cl.type as 'outgoing' | 'incoming') || 'outgoing',
-          dateFormatted: cl.date_formatted || 'Hoy',
-          duration: cl.duration || '',
-          callMethod: (cl.call_method as 'app' | 'phone' | 'whatsapp') || 'app',
-        }));
-        setCallLogs(formattedCalls);
-      }
-    } catch (e) {
-      console.warn('Error fetching chats/calls from Supabase:', e);
-    } finally {
-      setIsLoadingData(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      fetchSupabaseData();
-    }
-  }, [isOpen, fetchSupabaseData]);
-
-  // Si hay un conductor en curso activo y no está registrado en la base de datos, crearlo
-  useEffect(() => {
-    if (!isOpen || !activeRideDriver) return;
-
-    const syncActiveDriver = async () => {
-      try {
-        const exists = conversations.some((c) => c.driverName === activeRideDriver.name);
-        if (!exists) {
-          const { data: newChat, error } = await supabase
+      // Si hay un conductor activo, no ha sido eliminado por el usuario, y no existe en la lista:
+      if (
+        activeRideDriver &&
+        !deletedDriversRef.current.has(activeRideDriver.name) &&
+        !formattedConvs.some((c) => c.driverName === activeRideDriver.name)
+      ) {
+        try {
+          const { data: newChat, error: upsertErr } = await supabase
             .from('chats')
-            .insert({
-              driver_name: activeRideDriver.name,
-              driver_avatar: activeRideDriver.avatar,
-              driver_vehicle: activeRideDriver.vehicle,
-              driver_phone: activeRideDriver.phone,
-              driver_rating: 4.9,
-              is_active_ride: true,
-              last_message: '¡Hola! Ya voy en camino a recogerte.',
-              last_message_time: 'Ahora',
-            })
+            .upsert(
+              {
+                driver_name: activeRideDriver.name,
+                driver_avatar: activeRideDriver.avatar,
+                driver_vehicle: activeRideDriver.vehicle,
+                driver_phone: activeRideDriver.phone,
+                driver_rating: 4.9,
+                is_active_ride: true,
+                last_message: '¡Hola! Ya voy en camino con tu entrega.',
+                last_message_time: 'Ahora',
+              },
+              { onConflict: 'driver_name' }
+            )
             .select()
             .single();
 
-          if (!error && newChat) {
-            const { data: welcomeMsg } = await supabase
-              .from('chat_messages')
-              .insert({
-                chat_id: newChat.id,
-                sender: 'driver',
-                text: '¡Hola! Ya voy en camino a recogerte.',
-                time: 'Ahora',
-              })
-              .select()
-              .single();
+          if (!upsertErr && newChat) {
+            await supabase.from('chat_messages').insert({
+              chat_id: newChat.id,
+              sender: 'driver',
+              text: '¡Hola! Ya voy en camino con tu entrega.',
+              time: 'Ahora',
+            });
 
-            const newConv: DriverConversation = {
+            formattedConvs.unshift({
               id: newChat.id,
               driverName: newChat.driver_name,
               driverAvatar: newChat.driver_avatar,
@@ -236,27 +210,60 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
               isActiveRide: true,
               lastMessage: newChat.last_message,
               lastMessageTime: newChat.last_message_time,
-              messages: welcomeMsg
-                ? [
-                    {
-                      id: welcomeMsg.id,
-                      sender: 'driver',
-                      text: welcomeMsg.text,
-                      time: welcomeMsg.time,
-                    },
-                  ]
-                : [],
-            };
-            setConversations((prev) => [newConv, ...prev]);
+              messages: [
+                {
+                  id: `welcome-${Date.now()}`,
+                  sender: 'driver',
+                  text: '¡Hola! Ya voy en camino con tu entrega.',
+                  time: 'Ahora',
+                },
+              ],
+            });
           }
+        } catch (e) {
+          console.warn('Error syncing active driver chat:', e);
         }
-      } catch (err) {
-        console.warn('Error syncing active driver with Supabase:', err);
       }
-    };
 
-    syncActiveDriver();
-  }, [isOpen, activeRideDriver, conversations]);
+      setConversations(formattedConvs);
+
+      // 2. Obtener llamadas reales
+      const { data: dbCalls, error: callErr } = await supabase
+        .from('call_logs')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!callErr && dbCalls) {
+        setCallLogs(
+          dbCalls.map((cl) => ({
+            id: cl.id,
+            driverName: cl.driver_name,
+            driverAvatar: cl.driver_avatar || undefined,
+            driverVehicle: cl.driver_vehicle || '',
+            phone: cl.driver_phone || '',
+            type: (cl.type as 'outgoing' | 'incoming') || 'outgoing',
+            dateFormatted: cl.date_formatted || 'Hoy',
+            duration: cl.duration || '',
+            callMethod: (cl.call_method as 'app' | 'phone' | 'whatsapp') || 'app',
+          }))
+        );
+      }
+    } catch (e) {
+      console.warn('Error fetching Supabase data:', e);
+    }
+  }, [activeRideDriver]);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchSupabaseData();
+    }
+  }, [isOpen, fetchSupabaseData]);
+
+  // Cerrar modal y limpiar chat seleccionado
+  const handleCloseModal = () => {
+    setSelectedConversation(null);
+    onClose();
+  };
 
   // Scroll automático en el chat
   useEffect(() => {
@@ -736,19 +743,20 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   };
 
-  // Eliminar chat con alerta de confirmación y borrado en base de datos
-  const handleDeleteChat = async (convId: string, e: React.MouseEvent) => {
+  // Eliminar chat con alerta de confirmación y registro en blacklist para no recrearlo
+  const handleDeleteChat = async (conv: DriverConversation, e: React.MouseEvent) => {
     e.stopPropagation();
     if (window.confirm('¿Deseas eliminar este chat?')) {
+      deletedDriversRef.current.add(conv.driverName);
       try {
-        if (isUUID(convId)) {
-          await supabase.from('chats').delete().eq('id', convId);
+        if (isUUID(conv.id)) {
+          await supabase.from('chats').delete().eq('id', conv.id);
         }
       } catch (err) {
         console.warn('Error deleting chat from Supabase:', err);
       }
-      setConversations((prev) => prev.filter((c) => c.id !== convId));
-      if (selectedConversation?.id === convId) {
+      setConversations((prev) => prev.filter((c) => c.id !== conv.id));
+      if (selectedConversation?.id === conv.id) {
         setSelectedConversation(null);
       }
       showToast('Chat eliminado');
@@ -782,7 +790,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={onClose}
+            onClick={handleCloseModal}
             className="fixed inset-0 z-50 bg-slate-900/50 pointer-events-auto"
           />
 
@@ -956,7 +964,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleCloseModal}
                         className="tap p-2 -ml-2 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                         aria-label="Cerrar mensajes"
                       >
@@ -967,7 +975,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
 
                     <button
                       type="button"
-                      onClick={onClose}
+                      onClick={handleCloseModal}
                       className="tap p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                       aria-label="Cerrar"
                     >
@@ -1130,7 +1138,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
 
                             <button
                               type="button"
-                              onClick={(e) => handleDeleteChat(conv.id, e)}
+                              onClick={(e) => handleDeleteChat(conv, e)}
                               className="p-2 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                               title="Eliminar chat"
                               aria-label="Eliminar chat"
