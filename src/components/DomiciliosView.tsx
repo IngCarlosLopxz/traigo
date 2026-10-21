@@ -1153,29 +1153,34 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           container.scrollTo({ left: idx * itemWidth, behavior: 'smooth' });
                         }
                       }}
-                      className="tap snap-center shrink-0 w-[88%] sm:w-[320px] rounded-3xl p-4.5 overflow-hidden relative shadow-lg cursor-pointer bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 text-white flex flex-col justify-between min-h-[145px] border border-slate-800"
+                      className="tap snap-center shrink-0 w-[88%] sm:w-[320px] rounded-3xl p-5 overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end min-h-[160px] border border-slate-800/80 group"
                     >
-                      <div className="relative z-10 max-w-[62%]">
+                      {/* Imagen ocupando el 100% del espacio */}
+                      <img
+                        src={bannerImage}
+                        alt={banner.title}
+                        loading="lazy"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+
+                      {/* Gradientes oscuros para garantizar contraste y legibilidad perfecta */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none" />
+
+                      {/* Contenido sobre la imagen */}
+                      <div className="relative z-10">
                         <span
-                          className="inline-block text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full mb-1.5"
+                          className="inline-block text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full mb-1.5 shadow-sm"
                           style={{ backgroundColor: accentColor, color: '#0f172a' }}
                         >
                           {tagText}
                         </span>
-                        <h3 className="text-sm font-black leading-snug line-clamp-2">{banner.title}</h3>
-                        <p className="text-[11px] text-slate-300 font-medium mt-1 leading-tight line-clamp-2">
+                        <h3 className="text-base font-black leading-snug line-clamp-2 text-white drop-shadow-md">
+                          {banner.title}
+                        </h3>
+                        <p className="text-[11px] text-slate-200 font-medium mt-1 leading-tight line-clamp-2 drop-shadow-sm">
                           {banner.subtitle}
                         </p>
-                      </div>
-
-                      <div className="absolute right-0 bottom-0 top-0 w-[42%] overflow-hidden">
-                        <img
-                          src={bannerImage}
-                          alt={banner.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover rounded-l-3xl shadow-md"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-r from-slate-900/90 to-transparent" />
                       </div>
                     </div>
                   );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { adminService, DEFAULT_SETTINGS } from "../../lib/adminService";
@@ -80,6 +80,20 @@ const RESTAURANT_PHOTO_PRESETS = [
   { label: "Tiendas & Mercado", url: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=75" },
 ];
 
+
+const BANNER_TAG_COLORS = [
+  { label: "Verde Esmeralda", hex: "#10B981" },
+  { label: "Amarillo Dorado", hex: "#F59E0B" },
+  { label: "Rojo Rubí", hex: "#EF4444" },
+  { label: "Azul Eléctrico", hex: "#0EA5E9" },
+  { label: "Morado", hex: "#8B5CF6" },
+  { label: "Naranja", hex: "#F97316" },
+  { label: "Rosa Neón", hex: "#EC4899" },
+  { label: "Lima Neón", hex: "#84CC16" },
+  { label: "Blanco Puro", hex: "#FFFFFF" },
+  { label: "Gris Oscuro", hex: "#1E293B" },
+];
+
 const DISH_PHOTO_PRESETS = [
   { label: "Hamburguesa Doble", url: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=70" },
   { label: "Pizza Especial", url: "https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?auto=format&fit=crop&w=600&q=70" },
@@ -128,6 +142,68 @@ export const AdminDashboard: React.FC = () => {
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
   const [copyLinkSuccess, setCopyLinkSuccess] = useState(false);
+
+  
+  const bannerFileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingBannerImg, setIsUploadingBannerImg] = useState(false);
+
+  const handleBannerFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Por favor selecciona un archivo de imagen válido");
+      return;
+    }
+
+    setIsUploadingBannerImg(true);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          const MAX_WIDTH = 1200;
+          const MAX_HEIGHT = 800;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > MAX_WIDTH) {
+              height = Math.round((height * MAX_WIDTH) / width);
+              width = MAX_WIDTH;
+            }
+          } else {
+            if (height > MAX_HEIGHT) {
+              width = Math.round((width * MAX_HEIGHT) / height);
+              height = MAX_HEIGHT;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+            setEditingBanner((prev) => (prev ? { ...prev, image_url: compressedDataUrl } : null));
+            showToast("Imagen cargada con éxito");
+          }
+        } catch (err) {
+          console.error("Error optimizando imagen:", err);
+          setEditingBanner((prev) => (prev ? { ...prev, image_url: event.target?.result as string } : null));
+        } finally {
+          setIsUploadingBannerImg(false);
+        }
+      };
+      img.onerror = () => {
+        setIsUploadingBannerImg(false);
+        alert("No se pudo cargar la imagen seleccionada");
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [editingPromo, setEditingPromo] = useState<Partial<Promotion> | null>(null);
@@ -1584,39 +1660,47 @@ export const AdminDashboard: React.FC = () => {
                   key={b.id}
                   className="p-4 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3"
                 >
-                  <div
-                    className="relative h-28 w-full rounded-2xl overflow-hidden p-3 flex flex-col justify-between shadow-2xs"
-                    style={{ backgroundColor: b.accent_color }}
-                  >
+                  <div className="relative h-36 w-full rounded-2xl overflow-hidden p-3.5 flex flex-col justify-between shadow-xs bg-slate-900 border border-slate-200/50 group">
+                    {/* Imagen de fondo completa al 100% */}
+                    <img
+                      src={b.image_url}
+                      alt={b.title}
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+
+                    {/* Gradientes oscuros para contraste */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none" />
+
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="px-2 py-0.5 rounded-md bg-black/80 text-white text-[9px] font-black uppercase">
-                        {b.tag}
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase shadow-xs tracking-wider"
+                        style={{
+                          backgroundColor: b.accent_color || "#10b981",
+                          color: "#0f172a",
+                        }}
+                      >
+                        {b.tag || "DESTACADO"}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-md text-[9px] font-bold ${
                           b.is_active
-                            ? "bg-emerald-600 text-white"
-                            : "bg-slate-600 text-slate-200"
+                            ? "bg-emerald-500/90 text-white"
+                            : "bg-slate-700/90 text-slate-200"
                         }`}
                       >
                         {b.is_active ? "Activo" : "Pausado"}
                       </span>
                     </div>
 
-                    <div className="relative z-10 text-slate-900 max-w-[65%]">
-                      <h4 className="text-xs font-black leading-tight line-clamp-2">
+                    <div className="relative z-10 text-white">
+                      <h4 className="text-xs font-black leading-tight line-clamp-1 drop-shadow-sm">
                         {b.title}
                       </h4>
-                      <p className="text-[10px] text-slate-700 font-semibold line-clamp-1">
+                      <p className="text-[10px] text-slate-200 font-medium line-clamp-1 drop-shadow-sm">
                         {b.subtitle}
                       </p>
                     </div>
-
-                    <img
-                      src={b.image_url}
-                      alt={b.title}
-                      className="absolute right-0 bottom-0 top-0 w-28 h-full object-cover rounded-l-2xl shadow-sm"
-                    />
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
@@ -2277,20 +2361,107 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
       {/* MODAL CREAR / EDITAR BANNER                                    */}
       {/* ============================================================== */}
       {bannerModalOpen && editingBanner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h4 className="text-base font-black text-slate-900">
-                {editingBanner.id ? "Editar Banner" : "Nuevo Banner Promocional"}
-              </h4>
+              <div>
+                <h4 className="text-base font-black text-slate-900">
+                  {editingBanner.id ? "Editar Banner" : "Nuevo Banner Promocional"}
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  La foto ocupará el 100% del fondo. Configura la etiqueta y textos.
+                </p>
+              </div>
               <button
                 onClick={() => setBannerModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-full hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {/* Vista previa en tiempo real */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  Vista Previa en Vivo
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium">
+                  Así se verá para los clientes
+                </span>
+              </div>
+              <div className="relative h-36 w-full rounded-2xl overflow-hidden p-4 flex flex-col justify-between shadow-md bg-slate-900 border border-slate-200">
+                {editingBanner.image_url ? (
+                  <img
+                    src={editingBanner.image_url}
+                    alt={editingBanner.title || "Preview"}
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="absolute inset-0 bg-slate-800 flex items-center justify-center text-slate-400 text-xs">
+                    Sin imagen cargada
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none" />
+
+                <div className="flex items-center justify-between relative z-10">
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shadow-xs transition-colors duration-200 tracking-wider"
+                    style={{
+                      backgroundColor: editingBanner.accent_color || "#10B981",
+                      color: "#0f172a",
+                    }}
+                  >
+                    {editingBanner.tag || "DESTACADO"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-black/60 text-white/90 backdrop-blur-xs">
+                    {editingBanner.is_active ? "Activo" : "Pausado"}
+                  </span>
+                </div>
+
+                <div className="relative z-10 text-white">
+                  <h4 className="text-sm font-black leading-tight drop-shadow-sm line-clamp-1">
+                    {editingBanner.title || "Título del banner aquí..."}
+                  </h4>
+                  <p className="text-[11px] text-slate-200 font-medium mt-0.5 line-clamp-1 drop-shadow-sm">
+                    {editingBanner.subtitle || "Descripción o subtítulo complementario..."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* SECCIÓN CARGA DE IMAGEN */}
+            <div className="space-y-1.5 pt-1">
+              <label className="block text-[11px] font-bold text-slate-700">
+                Foto del Banner (Galería / Archivos)
+              </label>
+
+              <input
+                type="file"
+                ref={bannerFileInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleBannerFileUpload}
+              />
+
+              <button
+                type="button"
+                onClick={() => bannerFileInputRef.current?.click()}
+                disabled={isUploadingBannerImg}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 hover:bg-black text-white rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98"
+              >
+                <Upload className="w-4 h-4 text-emerald-400" />
+                <span>
+                  {isUploadingBannerImg ? "Procesando imagen..." : "Cargar imagen desde tu dispositivo"}
+                </span>
+              </button>
+              <p className="text-[10px] text-slate-500">
+                Toca para subir una foto desde tu galería o cámara. Ocupará todo el fondo del banner.
+              </p>
+            </div>
+
+            {/* SECCIÓN TÍTULOS */}
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -2303,13 +2474,13 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                     setEditingBanner((prev) => ({ ...prev, title: e.target.value }))
                   }
                   placeholder="Ej: 30% DCTO en Alitas BBQ"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 font-semibold"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Subtítulo / Descripción Corta
+                  Subtítulo / Descripción
                 </label>
                 <input
                   type="text"
@@ -2318,66 +2489,95 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                     setEditingBanner((prev) => ({ ...prev, subtitle: e.target.value }))
                   }
                   placeholder="Ej: Válido los jueves después de las 6:00 PM"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                />
+              </div>
+            </div>
+
+            {/* SECCIÓN ETIQUETA Y SELECTOR DE COLOR DIRECTO (SIN CÍRCULO CROMÁTICO) */}
+            <div className="space-y-2.5 pt-1 border-t border-slate-100">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Texto de la Etiqueta (Tag)
+                </label>
+                <input
+                  type="text"
+                  value={editingBanner.tag || "DESTACADO"}
+                  onChange={(e) =>
+                    setEditingBanner((prev) => ({ ...prev, tag: e.target.value }))
+                  }
+                  placeholder="DESTACADO, PROMO, NUEVO, 2X1..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none uppercase font-bold tracking-wider"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  URL de la Foto / Imagen
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                  Color de la Etiqueta (Selecciona directamente el color que irá encima):
                 </label>
-                <input
-                  type="text"
-                  value={editingBanner.image_url || ""}
-                  onChange={(e) =>
-                    setEditingBanner((prev) => ({ ...prev, image_url: e.target.value }))
-                  }
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Etiqueta (Tag)
-                  </label>
-                  <input
-                    type="text"
-                    value={editingBanner.tag || "PROMO"}
-                    onChange={(e) =>
-                      setEditingBanner((prev) => ({ ...prev, tag: e.target.value }))
-                    }
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Color Fondo (Hex)
-                  </label>
-                  <input
-                    type="text"
-                    value={editingBanner.accent_color || "#fef08a"}
-                    onChange={(e) =>
-                      setEditingBanner((prev) => ({
-                        ...prev,
-                        accent_color: e.target.value,
-                      }))
-                    }
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
-                  />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {BANNER_TAG_COLORS.map((c) => {
+                    const isSelected =
+                      (editingBanner.accent_color || "").toLowerCase() === c.hex.toLowerCase();
+                    return (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        onClick={() =>
+                          setEditingBanner((prev) => ({ ...prev, accent_color: c.hex }))
+                        }
+                        title={c.label}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+                          isSelected
+                            ? "ring-3 ring-slate-900 ring-offset-2 scale-110"
+                            : "hover:scale-105 opacity-90 hover:opacity-100 border border-slate-200"
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      >
+                        {isSelected && (
+                          <Check
+                            className={`w-4 h-4 stroke-[3] ${
+                              c.hex === "#FFFFFF" || c.hex === "#F59E0B"
+                                ? "text-slate-900"
+                                : "text-white"
+                            }`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
+            {/* SECCIÓN ESTADO */}
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+              <span className="text-xs font-bold text-slate-700">Estado del banner</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingBanner((prev) => ({ ...prev, is_active: !prev?.is_active }))
+                }
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-colors cursor-pointer ${
+                  editingBanner.is_active
+                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                    : "bg-slate-100 text-slate-600 border border-slate-200"
+                }`}
+              >
+                {editingBanner.is_active ? "✓ Activo en carrusel" : "Pausado"}
+              </button>
+            </div>
+
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
+                type="button"
                 onClick={() => setBannerModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
+                className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl cursor-pointer hover:bg-slate-200"
               >
                 Cancelar
               </button>
               <button
+                type="button"
                 onClick={async () => {
                   if (!editingBanner.title) {
                     alert("Ingresa un título para el banner");
@@ -2396,7 +2596,7 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                   setBannerModalOpen(false);
                   showToast("Banner guardado exitosamente");
                 }}
-                className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black"
+                className="px-5 py-2.5 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
               >
                 Guardar Banner
               </button>
