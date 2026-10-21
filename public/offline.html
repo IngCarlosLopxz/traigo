@@ -147,6 +147,7 @@
   </div>
 
   <script>
+    try { if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen) { window.Capacitor.Plugins.SplashScreen.hide(); } } catch (e) {}
     const APP_URL = "https://delivery-ride-app.vercel.app";
     let isRetrying = false;
 

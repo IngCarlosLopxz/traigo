@@ -1,6 +1,7 @@
 Add-Type -AssemblyName System.Drawing
 
-$logoPath = "C:\Users\Carlos Lopez\traigo\src\assets\traigo-logo-transparent.png"
+$projectRoot = "C:\Users\Carlos Lopez\Development\traigo"
+$logoPath = Join-Path $projectRoot "public\traigo-logo-transparent.png"
 if (-not (Test-Path $logoPath)) {
     Write-Error "No se encontro el logo en $logoPath"
     exit 1
@@ -22,12 +23,10 @@ $targets = @(
     @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/splash.png"; W = 1920; H = 1280; IsLand = $true }
 )
 
-# Usamos [char]0x00A9 para el símbolo © sin problemas de codificación UTF-8
-$copyrightChar = [char]0x00A9
-$text = "Creado por Leapcol $copyrightChar · 2026 Todos los derechos reservados."
+$text = "Creado por Leapcol"
 
 foreach ($t in $targets) {
-    $fullPath = Join-Path "C:\Users\Carlos Lopez\traigo" $t.Path
+    $fullPath = Join-Path $projectRoot $t.Path
     $w = $t.W
     $h = $t.H
 
@@ -43,29 +42,31 @@ foreach ($t in $targets) {
 
     # Proporción del logo
     if ($t.IsLand) {
-        $logoH = [int]($h * 0.22)
+        $logoH = [int]($h * 0.18)
         $logoW = [int]($logoH * ($logo.Width / $logo.Height))
+        $logoX = [int](($w - $logoW) / 2)
+        $logoY = [int](($h / 2) - $logoH - ($h * 0.06))
     } else {
-        $logoW = [int]($w * 0.52)
-        if ($logoW -gt 580) { $logoW = 580 }
+        $logoW = [int]($w * 0.50)
+        if ($logoW -gt 540) { $logoW = 540 }
         $logoH = [int]($logoW * ($logo.Height / $logo.Width))
+        $logoX = [int](($w - $logoW) / 2)
+        # Situamos el logo justo arriba del centro para que el spinner nativo quede centrado debajo
+        $logoY = [int](($h / 2) - $logoH - ($h * 0.04))
     }
-
-    $logoX = [int](($w - $logoW) / 2)
-    $logoY = [int](($h - $logoH) / 2 - ($h * 0.025))
 
     $g.DrawImage($logo, $logoX, $logoY, $logoW, $logoH)
 
-    # Tipografía moderna Segoe UI / Arial
-    $fontSize = [float]($w * 0.028)
+    # Tipografía para el pie de página
+    $fontSize = [float]($w * 0.030)
     if ($t.IsLand) {
-        $fontSize = [float]($h * 0.033)
+        $fontSize = [float]($h * 0.035)
     }
-    if ($fontSize -lt 10) { $fontSize = 10 }
-    if ($fontSize -gt 26) { $fontSize = 26 }
+    if ($fontSize -lt 11) { $fontSize = 11 }
+    if ($fontSize -gt 24) { $fontSize = 24 }
 
     $fontFamily = "Segoe UI"
-    $font = New-Object System.Drawing.Font($fontFamily, $fontSize, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $font = New-Object System.Drawing.Font($fontFamily, $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     # Color sobrio y elegante: slate-500 (#64748b)
     $textColor = [System.Drawing.Color]::FromArgb(255, 100, 116, 139)
     $brush = New-Object System.Drawing.SolidBrush($textColor)
@@ -74,9 +75,9 @@ foreach ($t in $targets) {
     $format.Alignment = [System.Drawing.StringAlignment]::Center
     $format.LineAlignment = [System.Drawing.StringAlignment]::Center
 
-    $footerMargin = [float]($h * 0.075)
+    $footerMargin = [float]($h * 0.065)
     if ($t.IsLand) {
-        $footerMargin = [float]($h * 0.085)
+        $footerMargin = [float]($h * 0.075)
     }
     $textY = [float]($h - $footerMargin)
 

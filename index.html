@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Traigo</title>
     <link rel="icon" type="image/png" href="/faviconclaro.png">
     <link rel="apple-touch-icon" href="/faviconclaro.png">
@@ -14,14 +14,13 @@
       try {
         if (localStorage.getItem("traigo_theme") === "dark") {
           document.documentElement.classList.add("dark");
-        } else {
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", "#ffffff");
+          if (meta) meta.setAttribute("content", "#0f172a");
         }
       } catch (e) {}
     </script>
   </head>
-  <body class="bg-slate-900 antialiased overflow-hidden select-none font-sans">
+  <body class="bg-white antialiased overflow-hidden select-none font-sans">
     <div id="root">
       <style>
         .traigo-initial-loader {
@@ -41,7 +40,6 @@
           height: 48px;
           object-fit: contain;
           margin-bottom: 24px;
-          animation: traigoPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         }
         .traigo-spinner {
           width: 32px;
@@ -58,18 +56,31 @@
           color: #94a3b8;
           letter-spacing: 0.025em;
         }
+        .traigo-footer {
+          position: absolute;
+          bottom: 24px;
+          left: 0;
+          right: 0;
+          text-align: center;
+          font-size: 11px;
+          font-weight: 500;
+          color: #94a3b8;
+        }
+        .traigo-footer strong {
+          color: #334155;
+          font-weight: 700;
+        }
         @keyframes traigoSpin {
           to { transform: rotate(360deg); }
-        }
-        @keyframes traigoPulse {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.75; transform: scale(0.97); }
         }
       </style>
       <div class="traigo-initial-loader">
         <img src="/traigo-logo-transparent.png" alt="Traigo" class="traigo-logo-bounce" />
         <div class="traigo-spinner"></div>
         <p class="traigo-text">Cargando Traigo...</p>
+        <div class="traigo-footer">
+          Creado por <strong>Leapcol</strong>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
