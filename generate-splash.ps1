@@ -44,44 +44,28 @@ foreach ($item in $iconSizes) {
 }
 Write-Host "splash_icon.png generados correctamente."
 
-# 2. Cargar el logo final de Leapcol (public/leapcolplash.png)
+# 2. Cargar el logo final de Leapcol a su tamaño y proporción normal sin recortes
 $logoSourcePath = Join-Path $projectRoot "public\leapcolplash.png"
 if (-not (Test-Path $logoSourcePath)) {
     $fallbackPath = Join-Path $projectRoot "public\leapcolsplashlogo.png"
     if (Test-Path $fallbackPath) { $logoSourcePath = $fallbackPath }
 }
 
-$rawLogo = [System.Drawing.Bitmap]::FromFile($logoSourcePath)
+$brandingImg = [System.Drawing.Image]::FromFile($logoSourcePath)
 
-# Recortar margenes blancos superior e inferior para optimizar proporcion
-$userSplashCapturePath = Join-Path $projectRoot "public\leapcol_final_cropped.png"
-$cropY = 55
-$cropH = 195
-if ($rawLogo.Height -ge 280) {
-    $rect = New-Object System.Drawing.Rectangle(0, $cropY, $rawLogo.Width, $cropH)
-    $crop = $rawLogo.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $crop.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
-    $crop.Dispose()
-} else {
-    $rawLogo.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
-}
-$rawLogo.Dispose()
-
-$brandingImg = [System.Drawing.Image]::FromFile($userSplashCapturePath)
-
-# Generar branding.png para Android 12+ (windowSplashScreenBrandingImage) usando leapcolplash.png
+# Generar branding.png manteniendo exactamente la proporción 2:1 original de leapcolplash.png (600x300)
 $brandingConfigs = @(
-    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 720; H = 240 },
-    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80 },
-    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 360; H = 120 },
-    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 480; H = 160 },
-    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 720; H = 240 },
-    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 960; H = 320 },
-    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 240; H = 80 },
-    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 360; H = 120 },
-    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 480; H = 160 },
-    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 720; H = 240 },
-    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 960; H = 320 }
+    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 600; H = 300 },
+    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 160; H = 80 },
+    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 240; H = 120 },
+    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 320; H = 160 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 480; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 600; H = 300 },
+    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 160; H = 80 },
+    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 240; H = 120 },
+    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 320; H = 160 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 480; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 600; H = 300 }
 )
 
 foreach ($b in $brandingConfigs) {
@@ -96,26 +80,15 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Reducir tamaño para que no quede apretado en los lados (60% del ancho)
-    $aspectRatio = $brandingImg.Width / [float]$brandingImg.Height
-    $drawW = [int]($bw * 0.60)
-    $drawH = [int]($drawW / $aspectRatio)
-    if ($drawH -gt ($bh * 0.60)) {
-        $drawH = [int]($bh * 0.60)
-        $drawW = [int]($drawH * $aspectRatio)
-    }
-
-    $drawX = [int](($bw - $drawW) / 2)
-    $drawY = [int](($bh - $drawH) / 2)
-
-    $g.DrawImage($brandingImg, $drawX, $drawY, $drawW, $drawH)
+    # Dibujar la imagen original ocupando el lienzo 2:1 directamente sin deformar
+    $g.DrawImage($brandingImg, 0, 0, $bw, $bh)
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
     $g.Dispose()
     $bmp.Dispose()
 }
-Write-Host "branding.png generados correctamente a partir de leapcolplash.png."
+Write-Host "branding.png generados a su tamaño y proporción normal 2:1 sin recortes."
 
 # 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
@@ -159,16 +132,15 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la imagen de marca de Leapcol más pequeña en la parte inferior del splash
+    # Ubicar la imagen de marca de Leapcol a su proporción normal 2:1
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.28)
+        $drawW = [int]($h * 0.35)
     } else {
-        $drawW = [int]($w * 0.32)
+        $drawW = [int]($w * 0.40)
     }
-    $aspectRatio = $brandingImg.Width / [float]$brandingImg.Height
-    $drawH = [int]($drawW / $aspectRatio)
+    $drawH = [int]($drawW / 2.0)
     $drawX = [int](($w - $drawW) / 2)
-    $footerMargin = [float]($h * 0.065)
+    $footerMargin = [float]($h * 0.055)
     $drawY = [int]($h - $footerMargin - ($drawH / 2))
 
     $g.DrawImage($brandingImg, $drawX, $drawY, $drawW, $drawH)
