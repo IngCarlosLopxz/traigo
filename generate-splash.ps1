@@ -44,24 +44,23 @@ foreach ($item in $iconSizes) {
 }
 Write-Host "splash_icon.png generados correctamente."
 
-# 2. Cargar la captura exacta provista por el usuario (Desktop/leapcolsplash.PNG)
-$userSplashCapturePath = Join-Path $projectRoot "public\leapcol_cropped.png"
-if (-not (Test-Path $userSplashCapturePath)) {
-    # Si no existe la version recortada, recortar desde la captura original
-    $desktopCapture = "C:\Users\Carlos Lopez\Desktop\leapcolsplash.PNG"
-    if (Test-Path $desktopCapture) {
-        $raw = [System.Drawing.Bitmap]::FromFile($desktopCapture)
-        $rect = New-Object System.Drawing.Rectangle(46, 23, 116, 20)
-        $crop = $raw.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-        $crop.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
-        $raw.Dispose()
-        $crop.Dispose()
-    }
+# 2. Cargar el nuevo logo de Leapcol provisto por el usuario (Desktop/leapcolsplashlogo.png)
+$userSplashCapturePath = Join-Path $projectRoot "public\leapcol_logo_cropped.png"
+$desktopCapture = "C:\Users\Carlos Lopez\Desktop\leapcolsplashlogo.png"
+if (Test-Path $desktopCapture) {
+    Copy-Item $desktopCapture (Join-Path $projectRoot "public\leapcolsplashlogo.png") -Force
+    $raw = [System.Drawing.Bitmap]::FromFile($desktopCapture)
+    # Recorte ajustado al contenido del logo
+    $rect = New-Object System.Drawing.Rectangle(24, 13, 250, 80)
+    $crop = $raw.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $crop.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $raw.Dispose()
+    $crop.Dispose()
 }
 
 $brandingImg = [System.Drawing.Image]::FromFile($userSplashCapturePath)
 
-# Generar branding.png para Android 12+ (windowSplashScreenBrandingImage) usando la captura exacta
+# Generar branding.png para Android 12+ (windowSplashScreenBrandingImage) usando el nuevo logo Leapcol
 $brandingConfigs = @(
     @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 720; H = 240 },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80 },
@@ -88,11 +87,11 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    $drawW = [int]($bw * 0.38)
-    $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
-    if ($drawH -gt ($bh * 0.40)) {
-        $drawH = [int]($bh * 0.40)
-        $drawW = [int]($drawH * ($brandingImg.Width / [float]$brandingImg.Height))
+    $drawH = [int]($bh * 0.46)
+    $drawW = [int]($drawH * ($brandingImg.Width / [float]$brandingImg.Height))
+    if ($drawW -gt ($bw * 0.50)) {
+        $drawW = [int]($bw * 0.50)
+        $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
     }
 
     $drawX = [int](($bw - $drawW) / 2)
@@ -105,7 +104,7 @@ foreach ($b in $brandingConfigs) {
     $g.Dispose()
     $bmp.Dispose()
 }
-Write-Host "branding.png generados correctamente a partir de la captura del usuario."
+Write-Host "branding.png generados correctamente a partir del nuevo logo leapcolsplashlogo.png."
 
 # 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
