@@ -42,10 +42,16 @@ export default function App() {
       StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
       StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
     }
-    if (!isLoading) {
-      if (Capacitor.isNativePlatform()) {
-        SplashScreen.hide().catch(() => {});
-      }
+  }, []);
+
+  // Transición fluida y directa: el Splash Screen nativo se oculta solo cuando la vista está montada
+  useEffect(() => {
+    if (!isLoading && Capacitor.isNativePlatform()) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          SplashScreen.hide({ fadeOutDuration: 300 }).catch(() => {});
+        }, 60);
+      });
     }
   }, [isLoading]);
 

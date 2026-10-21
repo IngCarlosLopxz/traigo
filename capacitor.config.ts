@@ -40,9 +40,12 @@ const config: CapacitorConfig = {
       enabled: true,
     },
     SplashScreen: {
-      launchShowDuration: 500,
-      launchAutoHide: true,
-      launchFadeOutDuration: 200,
+      // launchAutoHide: false garantiza que el splash nativo permanezca hasta que
+      // la aplicación web termine de cargar y monte la vista de login, eliminando
+      // cualquier pantalla en blanco o parpadeo intermedio.
+      launchShowDuration: 15000,
+      launchAutoHide: false,
+      launchFadeOutDuration: 300,
       backgroundColor: "#ffffff",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_INSIDE",

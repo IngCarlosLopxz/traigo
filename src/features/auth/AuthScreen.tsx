@@ -128,7 +128,7 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full min-h-[100dvh] bg-[#0f172a] flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900">
+    <div className="relative w-full min-h-[100dvh] bg-white flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900">
       {/* Marco de teléfono centrado */}
       <div
         id="app-auth"
