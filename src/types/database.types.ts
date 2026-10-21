@@ -112,11 +112,24 @@ export interface SystemSettings {
   id: string;
   app_active: boolean;
   maintenance_message: string;
+  // Barra de navegación (4 principales)
   motocarro_module_enabled: boolean;
   food_module_enabled: boolean;
-  persons_module_enabled: boolean;
-  guilds_module_enabled: boolean;
+  cars_module_enabled?: boolean;
+  delivery_module_enabled?: boolean;
+  // Menú lateral y opciones
+  points_module_enabled?: boolean;
+  trips_module_enabled?: boolean;
+  orders_module_enabled?: boolean;
   promos_module_enabled: boolean;
+  permissions_module_enabled?: boolean;
+  support_module_enabled?: boolean;
+  settings_module_enabled?: boolean;
+  // Otros / legacy
+  persons_module_enabled?: boolean;
+  guilds_module_enabled?: boolean;
+  restaurant_registration_enabled?: boolean;
+  restaurant_registration_token?: string;
   points_per_thousand_cop: number;
   point_exchange_value_cop: number;
   min_points_redemption: number;

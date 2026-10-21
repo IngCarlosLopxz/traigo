@@ -20,9 +20,19 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     "Traigo está realizando labores de mantenimiento y optimización. Volvemos en unos minutos.",
   motocarro_module_enabled: true,
   food_module_enabled: true,
+  cars_module_enabled: true,
+  delivery_module_enabled: true,
+  points_module_enabled: true,
+  trips_module_enabled: true,
+  orders_module_enabled: true,
+  promos_module_enabled: true,
+  permissions_module_enabled: true,
+  support_module_enabled: true,
+  settings_module_enabled: true,
   persons_module_enabled: true,
   guilds_module_enabled: true,
-  promos_module_enabled: true,
+  restaurant_registration_enabled: true,
+  restaurant_registration_token: "registro-restaurante-traigo",
   points_per_thousand_cop: 10,
   point_exchange_value_cop: 10,
   min_points_redemption: 500,
@@ -308,12 +318,17 @@ export const adminService = {
 
   async saveRestaurant(restaurant: Partial<Restaurant>): Promise<Restaurant> {
     try {
+      const payload = {
+        ...restaurant,
+        id: restaurant.id || crypto.randomUUID(),
+      };
       const { data, error } = await supabase
         .from("restaurants")
-        .upsert(restaurant)
+        .upsert(payload)
         .select()
         .single();
       if (!error && data) return data as Restaurant;
+      if (error) console.error("Error upserting restaurant:", error);
     } catch (e) {
       console.warn("Error en saveRestaurant:", e);
     }
@@ -331,7 +346,7 @@ export const adminService = {
 
   async getProducts(restaurantId?: string): Promise<Product[]> {
     try {
-      let query = supabase.from("products").select("*");
+      let query = supabase.from("products").select("*").order("created_at", { ascending: false });
       if (restaurantId) query = query.eq("restaurant_id", restaurantId);
       const { data, error } = await query;
       if (!error && data) return data as Product[];
@@ -341,16 +356,57 @@ export const adminService = {
 
   async saveProduct(product: Partial<Product>): Promise<Product> {
     try {
+      const payload = {
+        ...product,
+        id: product.id || crypto.randomUUID(),
+        likes_count: product.likes_count ?? 0,
+      };
       const { data, error } = await supabase
         .from("products")
-        .upsert(product)
+        .upsert(payload)
         .select()
         .single();
       if (!error && data) return data as Product;
+      if (error) console.error("Error upserting product:", error);
     } catch (e) {
       console.warn("Error en saveProduct:", e);
     }
     return product as Product;
+  },
+
+  async registerNewRestaurant(params: {
+    name: string;
+    kind: string;
+    category: string;
+    delivery_time?: string;
+    delivery_fee?: number;
+    min_price?: number;
+    image_url?: string;
+    promo_text?: string;
+    products?: Array<{
+      name: string;
+      description?: string;
+      price: number;
+      image_url?: string;
+    }>;
+  }): Promise<{ data: any; error: string | null }> {
+    try {
+      const { data, error } = await supabase.rpc("register_new_restaurant", {
+        p_name: params.name,
+        p_kind: params.kind,
+        p_category: params.category,
+        p_delivery_time: params.delivery_time || "25-35",
+        p_delivery_fee: params.delivery_fee || 0,
+        p_min_price: params.min_price || 15000,
+        p_image_url: params.image_url || "",
+        p_promo_text: params.promo_text || null,
+        p_products: params.products || [],
+      });
+      if (error) return { data: null, error: error.message };
+      return { data, error: null };
+    } catch (e: any) {
+      return { data: null, error: e.message || "Error al registrar restaurante" };
+    }
   },
 
   async deleteProduct(productId: string): Promise<boolean> {

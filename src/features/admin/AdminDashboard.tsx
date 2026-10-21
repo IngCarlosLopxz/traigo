@@ -44,6 +44,12 @@ import {
   Activity,
   ArrowUpRight,
   Bike,
+  Package,
+  History,
+  Receipt,
+  ShieldCheck,
+  LifeBuoy,
+  Settings as SettingsIcon,
 } from "lucide-react";
 
 type AdminTab =
@@ -792,206 +798,196 @@ export const AdminDashboard: React.FC = () => {
               )}
             </div>
 
-            {/* Cuadrícula de Módulos Específicos */}
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 mb-3">
-                Interruptores de Módulos Individuales
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {/* 1. Módulo Motocarro */}
-                <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600">
-                        <CarFront className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-900">Módulo Motocarro</h4>
-                        <p className="text-[10px] text-slate-400 font-semibold">Viajes y carreras locales</p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.motocarro_module_enabled}
-                        onChange={(e) =>
-                          handleToggleSetting(
-                            "motocarro_module_enabled",
-                            e.target.checked
-                          )
-                        }
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                    </label>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Habilita o suspende la solicitud de motocarros por parte de los clientes y
-                    la recepción de carreras para conductores.
-                  </p>
-                </div>
-
-                {/* 2. Módulo Personas / Usuarios */}
-                <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center text-blue-600">
-                        <Users className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-900">Módulo Personas</h4>
-                        <p className="text-[10px] text-slate-400 font-semibold">Registro de usuarios</p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.persons_module_enabled}
-                        onChange={(e) =>
-                          handleToggleSetting(
-                            "persons_module_enabled",
-                            e.target.checked
-                          )
-                        }
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                    </label>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Permite o bloquea el registro de nuevas cuentas de clientes y postulantes
-                    a conductores.
-                  </p>
-                </div>
-
-                {/* 3. Módulo Comidas & Domicilios */}
-                <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200/60 flex items-center justify-center text-rose-600">
-                        <UtensilsCrossed className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-900">Módulo Comidas</h4>
-                        <p className="text-[10px] text-slate-400 font-semibold">Restaurantes y pedidos</p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.food_module_enabled}
-                        onChange={(e) =>
-                          handleToggleSetting("food_module_enabled", e.target.checked)
-                        }
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                    </label>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Controla el catálogo de restaurantes, menús y la creación de órdenes de
-                    domicilios.
-                  </p>
-                </div>
-
-                {/* 4. Módulo Gremios */}
-                <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-200/60 flex items-center justify-center text-purple-600">
-                        <Award className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-900">Módulo Gremios</h4>
-                        <p className="text-[10px] text-slate-400 font-semibold">Sindicatos y asociaciones</p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.guilds_module_enabled}
-                        onChange={(e) =>
-                          handleToggleSetting(
-                            "guilds_module_enabled",
-                            e.target.checked
-                          )
-                        }
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                    </label>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Activa la integración de gremios dentro de la vista del conductor de
-                    motocarro y repartidores.
-                  </p>
-                </div>
-
-                {/* 5. Módulo Promociones & Tiquetes */}
-                <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-600">
-                        <TicketPercent className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-900">Módulo Promociones</h4>
-                        <p className="text-[10px] text-slate-400 font-semibold">Cupones y tiquetes</p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.promos_module_enabled}
-                        onChange={(e) =>
-                          handleToggleSetting(
-                            "promos_module_enabled",
-                            e.target.checked
-                          )
-                        }
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                    </label>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-snug">
-                    Permite canjear cupones y ver promociones en el drawer lateral de los
-                    clientes.
-                  </p>
-                </div>
-
-                {/* 6. Teléfono de Soporte */}
-                <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-600">
-                      <Phone className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-black text-slate-900">Línea de Soporte</h4>
-                      <p className="text-[10px] text-slate-400 font-semibold">WhatsApp oficial</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={settings.support_phone}
-                      onChange={(e) =>
-                        setSettings((prev) => ({
-                          ...prev,
-                          support_phone: e.target.value,
-                        }))
-                      }
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
-                    <button
-                      onClick={() =>
-                        handleToggleSetting("support_phone", settings.support_phone)
-                      }
-                      className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl cursor-pointer"
+            {/* SECCIÓN 1: SERVICIOS DE LA BARRA DE NAVEGACIÓN (4 PRINCIPALES) */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-400">
+                  Servicios Principales
+                </span>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200/70 text-slate-700">
+                  Barra de Navegación
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  {
+                    key: "motocarro_module_enabled" as keyof SystemSettings,
+                    name: "Motos",
+                    icon: Bike,
+                    color: "bg-amber-50 border-amber-200/60 text-amber-600",
+                  },
+                  {
+                    key: "food_module_enabled" as keyof SystemSettings,
+                    name: "Comida",
+                    icon: UtensilsCrossed,
+                    color: "bg-rose-50 border-rose-200/60 text-rose-600",
+                  },
+                  {
+                    key: "cars_module_enabled" as keyof SystemSettings,
+                    name: "Carros",
+                    icon: CarFront,
+                    color: "bg-blue-50 border-blue-200/60 text-blue-600",
+                  },
+                  {
+                    key: "delivery_module_enabled" as keyof SystemSettings,
+                    name: "Envíos",
+                    icon: Package,
+                    color: "bg-purple-50 border-purple-200/60 text-purple-600",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isChecked = settings[item.key] !== false;
+                  return (
+                    <div
+                      key={item.key}
+                      className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
                     >
-                      Guardar
-                    </button>
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div
+                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}
+                        >
+                          <Icon className="w-5 h-5 stroke-[2.2]" />
+                        </div>
+                        <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                          {item.name}
+                        </span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) =>
+                            handleToggleSetting(item.key, e.target.checked)
+                          }
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* SECCIÓN 2: MÓDULOS DEL MENÚ LATERAL Y OPCIONES */}
+            <div className="space-y-3 pt-4 border-t border-slate-200">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-400">
+                  Menú Lateral & Opciones
+                </span>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200/70 text-slate-700">
+                  Drawer
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {[
+                  {
+                    key: "points_module_enabled" as keyof SystemSettings,
+                    name: ".go",
+                    icon: Award,
+                    color: "bg-amber-50 border-amber-200/60 text-amber-600",
+                  },
+                  {
+                    key: "trips_module_enabled" as keyof SystemSettings,
+                    name: "Mis viajes",
+                    icon: History,
+                    color: "bg-sky-50 border-sky-200/60 text-sky-600",
+                  },
+                  {
+                    key: "orders_module_enabled" as keyof SystemSettings,
+                    name: "Mis pedidos",
+                    icon: Receipt,
+                    color: "bg-emerald-50 border-emerald-200/60 text-emerald-600",
+                  },
+                  {
+                    key: "promos_module_enabled" as keyof SystemSettings,
+                    name: "Promociones y Tiquetes",
+                    icon: TicketPercent,
+                    color: "bg-pink-50 border-pink-200/60 text-pink-600",
+                  },
+                  {
+                    key: "permissions_module_enabled" as keyof SystemSettings,
+                    name: "Permisos",
+                    icon: ShieldCheck,
+                    color: "bg-indigo-50 border-indigo-200/60 text-indigo-600",
+                  },
+                  {
+                    key: "support_module_enabled" as keyof SystemSettings,
+                    name: "Ayuda y Soporte",
+                    icon: LifeBuoy,
+                    color: "bg-rose-50 border-rose-200/60 text-rose-600",
+                  },
+                  {
+                    key: "settings_module_enabled" as keyof SystemSettings,
+                    name: "Configuración",
+                    icon: SettingsIcon,
+                    color: "bg-slate-100 border-slate-200 text-slate-700",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isChecked = settings[item.key] !== false;
+                  return (
+                    <div
+                      key={item.key}
+                      className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div
+                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}
+                        >
+                          <Icon className="w-5 h-5 stroke-[2.2]" />
+                        </div>
+                        <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                          {item.name}
+                        </span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) =>
+                            handleToggleSetting(item.key, e.target.checked)
+                          }
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Teléfono de WhatsApp de Soporte */}
+              <div className="mt-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-600 shrink-0">
+                    <Phone className="w-5 h-5" />
                   </div>
+                  <span className="text-sm font-black text-slate-900">
+                    Línea de Soporte (WhatsApp)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <input
+                    type="text"
+                    value={settings.support_phone}
+                    onChange={(e) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        support_phone: e.target.value,
+                      }))
+                    }
+                    className="flex-1 sm:w-56 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    placeholder="+57 318 159 8293"
+                  />
+                  <button
+                    onClick={() =>
+                      handleToggleSetting("support_phone", settings.support_phone)
+                    }
+                    className="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl cursor-pointer shrink-0 transition-colors"
+                  >
+                    Guardar
+                  </button>
                 </div>
               </div>
             </div>

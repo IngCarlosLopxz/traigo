@@ -11,6 +11,7 @@ export interface DriverBottomNavBarProps {
   tripsBadge?: number;
   earningsBadge?: number;
   guildsBadge?: number;
+  isDarkMode?: boolean;
 }
 
 export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(({
@@ -20,7 +21,11 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
   tripsBadge = 0,
   earningsBadge = 0,
   guildsBadge = 0,
+  isDarkMode,
 }) => {
+  // Detección reactiva de modo oscuro
+  const isDark = isDarkMode ?? (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+
   const navItems = useMemo(
     () => [
       {
@@ -65,8 +70,14 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
       aria-label="Navegación del conductor"
       className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 select-none pointer-events-auto"
     >
-      {/* Contenedor flotante tipo cápsula (pill design) - Compacto y estilizado idéntico al cliente */}
-      <div className="w-[350px] max-w-[calc(100vw-32px)] bg-white border border-gray-100 shadow-2xl shadow-black/10 rounded-full px-2 py-1.5 flex items-center justify-between gap-1">
+      {/* Contenedor flotante tipo cápsula con soporte completo para modo claro y oscuro */}
+      <div
+        className={`w-[350px] max-w-[calc(100vw-32px)] border shadow-2xl rounded-full px-2 py-1.5 flex items-center justify-between gap-1 transition-colors duration-200 ${
+          isDark
+            ? 'bg-slate-900/95 backdrop-blur-md border-slate-800 shadow-black/60'
+            : 'bg-white/95 backdrop-blur-md border-gray-100 shadow-black/10'
+        } dark:bg-slate-900/95 dark:backdrop-blur-md dark:border-slate-800 dark:shadow-black/60`}
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
           const shouldShowBadge = item.badge !== undefined && item.badge !== null && (item.badge > 0 || item.showZero);
@@ -81,16 +92,20 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
               aria-label={item.label}
               title={item.label}
               onClick={() => onTabChange(item.id)}
-              className={`group relative flex-1 h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black active:scale-95 ${
-                item.isActive ? 'text-white' : 'text-gray-500 hover:text-black'
+              className={`group relative flex-1 h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white active:scale-95 ${
+                item.isActive
+                  ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-bold') + ' dark:text-slate-950 dark:font-bold'
+                  : (isDark ? 'text-slate-400 hover:text-white' : 'text-gray-500 hover:text-black') + ' dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              {/* Píldora negra activa sólida con transición animada suave */}
+              {/* Píldora activa con contraste perfecto en modo claro y oscuro */}
               {item.isActive && (
                 <motion.div
                   layoutId="driver-active-pill"
                   layout="position"
-                  className="absolute inset-0 bg-black rounded-full pointer-events-none shadow-sm"
+                  className={`absolute inset-0 rounded-full pointer-events-none shadow-sm ${
+                    isDark ? 'bg-white' : 'bg-black'
+                  } dark:bg-white`}
                   transition={{
                     type: 'spring',
                     stiffness: 400,
@@ -123,7 +138,9 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
               {/* Texto descriptivo compacto debajo del ícono */}
               <span
                 className={`relative z-10 text-[10px] leading-tight font-medium tracking-tight truncate max-w-full px-1 pointer-events-none transition-colors duration-200 ${
-                  item.isActive ? 'text-white font-semibold' : 'text-gray-500 group-hover:text-black'
+                  item.isActive
+                    ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-semibold') + ' dark:text-slate-950 dark:font-bold'
+                    : (isDark ? 'text-slate-400 group-hover:text-white' : 'text-gray-500 group-hover:text-black') + ' dark:text-slate-400 dark:group-hover:text-white'
                 }`}
               >
                 {item.label}

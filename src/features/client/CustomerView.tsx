@@ -4931,6 +4931,7 @@ export function CustomerView() {
             onOpenMenu={handleOpenDrawer}
             hasActiveRide={confirmState === "done"}
             hasActiveDelivery={!!activeFoodOrder}
+            isDarkMode={isDarkMode}
           />
         )}
 

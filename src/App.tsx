@@ -11,6 +11,7 @@ import { AuthScreen } from "./features/auth";
 import { CustomerView } from "./features/client";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 import { AdminDashboard } from "./features/admin";
+import { RestaurantOnboardingView } from "./features/auth/RestaurantOnboardingView";
 
 // Re-exportación de tipos para retrocompatibilidad con componentes existentes
 export type {
