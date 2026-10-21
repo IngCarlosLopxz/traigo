@@ -27,61 +27,25 @@
           position: fixed;
           inset: 0;
           display: flex;
-          flex-direction: column;
           align-items: center;
           justify-content: center;
           background-color: #ffffff;
-          font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
           z-index: 99999;
           user-select: none;
         }
-        .traigo-logo-bounce {
-          width: 250px;
-          max-width: 78vw;
-          height: auto;
+        .traigo-favicon-bounce {
+          width: 96px;
+          height: 96px;
           object-fit: contain;
-          margin-bottom: 32px;
+          animation: traigoFaviconPulse 1.8s ease-in-out infinite;
         }
-        .traigo-spinner {
-          width: 40px;
-          height: 40px;
-          border: 4px solid rgba(16, 185, 129, 0.18);
-          border-top-color: #10b981;
-          border-radius: 50%;
-          animation: traigoSpin 0.8s linear infinite;
-          margin-bottom: 16px;
-        }
-        .traigo-text {
-          font-size: 13px;
-          font-weight: 600;
-          color: #94a3b8;
-          letter-spacing: 0.025em;
-        }
-        .traigo-footer {
-          position: absolute;
-          bottom: 28px;
-          left: 0;
-          right: 0;
-          text-align: center;
-          font-size: 12px;
-          font-weight: 500;
-          color: #94a3b8;
-        }
-        .traigo-footer strong {
-          color: #334155;
-          font-weight: 700;
-        }
-        @keyframes traigoSpin {
-          to { transform: rotate(360deg); }
+        @keyframes traigoFaviconPulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.85; transform: scale(0.96); }
         }
       </style>
       <div class="traigo-initial-loader">
-        <img src="/traigo-logo-transparent.png" alt="Traigo" class="traigo-logo-bounce" />
-        <div class="traigo-spinner"></div>
-        <p class="traigo-text">Cargando Traigo...</p>
-        <div class="traigo-footer">
-          Creado por <strong>Leapcol</strong>
-        </div>
+        <img src="/faviconclaro.png" alt="Traigo" class="traigo-favicon-bounce" />
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

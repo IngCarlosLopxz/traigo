@@ -1,17 +1,16 @@
 Add-Type -AssemblyName System.Drawing
 
 $projectRoot = "C:\Users\Carlos Lopez\Development\traigo"
-$logoPath = Join-Path $projectRoot "public\traigo-logo-transparent.png"
-if (-not (Test-Path $logoPath)) {
-    Write-Error "No se encontro el logo en $logoPath"
+$faviconPath = Join-Path $projectRoot "public\faviconclaro.png"
+if (-not (Test-Path $faviconPath)) {
+    Write-Error "No se encontro el favicon en $faviconPath"
     exit 1
 }
 
-$logo = [System.Drawing.Image]::FromFile($logoPath)
-$logoRatio = [double]$logo.Height / [double]$logo.Width
+$favicon = [System.Drawing.Image]::FromFile($faviconPath)
 
 # 1. Generar splash_icon.png para Android 12+ (windowSplashScreenAnimatedIcon)
-# Android 12 requiere una imagen cuadrada donde el icono quepa dentro de la máscara circular central
+# En Android 12+, el icono se muestra dentro de una máscara circular en el centro
 $iconSizes = @(
     @{ Path = "android/app/src/main/res/drawable/splash_icon.png"; Size = 512 },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash_icon.png"; Size = 320 },
@@ -30,16 +29,14 @@ foreach ($item in $iconSizes) {
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-    # Fondo transparente para que use windowSplashScreenBackground (#ffffff)
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # Logo grandecito dentro del círculo seguro de Android 12 (el 72% del ancho)
-    $wLogo = [int]($s * 0.72)
-    $hLogo = [int]($wLogo * $logoRatio)
-    $xLogo = [int](($s - $wLogo) / 2)
-    $yLogo = [int](($s - $hLogo) / 2)
+    # Favicon centrado y proporcional (65% del tamaño para respetar la zona segura circular de Android 12)
+    $iconD = [int]($s * 0.65)
+    $iconX = [int](($s - $iconD) / 2)
+    $iconY = [int](($s - $iconD) / 2)
 
-    $g.DrawImage($logo, $xLogo, $yLogo, $wLogo, $hLogo)
+    $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
     $g.Dispose()
@@ -47,7 +44,7 @@ foreach ($item in $iconSizes) {
     Write-Host "Generado icono Android 12: $($item.Path)"
 }
 
-# 2. Generar splash.png para pantallas completas
+# 2. Generar splash.png para pantallas completas con SOLO el favicon centrado
 $targets = @(
     @{ Path = "android/app/src/main/res/drawable/splash.png"; W = 480; H = 320; IsLand = $true },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash.png"; W = 320; H = 480; IsLand = $false },
@@ -62,8 +59,6 @@ $targets = @(
     @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/splash.png"; W = 1920; H = 1280; IsLand = $true }
 )
 
-$text = "Creado por Leapcol"
-
 foreach ($t in $targets) {
     $fullPath = Join-Path $projectRoot $t.Path
     $w = $t.W
@@ -74,64 +69,31 @@ foreach ($t in $targets) {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 
     # Fondo blanco nítido
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Proporción del logo grandecito y natural (sin estiramiento)
+    # SOLO el favicon centrado en la pantalla (sin texto adicional)
     if ($t.IsLand) {
-        $logoH = [int]($h * 0.22)
-        $logoW = [int]($logoH / $logoRatio)
-        $logoX = [int](($w - $logoW) / 2)
-        $logoY = [int](($h / 2) - $logoH - ($h * 0.05))
+        $iconD = [int]($h * 0.35)
     } else {
-        # Logo grandecito: 68% del ancho de la pantalla (hasta 680px)
-        $logoW = [int]($w * 0.68)
-        if ($logoW -gt 680) { $logoW = 680 }
-        $logoH = [int]($logoW * $logoRatio)
-        $logoX = [int](($w - $logoW) / 2)
-        $logoY = [int](($h / 2) - ($logoH / 2) - ($h * 0.06))
+        $iconD = [int]($w * 0.32)
+        if ($iconD -gt 380) { $iconD = 380 }
+        if ($iconD -lt 110) { $iconD = 110 }
     }
 
-    $g.DrawImage($logo, $logoX, $logoY, $logoW, $logoH)
+    $iconX = [int](($w - $iconD) / 2)
+    $iconY = [int](($h - $iconD) / 2)
 
-    # Tipografía para el pie de página
-    $fontSize = [float]($w * 0.032)
-    if ($t.IsLand) {
-        $fontSize = [float]($h * 0.038)
-    }
-    if ($fontSize -lt 12) { $fontSize = 12 }
-    if ($fontSize -gt 24) { $fontSize = 24 }
-
-    $fontFamily = "Segoe UI"
-    $font = New-Object System.Drawing.Font($fontFamily, $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $textColor = [System.Drawing.Color]::FromArgb(255, 100, 116, 139)
-    $brush = New-Object System.Drawing.SolidBrush($textColor)
-
-    $format = New-Object System.Drawing.StringFormat
-    $format.Alignment = [System.Drawing.StringAlignment]::Center
-    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-
-    $footerMargin = [float]($h * 0.065)
-    if ($t.IsLand) {
-        $footerMargin = [float]($h * 0.075)
-    }
-    $textY = [float]($h - $footerMargin)
-
-    $rect = New-Object System.Drawing.RectangleF(0, ($textY - 30), $w, 60)
-    $g.DrawString($text, $font, $brush, $rect, $format)
+    $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
     $g.Dispose()
     $bmp.Dispose()
-    $font.Dispose()
-    $brush.Dispose()
-    $format.Dispose()
 
-    Write-Host "Generado splash: $($t.Path) ($w x $h)"
+    Write-Host "Generado splash con solo favicon: $($t.Path) ($w x $h)"
 }
 
-$logo.Dispose()
-Write-Host "Todos los recursos splash e iconos generados exitosamente."
+$favicon.Dispose()
+Write-Host "Todos los splash screens con SOLO el favicon fueron generados exitosamente."
