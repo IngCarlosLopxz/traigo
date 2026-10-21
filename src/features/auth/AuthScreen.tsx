@@ -39,6 +39,29 @@ export const AuthScreen: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Criterios de contraseña segura
+  const passwordCriteria = {
+    hasMinLength: password.length >= 8,
+    hasUpper: /[A-Z]/.test(password),
+    hasLower: /[a-z]/.test(password),
+    hasNumber: /[0-9]/.test(password),
+    hasSpecial: /[^A-Za-z0-9]/.test(password),
+  };
+
+  const passwordScore = [
+    passwordCriteria.hasMinLength,
+    passwordCriteria.hasUpper,
+    passwordCriteria.hasLower,
+    passwordCriteria.hasNumber,
+    passwordCriteria.hasSpecial,
+  ].filter(Boolean).length;
+
+  const isPasswordSecure =
+    passwordCriteria.hasMinLength &&
+    passwordCriteria.hasUpper &&
+    passwordCriteria.hasLower &&
+    passwordCriteria.hasNumber;
+
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
     setIsOAuthSubmitting(true);
@@ -109,8 +132,10 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    if (password.length < 6) {
-      setErrorMessage("La contraseña debe tener al menos 6 caracteres.");
+    if (!isPasswordSecure) {
+      setErrorMessage(
+        "Para proteger tu cuenta, la contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números."
+      );
       return;
     }
 
@@ -161,11 +186,11 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full min-h-[100dvh] bg-white flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900">
-      {/* Marco de teléfono centrado */}
+    <div className="relative w-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900 dark:text-slate-100 p-0 sm:p-4 md:p-6 lg:p-8">
+      {/* Marco adaptable a cualquier pantalla */}
       <div
         id="app-auth"
-        className="relative w-full max-w-[430px] min-h-[100dvh] md:min-h-[820px] md:my-6 md:rounded-[40px] bg-white overflow-y-auto no-scrollbar flex flex-col justify-center px-6 py-8 md:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.5)]"
+        className="relative w-full sm:max-w-md md:max-w-lg min-h-[100dvh] sm:min-h-0 bg-white dark:bg-slate-900 overflow-y-auto no-scrollbar flex flex-col justify-center px-6 py-8 sm:px-8 md:px-10 sm:rounded-3xl sm:shadow-2xl sm:border border-slate-200/80 dark:border-slate-800 my-auto transition-all"
       >
         <div className="w-full my-auto">
           {/* Cabecera: Logo centrado */}
@@ -451,6 +476,114 @@ export const AuthScreen: React.FC = () => {
                     )}
                   </button>
                 </div>
+
+                {/* Indicador interactivo de Contraseña Segura */}
+                {password.length > 0 && (
+                  <div className="mt-2 space-y-2 p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 rounded-2xl animate-in fade-in duration-200">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        Nivel de seguridad:
+                      </span>
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                          passwordScore <= 2
+                            ? "bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300"
+                            : passwordScore === 3
+                            ? "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300"
+                            : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        {passwordScore <= 1
+                          ? "Muy débil"
+                          : passwordScore === 2
+                          ? "Débil"
+                          : passwordScore === 3
+                          ? "Aceptable"
+                          : passwordScore === 4
+                          ? "Segura"
+                          : "Excelente"}
+                      </span>
+                    </div>
+
+                    {/* Barras dinámicas de fortaleza */}
+                    <div className="grid grid-cols-4 gap-1.5 h-1.5 w-full">
+                      {[1, 2, 3, 4].map((step) => {
+                        const isActive = passwordScore >= step;
+                        const barColor =
+                          passwordScore <= 2
+                            ? "bg-rose-500"
+                            : passwordScore === 3
+                            ? "bg-amber-500"
+                            : "bg-emerald-500";
+                        return (
+                          <div
+                            key={step}
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isActive ? barColor : "bg-slate-200 dark:bg-slate-700"
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {/* Requisitos visuales */}
+                    <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px]">
+                      <div
+                        className={`flex items-center gap-1.5 font-medium ${
+                          passwordCriteria.hasMinLength ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"
+                        }`}
+                      >
+                        {passwordCriteria.hasMinLength ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
+                        ) : (
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 ml-1 mr-1" />
+                        )}
+                        <span>Mínimo 8 caracteres</span>
+                      </div>
+
+                      <div
+                        className={`flex items-center gap-1.5 font-medium ${
+                          passwordCriteria.hasUpper && passwordCriteria.hasLower
+                            ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        {passwordCriteria.hasUpper && passwordCriteria.hasLower ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
+                        ) : (
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 ml-1 mr-1" />
+                        )}
+                        <span>Mayúscula y minúscula</span>
+                      </div>
+
+                      <div
+                        className={`flex items-center gap-1.5 font-medium ${
+                          passwordCriteria.hasNumber ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"
+                        }`}
+                      >
+                        {passwordCriteria.hasNumber ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
+                        ) : (
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 ml-1 mr-1" />
+                        )}
+                        <span>Al menos un número</span>
+                      </div>
+
+                      <div
+                        className={`flex items-center gap-1.5 font-medium ${
+                          passwordCriteria.hasSpecial ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"
+                        }`}
+                      >
+                        {passwordCriteria.hasSpecial ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[2.5]" />
+                        ) : (
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 ml-1 mr-1" />
+                        )}
+                        <span>Símbolo especial (!@#$)</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Botón Comenzar ahora que avanza al selector de rol */}

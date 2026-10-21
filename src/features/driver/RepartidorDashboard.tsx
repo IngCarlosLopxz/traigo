@@ -157,10 +157,10 @@ export const RepartidorDashboard: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full min-h-[100dvh] bg-[#0f172a] flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900">
+    <div className="relative w-full min-h-[100dvh] bg-slate-100 dark:bg-slate-950 flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900 p-0 sm:p-4 md:p-6">
       <div
         id="app-repartidor"
-        className="relative w-full max-w-[430px] min-h-[100dvh] md:min-h-[820px] md:my-6 md:rounded-[40px] bg-white overflow-y-auto no-scrollbar flex flex-col justify-between md:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.5)]"
+        className="relative w-full max-w-4xl min-h-[100dvh] sm:min-h-[85vh] bg-white sm:rounded-3xl overflow-y-auto no-scrollbar flex flex-col justify-between sm:shadow-xl sm:border border-slate-200/80 transition-all"
       >
         {/* Header Superior Blanco con acentos Verde y Negro */}
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-100 p-4 flex items-center justify-between">

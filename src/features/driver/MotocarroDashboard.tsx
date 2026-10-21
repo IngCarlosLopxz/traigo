@@ -1525,7 +1525,7 @@ export const MotocarroDashboard: React.FC = () => {
     <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-slate-900">
       <div
         id="app-motocarro-pro"
-        className="relative w-full max-w-[430px] h-[100dvh] md:h-[840px] overflow-hidden shadow-2xl md:my-auto md:rounded-[40px] border border-slate-800/10 bg-slate-100"
+        className="relative w-full h-[100dvh] overflow-hidden bg-slate-100"
       >
         {/* ============================================================== */}
         {/* MAPA DE FONDO A PANTALLA COMPLETA (INSET-0 Z-0 100% FIJO) */}

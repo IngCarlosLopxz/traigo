@@ -265,7 +265,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       isSigningUpRef.current = true;
 
-      // 1. Validación previa en Supabase para evitar errores de sistema o duplicados
+      // 1. Validación de contraseña segura
+      if (
+        password.length < 8 ||
+        !/[A-Z]/.test(password) ||
+        !/[a-z]/.test(password) ||
+        !/[0-9]/.test(password)
+      ) {
+        return {
+          error: "Para tu seguridad, la contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números.",
+        };
+      }
+
+      // 2. Validación previa en Supabase para evitar errores de sistema o duplicados
       const validation = await validateRegistration(email, phone);
       if (!validation.isValid) {
         return { error: validation.error };

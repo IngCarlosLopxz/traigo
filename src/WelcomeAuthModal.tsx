@@ -152,7 +152,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
       {/* Contenedor adaptado a pantalla completa en teléfonos móviles y tarjeta elegante en desktop */}
-      <div className="w-full max-w-[430px] min-h-[95vh] sm:min-h-0 bg-white rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-md sm:max-w-lg min-h-[95vh] sm:min-h-0 bg-white rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-200">
         
         {/* Cabecera con Logo y Bienvenida */}
         <div className="p-6 pb-4 bg-gradient-to-b from-slate-50 to-white text-center flex flex-col items-center">

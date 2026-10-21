@@ -1647,10 +1647,10 @@ export function CustomerView() {
       isDarkMode ? "bg-[#0f172a] text-slate-100" : "bg-slate-100 text-slate-900"
     }`}>
       
-      {/* Marco de teléfono #app */}
-      <div id="app" className={`relative w-full max-w-[430px] h-full mx-auto overflow-hidden transition-colors ${
+      {/* Contenedor adaptable a cualquier pantalla */}
+      <div id="app" className={`relative w-full h-full mx-auto overflow-hidden transition-colors ${
         isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#f8fafc] text-slate-900"
-      } md:shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_30px_80px_rgba(0,0,0,0.5)]`}>
+      }`}>
         
         {/* MAPA DE CARRETERAS */}
         <div ref={mapContainer} id="map" className="absolute inset-0 z-0 w-full h-full" />
@@ -2054,7 +2054,7 @@ export function CustomerView() {
             style={{
               y: sheetY,
             }}
-            className={`absolute inset-x-0 bottom-0 z-20 rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden transition-colors ${
+            className={`absolute inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-2xl lg:max-w-3xl bottom-0 z-20 rounded-t-[2.2rem] shadow-[0_-12px_40px_rgba(15,23,42,.18)] flex flex-col h-auto max-h-[85dvh] will-change-transform select-none overflow-hidden transition-colors ${
               isDarkMode ? "bg-slate-900 text-slate-100 border-t border-slate-800" : "bg-white text-slate-900"
             }`}
           >
