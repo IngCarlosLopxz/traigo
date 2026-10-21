@@ -1,17 +1,26 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
   Search,
   Phone,
+  PhoneCall,
+  PhoneOff,
+  PhoneOutgoing,
   MessageCircle,
   ArrowLeft,
   Send,
   Trash2,
-  PhoneOutgoing,
   Clock,
   CheckCheck,
   Star,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Smartphone,
+  ShieldCheck,
+  Radio,
 } from 'lucide-react';
 
 export interface CustomerCallLog {
@@ -23,6 +32,7 @@ export interface CustomerCallLog {
   type: 'outgoing' | 'incoming';
   dateFormatted: string;
   duration?: string;
+  callMethod?: 'app' | 'phone' | 'whatsapp';
 }
 
 export interface DriverConversation {
@@ -74,6 +84,28 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
   const [chatInput, setChatInput] = useState('');
   const chatMessagesEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Selector de opciones de llamada
+  const [callTarget, setCallTarget] = useState<{
+    driverName: string;
+    phone: string;
+    vehicle: string;
+    avatar?: string;
+  } | null>(null);
+  const [showCallOptions, setShowCallOptions] = useState(false);
+
+  // Estado para la llamada en la aplicación
+  const [activeInAppCall, setActiveInAppCall] = useState<{
+    driverName: string;
+    phone: string;
+    vehicle: string;
+    avatar?: string;
+  } | null>(null);
+  const [callPhase, setCallPhase] = useState<'connecting' | 'ringing' | 'connected' | 'ended'>('connecting');
+  const [callDurationSec, setCallDurationSec] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isSpeaker, setIsSpeaker] = useState(false);
+  const ringAudioRef = useRef<{ ctx: AudioContext | null; intervalId: any } | null>(null);
+
   // Lista de conversaciones
   const [conversations, setConversations] = useState<DriverConversation[]>(() => {
     try {
@@ -111,7 +143,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   }, [callLogs]);
 
-  // Si hay un conductor activo en curso, asegurarse de que esté en la lista
+  // Si hay un conductor activo en curso, sincronizar en la lista
   useEffect(() => {
     if (activeRideDriver) {
       setConversations((prev) => {
@@ -155,14 +187,174 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   }, [selectedConversation?.messages]);
 
-  // Registrar llamada saliente
-  const handleMakeCall = (driverName: string, phone: string, vehicle: string, avatar?: string) => {
+  // Abrir modal de opciones de llamada
+  const handleOpenCallOptions = (
+    driverName: string,
+    phone: string,
+    vehicle: string,
+    avatar?: string
+  ) => {
+    setCallTarget({ driverName, phone, vehicle, avatar });
+    setShowCallOptions(true);
+  };
+
+  // Sonido de timbrado simulado con Web Audio API
+  const startRingTone = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+
+      const playBeep = () => {
+        if (!ctx || ctx.state === 'closed') return;
+        try {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc1.type = 'sine';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(440, ctx.currentTime);
+          osc2.frequency.setValueAtTime(480, ctx.currentTime);
+
+          gain.gain.setValueAtTime(0.06, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc1.start();
+          osc2.start();
+          osc1.stop(ctx.currentTime + 1.2);
+          osc2.stop(ctx.currentTime + 1.2);
+        } catch {
+          // Ignorar errores de audio
+        }
+      };
+
+      playBeep();
+      const intervalId = setInterval(playBeep, 3000);
+      ringAudioRef.current = { ctx, intervalId };
+    } catch {
+      // Audio no soportado o silenciado
+    }
+  }, []);
+
+  const stopRingTone = useCallback(() => {
+    if (ringAudioRef.current) {
+      if (ringAudioRef.current.intervalId) {
+        clearInterval(ringAudioRef.current.intervalId);
+      }
+      if (ringAudioRef.current.ctx && ringAudioRef.current.ctx.state !== 'closed') {
+        ringAudioRef.current.ctx.close().catch(() => {});
+      }
+      ringAudioRef.current = null;
+    }
+  }, []);
+
+  // 1. LLAMADA CON LA APLICACIÓN (IN-APP)
+  const handleStartInAppCall = () => {
+    if (!callTarget) return;
+    const target = { ...callTarget };
+    setShowCallOptions(false);
+    setActiveInAppCall(target);
+    setCallPhase('connecting');
+    setCallDurationSec(0);
+    setIsMuted(false);
+    setIsSpeaker(false);
+
+    // Conectando -> Timbrando (1.4s)
+    setTimeout(() => {
+      setCallPhase('ringing');
+      startRingTone();
+
+      // Timbrando -> Conectado (3.5s)
+      setTimeout(() => {
+        stopRingTone();
+        setCallPhase('connected');
+      }, 3500);
+    }, 1400);
+  };
+
+  // Temporizador de duración de llamada In-App
+  useEffect(() => {
+    let timer: any = null;
+    if (activeInAppCall && callPhase === 'connected') {
+      timer = setInterval(() => {
+        setCallDurationSec((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [activeInAppCall, callPhase]);
+
+  // Formato mm:ss
+  const formatTimer = (totalSec: number) => {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // Colgar llamada In-App
+  const handleEndInAppCall = () => {
+    stopRingTone();
+    if (!activeInAppCall) return;
+
+    const durationText =
+      callDurationSec > 0
+        ? `Llamada App (${formatTimer(callDurationSec)})`
+        : 'Llamada no contestada';
+
     const now = new Date();
     const timeFormatted = now.toLocaleTimeString('es-CO', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true,
     });
+
+    const newLog: CustomerCallLog = {
+      id: `call-${Date.now()}`,
+      driverName: activeInAppCall.driverName,
+      driverAvatar: activeInAppCall.avatar,
+      driverVehicle: activeInAppCall.vehicle,
+      phone: activeInAppCall.phone,
+      type: 'outgoing',
+      dateFormatted: `Hoy, ${timeFormatted}`,
+      duration: durationText,
+      callMethod: 'app',
+    };
+
+    setCallLogs((prev) => [newLog, ...prev]);
+    setCallPhase('ended');
+
+    showToast(
+      callDurationSec > 0
+        ? `Llamada finalizada (${formatTimer(callDurationSec)})`
+        : 'Llamada finalizada'
+    );
+
+    setTimeout(() => {
+      setActiveInAppCall(null);
+      setCallDurationSec(0);
+      setCallPhase('connecting');
+    }, 1200);
+  };
+
+  // 2. LLAMADA POR TELÉFONO NORMAL (LÍNEA MÓVIL)
+  const handleCallNormalPhone = () => {
+    if (!callTarget) return;
+    const { driverName, phone, vehicle, avatar } = callTarget;
+    setShowCallOptions(false);
+
+    const now = new Date();
+    const timeFormatted = now.toLocaleTimeString('es-CO', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+
     const newLog: CustomerCallLog = {
       id: `call-${Date.now()}`,
       driverName,
@@ -171,19 +363,62 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       phone,
       type: 'outgoing',
       dateFormatted: `Hoy, ${timeFormatted}`,
-      duration: 'Llamada saliente',
+      duration: 'Llamada normal',
+      callMethod: 'phone',
     };
 
     setCallLogs((prev) => [newLog, ...prev]);
-    showToast(`📞 Llamando a ${driverName} (${phone})…`);
+    showToast(`Abriendo marcador para ${driverName}…`);
+
+    const cleaned = phone.replace(/\D/g, '');
     try {
-      window.open(`tel:${phone.replace(/\s+/g, '')}`);
+      window.location.href = `tel:${cleaned}`;
     } catch {
-      // Ignorar en navegadores de escritorio
+      window.open(`tel:${cleaned}`);
     }
   };
 
-  // Enviar mensaje
+  // 3. LLAMADA O CONTACTO POR WHATSAPP
+  const handleCallWhatsApp = () => {
+    if (!callTarget) return;
+    const { driverName, phone, vehicle, avatar } = callTarget;
+    setShowCallOptions(false);
+
+    const now = new Date();
+    const timeFormatted = now.toLocaleTimeString('es-CO', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+
+    const newLog: CustomerCallLog = {
+      id: `call-${Date.now()}`,
+      driverName,
+      driverAvatar: avatar,
+      driverVehicle: vehicle,
+      phone,
+      type: 'outgoing',
+      dateFormatted: `Hoy, ${timeFormatted}`,
+      duration: 'Llamada WhatsApp',
+      callMethod: 'whatsapp',
+    };
+
+    setCallLogs((prev) => [newLog, ...prev]);
+    showToast(`Abriendo WhatsApp con ${driverName}…`);
+
+    const digits = phone.replace(/\D/g, '');
+    let waNum = digits;
+    if (digits.length === 10 && digits.startsWith('3')) {
+      waNum = `57${digits}`;
+    } else if (!digits.startsWith('57') && digits.length >= 10) {
+      waNum = `57${digits}`;
+    }
+
+    const message = encodeURIComponent(`¡Hola ${driverName}! Me comunico contigo desde la app Traigo.`);
+    window.open(`https://wa.me/${waNum}?text=${message}`, '_blank');
+  };
+
+  // Enviar mensaje en el chat
   const handleSendMessage = (textToSend?: string) => {
     const text = (textToSend || chatInput).trim();
     if (!text || !selectedConversation) return;
@@ -221,7 +456,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
         const reply = {
           id: `m-reply-${Date.now()}`,
           sender: 'driver' as const,
-          text: '¡Entendido! Ya estoy muy cerca del punto.',
+          text: '¡Entendido! Ya voy en camino a tu ubicación.',
           time: 'Ahora',
         };
         setSelectedConversation((current) =>
@@ -322,450 +557,809 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
               isDarkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
             }`}
           >
-      {/* ======================================================== */}
-      {/* VISTA A: DETALLE DEL CHAT CON UN CONDUCTOR ESPECÍFICO */}
-      {/* ======================================================== */}
-      {selectedConversation ? (
-        <div className="flex-1 flex flex-col h-full overflow-hidden">
-          {/* Header del Chat */}
-          <header className="shrink-0 h-16 px-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shadow-2xs">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setSelectedConversation(null)}
-                className="tap p-2 -ml-2 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Volver a la lista de mensajes"
-              >
-                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-              </button>
-
-              <div className="relative shrink-0">
-                {selectedConversation.driverAvatar ? (
-                  <img
-                    src={selectedConversation.driverAvatar}
-                    alt={selectedConversation.driverName}
-                    className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs">
-                    {selectedConversation.driverName.slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-                {selectedConversation.isActiveRide && (
-                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
-                )}
-              </div>
-
-              <div className="min-w-0">
-                <h4 className="font-extrabold text-sm leading-tight truncate">
-                  {selectedConversation.driverName}
-                </h4>
-                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold truncate flex items-center gap-1">
-                  <span>{selectedConversation.driverVehicle}</span>
-                  <span>·</span>
-                  <span className="flex items-center gap-0.5">
-                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                    {selectedConversation.driverRating}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            {/* Botón de Llamar al Conductor */}
-            <button
-              type="button"
-              onClick={() =>
-                handleMakeCall(
-                  selectedConversation.driverName,
-                  selectedConversation.phone,
-                  selectedConversation.driverVehicle,
-                  selectedConversation.driverAvatar
-                )
-              }
-              className="tap flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 font-black text-xs shadow-soft cursor-pointer transition-all"
-              title="Llamar al conductor"
-            >
-              <Phone className="w-3.5 h-3.5 fill-current" />
-              <span>Llamar</span>
-            </button>
-          </header>
-
-          {/* Área de mensajes con scroll nativo */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50 dark:bg-slate-950/60">
-            {/* Banner de seguridad */}
-            <div className="text-center py-1">
-              <span className="inline-block px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
-                🔒 Chat seguro con tu conductor asignado
-              </span>
-            </div>
-
-            {selectedConversation.messages.map((msg) => {
-              const isMe = msg.sender === 'customer';
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`max-w-[78%] px-3.5 py-2.5 rounded-2xl text-xs font-medium shadow-2xs leading-relaxed ${
-                      isMe
-                        ? 'bg-slate-950 text-white dark:bg-emerald-600 dark:text-white rounded-br-xs'
-                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/70 dark:border-slate-700 rounded-bl-xs'
-                    }`}
-                  >
-                    <p>{msg.text}</p>
-                    <div
-                      className={`flex items-center justify-end gap-1 mt-1 text-[9px] ${
-                        isMe ? 'text-slate-300 dark:text-emerald-100' : 'text-slate-400'
-                      }`}
+            {/* ======================================================== */}
+            {/* VISTA A: DETALLE DEL CHAT CON UN CONDUCTOR ESPECÍFICO */}
+            {/* ======================================================== */}
+            {selectedConversation ? (
+              <div className="flex-1 flex flex-col h-full overflow-hidden">
+                {/* Header del Chat */}
+                <header className="shrink-0 h-16 px-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedConversation(null)}
+                      className="tap p-2 -ml-2 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      aria-label="Volver a la lista de mensajes"
                     >
-                      <span>{msg.time}</span>
-                      {isMe && <CheckCheck className="w-3 h-3 stroke-[2.5]" />}
+                      <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+                    </button>
+
+                    <div className="relative shrink-0">
+                      {selectedConversation.driverAvatar ? (
+                        <img
+                          src={selectedConversation.driverAvatar}
+                          alt={selectedConversation.driverName}
+                          className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs">
+                          {selectedConversation.driverName.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      {selectedConversation.isActiveRide && (
+                        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <h4 className="font-extrabold text-sm leading-tight truncate">
+                        {selectedConversation.driverName}
+                      </h4>
+                      <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold truncate flex items-center gap-1">
+                        <span>{selectedConversation.driverVehicle}</span>
+                        <span>·</span>
+                        <span className="flex items-center gap-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          {selectedConversation.driverRating}
+                        </span>
+                      </p>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-            <div ref={chatMessagesEndRef} />
-          </div>
 
-          {/* Chips de respuesta rápida */}
-          <div className="px-3 py-2 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-            {['¡Ya salgo!', '¿Por dónde vienes?', 'Estoy en la esquina', 'Ok, te espero'].map(
-              (chip, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleSendMessage(chip)}
-                  className="tap px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  {chip}
-                </button>
-              )
-            )}
-          </div>
-
-          {/* Input para redactar mensaje */}
-          <footer className="p-3 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 shrink-0">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-              placeholder="Escribe un mensaje al conductor..."
-              className="flex-1 h-11 px-4 rounded-full bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-slate-300 dark:focus:border-slate-600 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors"
-            />
-            <button
-              type="button"
-              disabled={!chatInput.trim()}
-              onClick={() => handleSendMessage()}
-              className="tap h-11 w-11 rounded-full bg-slate-950 dark:bg-emerald-500 text-white dark:text-slate-950 grid place-items-center disabled:opacity-40 cursor-pointer active:scale-95 transition-all shadow-soft"
-              aria-label="Enviar mensaje"
-            >
-              <Send className="w-4 h-4 ml-0.5" />
-            </button>
-          </footer>
-        </div>
-      ) : (
-        /* ======================================================== */
-        /* VISTA B: LISTA CON SUB-PESTAÑAS (CHATS Y LLAMADAS)      */
-        /* ======================================================== */
-        <div className="flex-1 flex flex-col h-full overflow-hidden">
-          {/* Header principal */}
-          <header className="shrink-0 px-4 pt-4 pb-2 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="tap p-2 -ml-2 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  aria-label="Cerrar mensajes"
-                >
-                  <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-                </button>
-                <h3 className="font-black text-base">Mensajes y Llamadas</h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="tap p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Cerrar"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Buscador */}
-            <div className="relative mb-2">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por conductor, vehículo o lugar..."
-                className="w-full h-10 rounded-full bg-slate-100 dark:bg-slate-800 pl-9 pr-9 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none border border-transparent focus:border-slate-300 dark:focus:border-slate-700 transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Selector de sub-pestañas: CHATS y LLAMADAS */}
-            <div className="flex items-center gap-2 pt-1 pb-1">
-              <button
-                type="button"
-                onClick={() => setSubTab('chats')}
-                className={`tap rounded-full px-4 py-1.5 text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-                  subTab === 'chats'
-                    ? 'bg-slate-950 text-white dark:bg-emerald-500 dark:text-slate-950 shadow-soft'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>Chats</span>
-                {conversations.length > 0 && (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                      subTab === 'chats'
-                        ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {conversations.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSubTab('calls')}
-                className={`tap rounded-full px-4 py-1.5 text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-                  subTab === 'calls'
-                    ? 'bg-slate-950 text-white dark:bg-emerald-500 dark:text-slate-950 shadow-soft'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>Llamadas</span>
-                {callLogs.length > 0 && (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                      subTab === 'calls'
-                        ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {callLogs.length}
-                  </span>
-                )}
-              </button>
-            </div>
-          </header>
-
-          {/* Contenido según la sub-pestaña */}
-          {subTab === 'chats' ? (
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredConversations.length > 0 ? (
-                filteredConversations.map((conv) => (
-                  <div
-                    key={conv.id}
-                    className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedConversation(conv)}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      <div className="relative shrink-0">
-                        {conv.driverAvatar ? (
-                          <img
-                            src={conv.driverAvatar}
-                            alt={conv.driverName}
-                            className="w-12 h-12 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm shadow-2xs">
-                            {conv.driverName.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                        {conv.isActiveRide && (
-                          <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
-                        )}
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between mb-0.5">
-                          <h4 className="font-extrabold text-sm truncate">{conv.driverName}</h4>
-                          <span
-                            className={`text-[11px] font-bold shrink-0 ml-2 ${
-                              conv.isActiveRide
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {conv.lastMessageTime}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mb-1">
-                          {conv.driverVehicle}
-                        </p>
-
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs text-slate-700 dark:text-slate-300 truncate">
-                            {conv.lastMessage}
-                          </p>
-                          {conv.isActiveRide && (
-                            <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold text-[10px] rounded-full shrink-0 ml-2">
-                              En camino
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteChat(conv.id, e)}
-                      className="p-2 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 ml-2 cursor-pointer"
-                      title="Eliminar chat"
-                      aria-label="Eliminar chat"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div className="py-16 text-center px-4">
-                  <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto grid place-items-center text-slate-400 mb-3">
-                    <MessageCircle className="w-7 h-7" />
-                  </div>
-                  <h4 className="font-extrabold text-sm mb-1">No se encontraron chats</h4>
-                  <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                    Los mensajes directos con tus conductores asignados se mostrarán aquí.
-                  </p>
-                </div>
-              )}
-            </div>
-          ) : (
-            /* Sub-pestaña: REGISTRO DE LLAMADAS */
-            <div className="flex-1 overflow-y-auto">
-              <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Historial ({callLogs.length})
-                </span>
-                {callLogs.length > 0 && (
+                  {/* Botón de Llamar al Conductor -> Abre Opciones */}
                   <button
                     type="button"
-                    onClick={handleClearAllCalls}
-                    className="tap text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
+                    onClick={() =>
+                      handleOpenCallOptions(
+                        selectedConversation.driverName,
+                        selectedConversation.phone,
+                        selectedConversation.driverVehicle,
+                        selectedConversation.driverAvatar
+                      )
+                    }
+                    className="tap flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 font-black text-xs shadow-soft cursor-pointer transition-all"
+                    title="Opciones de llamada"
                   >
-                    Vaciar historial
+                    <Phone className="w-3.5 h-3.5 fill-current" />
+                    <span>Llamar</span>
                   </button>
-                )}
-              </div>
+                </header>
 
-              {filteredCallLogs.length > 0 ? (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredCallLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="px-4 py-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0">
-                          {log.driverAvatar ? (
-                            <img
-                              src={log.driverAvatar}
-                              alt={log.driverName}
-                              className="w-11 h-11 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
-                            />
-                          ) : (
-                            <div className="w-11 h-11 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs">
-                              {log.driverName.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white dark:bg-slate-900 shadow-2xs">
-                            <PhoneOutgoing className="w-3 h-3 text-emerald-500" />
+                {/* Área de mensajes con scroll nativo */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50 dark:bg-slate-950/60">
+                  {/* Banner de seguridad */}
+                  <div className="text-center py-1">
+                    <span className="inline-block px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
+                      🔒 Chat seguro con tu conductor asignado
+                    </span>
+                  </div>
+
+                  {selectedConversation.messages.map((msg) => {
+                    const isMe = msg.sender === 'customer';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                      >
+                        <div
+                          className={`max-w-[78%] px-3.5 py-2.5 rounded-2xl text-xs font-medium shadow-2xs leading-relaxed ${
+                            isMe
+                              ? 'bg-slate-950 text-white dark:bg-emerald-600 dark:text-white rounded-br-xs'
+                              : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/70 dark:border-slate-700 rounded-bl-xs'
+                          }`}
+                        >
+                          <p>{msg.text}</p>
+                          <div
+                            className={`flex items-center justify-end gap-1 mt-1 text-[9px] ${
+                              isMe ? 'text-slate-300 dark:text-emerald-100' : 'text-slate-400'
+                            }`}
+                          >
+                            <span>{msg.time}</span>
+                            {isMe && <CheckCheck className="w-3 h-3 stroke-[2.5]" />}
                           </div>
                         </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={chatMessagesEndRef} />
+                </div>
 
+                {/* Chips de respuesta rápida */}
+                <div className="px-3 py-2 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                  {['¡Ya salgo!', '¿Por dónde vienes?', 'Estoy en la esquina', 'Ok, te espero'].map(
+                    (chip, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSendMessage(chip)}
+                        className="tap px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                      >
+                        {chip}
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {/* Input para redactar mensaje */}
+                <footer className="p-3 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 shrink-0">
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                    placeholder="Escribe un mensaje al conductor..."
+                    className="flex-1 h-11 px-4 rounded-full bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-slate-300 dark:focus:border-slate-600 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors"
+                  />
+                  <button
+                    type="button"
+                    disabled={!chatInput.trim()}
+                    onClick={() => handleSendMessage()}
+                    className="tap h-11 w-11 rounded-full bg-slate-950 dark:bg-emerald-500 text-white dark:text-slate-950 grid place-items-center disabled:opacity-40 cursor-pointer active:scale-95 transition-all shadow-soft"
+                    aria-label="Enviar mensaje"
+                  >
+                    <Send className="w-4 h-4 ml-0.5" />
+                  </button>
+                </footer>
+              </div>
+            ) : (
+              /* ======================================================== */
+              /* VISTA B: LISTA CON SUB-PESTAÑAS (CHATS Y LLAMADAS)      */
+              /* ======================================================== */
+              <div className="flex-1 flex flex-col h-full overflow-hidden">
+                {/* Header principal */}
+                <header className="shrink-0 px-4 pt-4 pb-2 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="tap p-2 -ml-2 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        aria-label="Cerrar mensajes"
+                      >
+                        <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+                      </button>
+                      <h3 className="font-black text-base">Mensajes y Llamadas</h3>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="tap p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      aria-label="Cerrar"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {/* Buscador */}
+                  <div className="relative mb-2">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Buscar por conductor, vehículo o mensaje..."
+                      className="w-full h-10 rounded-full bg-slate-100 dark:bg-slate-800 pl-9 pr-9 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none border border-transparent focus:border-slate-300 dark:focus:border-slate-700 transition-colors"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Selector de sub-pestañas: CHATS y LLAMADAS */}
+                  <div className="flex items-center gap-2 pt-1 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setSubTab('chats')}
+                      className={`tap rounded-full px-4 py-1.5 text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                        subTab === 'chats'
+                          ? 'bg-slate-950 text-white dark:bg-emerald-500 dark:text-slate-950 shadow-soft'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Chats</span>
+                      {conversations.length > 0 && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                            subTab === 'chats'
+                              ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                              : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          {conversations.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSubTab('calls')}
+                      className={`tap rounded-full px-4 py-1.5 text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                        subTab === 'calls'
+                          ? 'bg-slate-950 text-white dark:bg-emerald-500 dark:text-slate-950 shadow-soft'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Llamadas</span>
+                      {callLogs.length > 0 && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                            subTab === 'calls'
+                              ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                              : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                          }`}
+                        >
+                          {callLogs.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </header>
+
+                {/* Contenido según la sub-pestaña */}
+                {subTab === 'chats' ? (
+                  <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredConversations.length > 0 ? (
+                      filteredConversations.map((conv) => (
+                        <div
+                          key={conv.id}
+                          className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedConversation(conv)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <div className="relative shrink-0">
+                              {conv.driverAvatar ? (
+                                <img
+                                  src={conv.driverAvatar}
+                                  alt={conv.driverName}
+                                  className="w-12 h-12 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm shadow-2xs">
+                                  {conv.driverName.slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              {conv.isActiveRide && (
+                                <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-baseline justify-between mb-0.5">
+                                <h4 className="font-extrabold text-sm truncate">{conv.driverName}</h4>
+                                <span
+                                  className={`text-[11px] font-bold shrink-0 ml-2 ${
+                                    conv.isActiveRide
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-slate-400'
+                                  }`}
+                                >
+                                  {conv.lastMessageTime}
+                                </span>
+                              </div>
+
+                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mb-1">
+                                {conv.driverVehicle}
+                              </p>
+
+                              <div className="flex items-center justify-between">
+                                <p className="text-xs text-slate-700 dark:text-slate-300 truncate">
+                                  {conv.lastMessage}
+                                </p>
+                                {conv.isActiveRide && (
+                                  <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-bold text-[10px] rounded-full shrink-0 ml-2">
+                                    En camino
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-1 shrink-0 ml-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOpenCallOptions(
+                                  conv.driverName,
+                                  conv.phone,
+                                  conv.driverVehicle,
+                                  conv.driverAvatar
+                                )
+                              }
+                              className="p-2 rounded-full text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                              title="Llamar"
+                              aria-label="Llamar al conductor"
+                            >
+                              <Phone className="w-4 h-4 fill-current" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => handleDeleteChat(conv.id, e)}
+                              className="p-2 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Eliminar chat"
+                              aria-label="Eliminar chat"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="py-16 text-center px-4">
+                        <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto grid place-items-center text-slate-400 mb-3">
+                          <MessageCircle className="w-7 h-7" />
+                        </div>
+                        <h4 className="font-extrabold text-sm mb-1">No se encontraron chats</h4>
+                        <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                          Los mensajes directos con tus conductores asignados se mostrarán aquí.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  /* Sub-pestaña: REGISTRO DE LLAMADAS */
+                  <div className="flex-1 overflow-y-auto">
+                    <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        Historial ({callLogs.length})
+                      </span>
+                      {callLogs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearAllCalls}
+                          className="tap text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
+                        >
+                          Vaciar historial
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredCallLogs.length > 0 ? (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {filteredCallLogs.map((log) => (
+                          <div
+                            key={log.id}
+                            className="px-4 py-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="relative shrink-0">
+                                {log.driverAvatar ? (
+                                  <img
+                                    src={log.driverAvatar}
+                                    alt={log.driverName}
+                                    className="w-11 h-11 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
+                                  />
+                                ) : (
+                                  <div className="w-11 h-11 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs">
+                                    {log.driverName.slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
+                                <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white dark:bg-slate-900 shadow-2xs">
+                                  <PhoneOutgoing className="w-3 h-3 text-emerald-500" />
+                                </div>
+                              </div>
+
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <h4 className="font-extrabold text-sm truncate">{log.driverName}</h4>
+                                  {log.callMethod === 'app' && (
+                                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                                      App
+                                    </span>
+                                  )}
+                                  {log.callMethod === 'whatsapp' && (
+                                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                      WhatsApp
+                                    </span>
+                                  )}
+                                  {log.callMethod === 'phone' && (
+                                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                                      Línea
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {log.driverVehicle}
+                                </p>
+                                <p className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                  <Clock className="w-3 h-3" />
+                                  <span>{log.dateFormatted}</span>
+                                  {log.duration && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="font-medium text-slate-600 dark:text-slate-300">
+                                        {log.duration}
+                                      </span>
+                                    </>
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0 ml-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenCallOptions(
+                                    log.driverName,
+                                    log.phone,
+                                    log.driverVehicle,
+                                    log.driverAvatar
+                                  )
+                                }
+                                className="tap p-2.5 rounded-full text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                                title="Llamar de nuevo"
+                                aria-label="Llamar de nuevo"
+                              >
+                                <Phone className="w-4 h-4 fill-current" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCallLog(log.id)}
+                                className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Eliminar registro"
+                                aria-label="Eliminar registro"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="py-16 text-center px-4">
+                        <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto grid place-items-center text-slate-400 mb-3">
+                          <Phone className="w-7 h-7" />
+                        </div>
+                        <h4 className="font-extrabold text-sm mb-1">No hay llamadas registradas</h4>
+                        <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                          Las llamadas que realices a tus conductores desde los chats o viajes aparecerán
+                          en este registro.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </motion.aside>
+
+          {/* ======================================================== */}
+          {/* HOJA DE OPCIONES DE LLAMADA (BOTTOM SHEET MODAL)        */}
+          {/* ======================================================== */}
+          <AnimatePresence>
+            {showCallOptions && callTarget && (
+              <>
+                <motion.div
+                  key="call-options-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setShowCallOptions(false)}
+                  className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-xs"
+                />
+
+                <motion.div
+                  key="call-options-sheet"
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+                  className={`fixed bottom-0 inset-x-0 z-[75] rounded-t-3xl border-t shadow-2xl p-5 pb-[max(env(safe-area-inset-bottom),20px)] max-w-lg mx-auto ${
+                    isDarkMode
+                      ? 'bg-slate-900 border-slate-800 text-white'
+                      : 'bg-white border-slate-200 text-slate-900'
+                  }`}
+                >
+                  {/* Tirador indicador */}
+                  <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-4" />
+
+                  {/* Info del Conductor */}
+                  <div className="flex items-center gap-3.5 mb-5 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div className="relative shrink-0">
+                      {callTarget.avatar ? (
+                        <img
+                          src={callTarget.avatar}
+                          alt={callTarget.driverName}
+                          className="w-13 h-13 rounded-full object-cover border-2 border-emerald-500 shadow-md"
+                        />
+                      ) : (
+                        <div className="w-13 h-13 rounded-full bg-slate-950 dark:bg-emerald-600 text-white grid place-items-center font-black text-base shadow-md">
+                          {callTarget.driverName.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                        Contactar Conductor
+                      </p>
+                      <h3 className="font-extrabold text-base leading-tight truncate">
+                        {callTarget.driverName}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {callTarget.vehicle} · Tel: {callTarget.phone}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowCallOptions(false)}
+                      className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 px-1">
+                    ¿Cómo deseas comunicarte?
+                  </p>
+
+                  <div className="space-y-2.5">
+                    {/* Opción 1: LLAMAR CON LA APLICACIÓN */}
+                    <button
+                      type="button"
+                      onClick={handleStartInAppCall}
+                      className="tap w-full p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black flex items-center justify-between gap-3 shadow-md transition-all active:scale-[0.98] cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 text-left">
+                        <div className="w-11 h-11 rounded-xl bg-slate-950/15 flex items-center justify-center shrink-0">
+                          <Radio className="w-6 h-6 text-slate-950 animate-pulse" />
+                        </div>
                         <div className="min-w-0">
-                          <h4 className="font-extrabold text-sm truncate">{log.driverName}</h4>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                            {log.driverVehicle}
-                          </p>
-                          <p className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                            <Clock className="w-3 h-3" />
-                            <span>{log.dateFormatted}</span>
-                            {log.duration && (
-                              <>
-                                <span>·</span>
-                                <span>{log.duration}</span>
-                              </>
-                            )}
+                          <div className="flex items-center gap-1.5">
+                            <h4 className="font-black text-sm text-slate-950 leading-tight">
+                              Llamar con la aplicación
+                            </h4>
+                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-950 text-emerald-400">
+                              Recomendado
+                            </span>
+                          </div>
+                          <p className="text-[11px] font-semibold text-slate-900/80 truncate mt-0.5">
+                            Voz por internet en tiempo real · Sin costo de minutos
                           </p>
                         </div>
                       </div>
+                      <PhoneCall className="w-5 h-5 text-slate-950 shrink-0" />
+                    </button>
 
-                      <div className="flex items-center gap-1 shrink-0 ml-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleMakeCall(
-                              log.driverName,
-                              log.phone,
-                              log.driverVehicle,
-                              log.driverAvatar
-                            )
-                          }
-                          className="tap p-2.5 rounded-full text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
-                          title="Llamar de nuevo"
-                          aria-label="Llamar de nuevo"
-                        >
-                          <Phone className="w-4 h-4 fill-current" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCallLog(log.id)}
-                          className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Eliminar registro"
-                          aria-label="Eliminar registro"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                    {/* Opción 2: LLAMAR POR TELÉFONO NORMAL */}
+                    <button
+                      type="button"
+                      onClick={handleCallNormalPhone}
+                      className="tap w-full p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer group border border-slate-200/60 dark:border-slate-700/60"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 text-left">
+                        <div className="w-11 h-11 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                          <Smartphone className="w-6 h-6" />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white leading-tight">
+                            Llamar por teléfono normal
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            Usa tu línea móvil convencional ({callTarget.phone})
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-16 text-center px-4">
-                  <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto grid place-items-center text-slate-400 mb-3">
-                    <Phone className="w-7 h-7" />
+                      <PhoneOutgoing className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+                    </button>
+
+                    {/* Opción 3: LLAMAR POR WHATSAPP */}
+                    <button
+                      type="button"
+                      onClick={handleCallWhatsApp}
+                      className="tap w-full p-3.5 rounded-2xl bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/30 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 text-left">
+                        <div className="w-11 h-11 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-xs">
+                          <MessageCircle className="w-6 h-6 fill-current" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white leading-tight">
+                              Llamar o chatear por WhatsApp
+                            </h4>
+                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#25D366] text-white">
+                              Directo
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            Abre la app de WhatsApp para llamar o escribir
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowLeft className="w-5 h-5 text-[#25D366] rotate-180 shrink-0" />
+                    </button>
                   </div>
-                  <h4 className="font-extrabold text-sm mb-1">No hay llamadas registradas</h4>
-                  <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                    Las llamadas que realices a tus conductores desde los chats o viajes aparecerán
-                    en este registro.
-                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCallOptions(false)}
+                    className="tap w-full mt-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+
+          {/* ======================================================== */}
+          {/* PANTALLA COMPLETA DE LLAMADA DE VOZ IN-APP (AUDIO)     */}
+          {/* ======================================================== */}
+          <AnimatePresence>
+            {activeInAppCall && (
+              <motion.div
+                key="in-app-call-screen"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="fixed inset-0 z-[100] flex flex-col justify-between bg-gradient-to-b from-slate-950 via-slate-900 to-black text-white p-6 pb-[max(env(safe-area-inset-bottom),32px)] pt-[max(env(safe-area-inset-top),28px)] select-none"
+              >
+                {/* Header Superior: Cifrado y Conexión */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-bold text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Llamada de voz cifrada Traigo</span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                    <span className="text-[11px] font-bold text-slate-300">VoIP HD</span>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-          </motion.aside>
+
+                {/* Contenido Central: Avatar Concéntrico y Estado */}
+                <div className="flex flex-col items-center justify-center my-auto text-center">
+                  <div className="relative mb-6">
+                    {/* Ondas pulsantes de timbrado */}
+                    {(callPhase === 'ringing' || callPhase === 'connecting') && (
+                      <>
+                        <span className="absolute -inset-4 rounded-full bg-emerald-500/20 animate-ping duration-1000" />
+                        <span className="absolute -inset-8 rounded-full bg-emerald-500/10 animate-pulse duration-700" />
+                      </>
+                    )}
+
+                    {callPhase === 'connected' && (
+                      <span className="absolute -inset-3 rounded-full bg-emerald-500/30 animate-pulse" />
+                    )}
+
+                    {activeInAppCall.avatar ? (
+                      <img
+                        src={activeInAppCall.avatar}
+                        alt={activeInAppCall.driverName}
+                        className="w-32 h-32 rounded-full object-cover border-4 border-emerald-500 shadow-2xl relative z-10"
+                      />
+                    ) : (
+                      <div className="w-32 h-32 rounded-full bg-slate-800 text-white grid place-items-center font-black text-4xl border-4 border-emerald-500 shadow-2xl relative z-10">
+                        {activeInAppCall.driverName.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+
+                  <h2 className="font-black text-2xl tracking-tight text-white mb-1">
+                    {activeInAppCall.driverName}
+                  </h2>
+                  <p className="text-sm font-semibold text-slate-300 mb-3">
+                    {activeInAppCall.vehicle}
+                  </p>
+
+                  {/* Estado de la llamada */}
+                  <div className="mt-2">
+                    {callPhase === 'connecting' && (
+                      <div className="flex items-center gap-2 text-emerald-400 text-sm font-bold animate-pulse">
+                        <Radio className="w-4 h-4 animate-spin" />
+                        <span>Conectando llamada…</span>
+                      </div>
+                    )}
+
+                    {callPhase === 'ringing' && (
+                      <div className="flex items-center gap-2 text-emerald-400 text-sm font-bold">
+                        <PhoneCall className="w-4 h-4 animate-bounce" />
+                        <span>Timbrando al conductor…</span>
+                      </div>
+                    )}
+
+                    {callPhase === 'connected' && (
+                      <div className="flex flex-col items-center">
+                        <span className="font-mono text-3xl font-black tracking-widest text-emerald-400 drop-shadow-md">
+                          {formatTimer(callDurationSec)}
+                        </span>
+                        {/* Barras de audio animadas */}
+                        <div className="flex items-center gap-1 mt-3 h-5">
+                          {[40, 75, 50, 90, 60, 80, 45].map((height, i) => (
+                            <span
+                              key={i}
+                              style={{ height: `${height}%` }}
+                              className="w-1 bg-emerald-400 rounded-full animate-pulse"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {callPhase === 'ended' && (
+                      <div className="flex items-center gap-2 text-rose-400 text-sm font-bold">
+                        <PhoneOff className="w-4 h-4" />
+                        <span>Llamada finalizada</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Controles de la Llamada: Mute, Altavoz, Colgar */}
+                <div className="w-full max-w-xs mx-auto">
+                  <div className="flex items-center justify-around mb-8">
+                    {/* Botón Silenciar Micrófono */}
+                    <button
+                      type="button"
+                      disabled={callPhase !== 'connected'}
+                      onClick={() => setIsMuted((prev) => !prev)}
+                      className={`tap flex flex-col items-center gap-2 p-3.5 rounded-full transition-all cursor-pointer ${
+                        isMuted
+                          ? 'bg-rose-500/20 text-rose-400 ring-2 ring-rose-500'
+                          : 'bg-white/10 hover:bg-white/20 text-white'
+                      } ${callPhase !== 'connected' ? 'opacity-40 pointer-events-none' : ''}`}
+                    >
+                      {isMuted ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+                      <span className="text-[10px] font-bold">
+                        {isMuted ? 'Silenciado' : 'Silenciar'}
+                      </span>
+                    </button>
+
+                    {/* Botón Altavoz */}
+                    <button
+                      type="button"
+                      disabled={callPhase !== 'connected'}
+                      onClick={() => setIsSpeaker((prev) => !prev)}
+                      className={`tap flex flex-col items-center gap-2 p-3.5 rounded-full transition-all cursor-pointer ${
+                        isSpeaker
+                          ? 'bg-emerald-500 text-slate-950 font-black ring-2 ring-emerald-400'
+                          : 'bg-white/10 hover:bg-white/20 text-white'
+                      } ${callPhase !== 'connected' ? 'opacity-40 pointer-events-none' : ''}`}
+                    >
+                      {isSpeaker ? <Volume2 className="w-6 h-6" /> : <VolumeX className="w-6 h-6" />}
+                      <span className="text-[10px] font-bold">
+                        {isSpeaker ? 'Altavoz ON' : 'Altavoz'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Botón Rojo Principal: Colgar */}
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={handleEndInAppCall}
+                      className="tap w-20 h-20 rounded-full bg-rose-600 hover:bg-rose-700 active:scale-90 text-white flex items-center justify-center shadow-2xl shadow-rose-600/50 cursor-pointer transition-all"
+                      title="Finalizar llamada"
+                      aria-label="Finalizar llamada"
+                    >
+                      <PhoneOff className="w-9 h-9 fill-current" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </>
       )}
     </AnimatePresence>
   );
 });
+
 CustomerMessagesModal.displayName = 'CustomerMessagesModal';
