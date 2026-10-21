@@ -96,12 +96,12 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Ocupar el 88% del ancho con su proporcion natural
+    # Reducir tamaño para que no quede apretado en los lados (60% del ancho)
     $aspectRatio = $brandingImg.Width / [float]$brandingImg.Height
-    $drawW = [int]($bw * 0.88)
+    $drawW = [int]($bw * 0.60)
     $drawH = [int]($drawW / $aspectRatio)
-    if ($drawH -gt ($bh * 0.82)) {
-        $drawH = [int]($bh * 0.82)
+    if ($drawH -gt ($bh * 0.60)) {
+        $drawH = [int]($bh * 0.60)
         $drawW = [int]($drawH * $aspectRatio)
     }
 
@@ -159,11 +159,11 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la imagen de marca de Leapcol en la parte inferior del splash
+    # Ubicar la imagen de marca de Leapcol más pequeña en la parte inferior del splash
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.40)
+        $drawW = [int]($h * 0.28)
     } else {
-        $drawW = [int]($w * 0.48)
+        $drawW = [int]($w * 0.32)
     }
     $aspectRatio = $brandingImg.Width / [float]$brandingImg.Height
     $drawH = [int]($drawW / $aspectRatio)
