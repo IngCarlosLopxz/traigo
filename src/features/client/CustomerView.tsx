@@ -2170,11 +2170,11 @@ export function CustomerView() {
                       e.stopPropagation();
                       handleOpenOrderDetails(activeFoodOrder);
                     }}
-                    className="tap h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all"
+                    className="tap h-8 px-3 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all"
                     title="Ver detalles completos del pedido"
                   >
                     <span>Ver pedido</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5 text-white" />
                   </button>
 
                   <button
@@ -2188,10 +2188,10 @@ export function CustomerView() {
                       }
                       handleCancelActiveOrder(activeFoodOrder.id);
                     }}
-                    className={`tap h-8 px-2.5 rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`tap h-8 px-2.5 rounded-xl text-xs flex items-center justify-center transition-colors cursor-pointer shadow-sm font-extrabold ${
                       orderElapsedSeconds >= 120
-                        ? "border-slate-500/30 text-slate-400 opacity-60 cursor-not-allowed"
-                        : "border-rose-500/40 hover:bg-rose-500/10 text-rose-500 font-bold"
+                        ? "bg-slate-700 text-slate-400 opacity-60 cursor-not-allowed"
+                        : "bg-rose-600 hover:bg-rose-700 text-white"
                     }`}
                     title={orderElapsedSeconds >= 120 ? "Superó el límite de 2 minutos" : "Cancelar pedido"}
                   >
@@ -2675,10 +2675,10 @@ export function CustomerView() {
                           <button
                             type="button"
                             onClick={() => handleOpenOrderDetails(activeFoodOrder)}
-                            className="tap flex-1 h-9 rounded-xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                            className="tap flex-1 h-9 rounded-xl bg-black hover:bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
                           >
                             <span>Ver seguimiento</span>
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <ChevronRight className="h-3.5 w-3.5 text-white" />
                           </button>
                           <button
                             type="button"
@@ -2690,10 +2690,10 @@ export function CustomerView() {
                               }
                               handleCancelActiveOrder(activeFoodOrder.id);
                             }}
-                            className={`tap h-9 px-3 rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                            className={`tap h-9 px-3.5 rounded-xl text-xs flex items-center justify-center transition-colors cursor-pointer font-extrabold shadow-sm ${
                               orderElapsedSeconds >= 120
-                                ? "border-slate-500/30 text-slate-400 opacity-60 cursor-not-allowed"
-                                : "border-rose-500/30 hover:bg-rose-500/10 text-rose-500 font-bold"
+                                ? "bg-slate-700 text-slate-400 opacity-60 cursor-not-allowed"
+                                : "bg-rose-600 hover:bg-rose-700 text-white"
                             }`}
                             title={orderElapsedSeconds >= 120 ? "Superó el límite de 2 minutos" : "Cancelar pedido"}
                           >

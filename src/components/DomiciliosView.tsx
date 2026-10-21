@@ -1063,11 +1063,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   onViewOrderTracking();
                 }
               }}
-              className={`tap shrink-0 h-9 px-3 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer ${
-                isDarkMode
-                  ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black"
-                  : "bg-slate-900 hover:bg-black text-white"
-              }`}
+              className="tap shrink-0 h-9 px-3 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer bg-black hover:bg-slate-900 text-white"
             >
               <span>Ver seguimiento</span>
               <ArrowRight className="w-3.5 h-3.5" />
