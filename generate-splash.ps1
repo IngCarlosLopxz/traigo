@@ -44,19 +44,36 @@ foreach ($item in $iconSizes) {
 }
 Write-Host "splash_icon.png generados correctamente."
 
-# 2. Generar branding.png para Android 12+ (windowSplashScreenBrandingImage)
+# 2. Cargar la captura exacta provista por el usuario (Desktop/leapcolsplash.PNG)
+$userSplashCapturePath = Join-Path $projectRoot "public\leapcol_cropped.png"
+if (-not (Test-Path $userSplashCapturePath)) {
+    # Si no existe la version recortada, recortar desde la captura original
+    $desktopCapture = "C:\Users\Carlos Lopez\Desktop\leapcolsplash.PNG"
+    if (Test-Path $desktopCapture) {
+        $raw = [System.Drawing.Bitmap]::FromFile($desktopCapture)
+        $rect = New-Object System.Drawing.Rectangle(46, 23, 116, 20)
+        $crop = $raw.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $crop.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $raw.Dispose()
+        $crop.Dispose()
+    }
+}
+
+$brandingImg = [System.Drawing.Image]::FromFile($userSplashCapturePath)
+
+# Generar branding.png para Android 12+ (windowSplashScreenBrandingImage) usando la captura exacta
 $brandingConfigs = @(
-    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 720; H = 240; FontSize = 56 },
-    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80; FontSize = 20 },
-    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 360; H = 120; FontSize = 30 },
-    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 480; H = 160; FontSize = 40 },
-    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 720; H = 240; FontSize = 56 },
-    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 960; H = 320; FontSize = 74 },
-    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 240; H = 80; FontSize = 20 },
-    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 360; H = 120; FontSize = 30 },
-    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 480; H = 160; FontSize = 40 },
-    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 720; H = 240; FontSize = 56 },
-    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 960; H = 320; FontSize = 74 }
+    @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 720; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80 },
+    @{ Path = "android/app/src/main/res/drawable-port-hdpi/branding.png"; W = 360; H = 120 },
+    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/branding.png"; W = 480; H = 160 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/branding.png"; W = 720; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/branding.png"; W = 960; H = 320 },
+    @{ Path = "android/app/src/main/res/drawable-land-mdpi/branding.png"; W = 240; H = 80 },
+    @{ Path = "android/app/src/main/res/drawable-land-hdpi/branding.png"; W = 360; H = 120 },
+    @{ Path = "android/app/src/main/res/drawable-land-xhdpi/branding.png"; W = 480; H = 160 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxhdpi/branding.png"; W = 720; H = 240 },
+    @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"; W = 960; H = 320 }
 )
 
 foreach ($b in $brandingConfigs) {
@@ -66,28 +83,29 @@ foreach ($b in $brandingConfigs) {
     $bmp = New-Object System.Drawing.Bitmap($bw, $bh, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-    $g.Clear([System.Drawing.Color]::Transparent)
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-    $font = New-Object System.Drawing.Font("Segoe UI", [float]$b.FontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    # Color slate-700 / slate-800 (#334155) para maxima legibilidad en fondo blanco
-    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 51, 65, 85))
-    $format = New-Object System.Drawing.StringFormat
-    $format.Alignment = [System.Drawing.StringAlignment]::Center
-    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    $rect = New-Object System.Drawing.RectangleF(0, 0, $bw, $bh)
-    $g.DrawString("Creado por Leapcol", $font, $brush, $rect, $format)
+    $drawW = [int]($bw * 0.65)
+    $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
+    if ($drawH -gt ($bh * 0.70)) {
+        $drawH = [int]($bh * 0.70)
+        $drawW = [int]($drawH * ($brandingImg.Width / [float]$brandingImg.Height))
+    }
+
+    $drawX = [int](($bw - $drawW) / 2)
+    $drawY = [int](($bh - $drawH) / 2)
+
+    $g.DrawImage($brandingImg, $drawX, $drawY, $drawW, $drawH)
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
-    $font.Dispose()
-    $brush.Dispose()
-    $format.Dispose()
     $g.Dispose()
     $bmp.Dispose()
 }
-Write-Host "branding.png generados correctamente en todos los directorios con resoluciones nativas por densidad."
+Write-Host "branding.png generados correctamente a partir de la captura del usuario."
 
 # 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
@@ -104,8 +122,6 @@ $targets = @(
     @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/splash.png"; W = 1920; H = 1280; IsLand = $true }
 )
 
-$text = "Creado por Leapcol"
-
 foreach ($t in $targets) {
     $fullPath = Join-Path $projectRoot $t.Path
     $w = $t.W
@@ -116,7 +132,6 @@ foreach ($t in $targets) {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
@@ -134,33 +149,18 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    $fontSize = [float]($w * 0.030)
+    # Ubicar la captura del usuario en la parte inferior del splash
     if ($t.IsLand) {
-        $fontSize = [float]($h * 0.035)
+        $drawW = [int]($h * 0.40)
+    } else {
+        $drawW = [int]($w * 0.45)
     }
-    if ($fontSize -lt 11) { $fontSize = 11 }
-    if ($fontSize -gt 22) { $fontSize = 22 }
-
-    $font = New-Object System.Drawing.Font("Segoe UI", $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $textColor = [System.Drawing.Color]::FromArgb(255, 100, 116, 139)
-    $brush = New-Object System.Drawing.SolidBrush($textColor)
-
-    $format = New-Object System.Drawing.StringFormat
-    $format.Alignment = [System.Drawing.StringAlignment]::Center
-    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-
+    $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
+    $drawX = [int](($w - $drawW) / 2)
     $footerMargin = [float]($h * 0.065)
-    if ($t.IsLand) {
-        $footerMargin = [float]($h * 0.075)
-    }
-    $textY = [float]($h - $footerMargin)
+    $drawY = [int]($h - $footerMargin - ($drawH / 2))
 
-    $rect = New-Object System.Drawing.RectangleF(0, ($textY - 30), $w, 60)
-    $g.DrawString($text, $font, $brush, $rect, $format)
-
-    $font.Dispose()
-    $brush.Dispose()
-    $format.Dispose()
+    $g.DrawImage($brandingImg, $drawX, $drawY, $drawW, $drawH)
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
@@ -168,5 +168,6 @@ foreach ($t in $targets) {
     $bmp.Dispose()
 }
 
+$brandingImg.Dispose()
 $favicon.Dispose()
-Write-Host "Todos los recursos splash completados."
+Write-Host "Todos los recursos splash completados con la captura exacta del usuario."
