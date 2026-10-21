@@ -8,6 +8,7 @@ const config: CapacitorConfig = {
     // URL exacta de tu despliegue en Vercel
     url: "https://delivery-ride-app.vercel.app",
     cleartext: true,
+    errorPath: "offline.html",
     // Permite que la app navegue dentro del dominio y flujo de autenticación de Google y Supabase sin abrir navegador externo
     allowNavigation: [
       "delivery-ride-app.vercel.app",
@@ -56,3 +57,4 @@ const config: CapacitorConfig = {
 };
 
 export default config;
+

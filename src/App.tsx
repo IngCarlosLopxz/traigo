@@ -65,10 +65,10 @@ export default function App() {
           </p>
         </div>
 
-        {/* Footer: Creado por Leapcol © Copyright */}
+        {/* Footer: Creado por Lecco */}
         <div className="absolute bottom-6 inset-x-0 text-center text-[11px] text-slate-400 font-medium px-4">
           <span>
-            Creado por <strong className="text-slate-700 font-bold">Leapcol</strong> © 2026. Todos los derechos reservados.
+            Creado por <strong className="text-slate-700 font-bold">Lecco</strong>
           </span>
         </div>
       </div>
