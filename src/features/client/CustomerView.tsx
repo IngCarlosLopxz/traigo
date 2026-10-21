@@ -3799,8 +3799,8 @@ export function CustomerView() {
                         onClick={() => {
                           const next = !isDarkMode;
                           setIsDarkMode(next);
+                          localStorage.setItem("traigo_theme_manual", "true");
                           localStorage.setItem("traigo_theme", next ? "dark" : "light");
-                          window.location.reload();
                         }}
                         className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none ${
                           isDarkMode ? "bg-slate-900 border-slate-600" : "bg-slate-200 border-transparent"
