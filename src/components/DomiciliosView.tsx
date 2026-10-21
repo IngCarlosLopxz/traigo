@@ -1140,7 +1140,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     (banner as any).accent_color ||
                     (banner as any).accentColor ||
                     "#10B981";
-                  const tagText = banner.tag || "DESTACADO";
+                  const tagText = banner.tag ? banner.tag.trim() : "";
 
                   return (
                     <div

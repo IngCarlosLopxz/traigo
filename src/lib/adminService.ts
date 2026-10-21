@@ -266,7 +266,7 @@ export const adminService = {
       id,
       title: banner.title || "Nuevo Banner",
       subtitle: banner.subtitle || "",
-      tag: banner.tag || "PROMO",
+      tag: banner.tag !== undefined ? banner.tag : "",
       image_url:
         banner.image_url ||
         "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=70",

@@ -1665,7 +1665,7 @@ export const AdminDashboard: React.FC = () => {
                   setEditingBanner({
                     title: "",
                     subtitle: "",
-                    tag: "PROMO",
+                    tag: "",
                     image_url:
                       "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=70",
                     accent_color: "#e0e7ff",
@@ -1701,15 +1701,19 @@ export const AdminDashboard: React.FC = () => {
                     <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none" />
 
                     <div className="flex items-center justify-between relative z-10">
-                      <span
-                        className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase shadow-xs tracking-wider"
-                        style={{
-                          backgroundColor: b.accent_color || "#10b981",
-                          color: "#0f172a",
-                        }}
-                      >
-                        {b.tag || "DESTACADO"}
-                      </span>
+                      {b.tag && b.tag.trim() ? (
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase shadow-xs tracking-wider"
+                          style={{
+                            backgroundColor: b.accent_color || "#10b981",
+                            color: "#0f172a",
+                          }}
+                        >
+                          {b.tag}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       <span
                         className={`px-2 py-0.5 rounded-md text-[9px] font-bold ${
                           b.is_active
@@ -2469,15 +2473,19 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
 
                 <div className="flex items-center justify-between relative z-10">
-                  <span
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shadow-xs transition-colors duration-200 tracking-wider"
-                    style={{
-                      backgroundColor: editingBanner.accent_color || "#10B981",
-                      color: "#0f172a",
-                    }}
-                  >
-                    {editingBanner.tag || "DESTACADO"}
-                  </span>
+                  {editingBanner.tag && editingBanner.tag.trim() ? (
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shadow-xs transition-colors duration-200 tracking-wider"
+                      style={{
+                        backgroundColor: editingBanner.accent_color || "#10B981",
+                        color: "#0f172a",
+                      }}
+                    >
+                      {editingBanner.tag}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
                   <span className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-black/60 text-white/90 backdrop-blur-xs">
                     {editingBanner.is_active ? "Activo" : "Pausado"}
                   </span>
@@ -2565,13 +2573,38 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                 </label>
                 <input
                   type="text"
-                  value={editingBanner.tag || "DESTACADO"}
+                  value={editingBanner.tag ?? ""}
                   onChange={(e) =>
                     setEditingBanner((prev) => ({ ...prev, tag: e.target.value }))
                   }
-                  placeholder="DESTACADO, PROMO, NUEVO, 2X1..."
+                  placeholder="Ej: 2X1, NUEVO, DESCUENTO (o déjalo vacío)..."
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none uppercase font-bold tracking-wider"
                 />
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  {["DESTACADO", "PROMO", "NUEVO", "2X1", "DESCUENTO", "EXCLUSIVO"].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setEditingBanner((prev) => ({ ...prev, tag: t }))}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-colors cursor-pointer ${
+                        editingBanner.tag?.toUpperCase() === t
+                          ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 border-slate-200"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                  {editingBanner.tag && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingBanner((prev) => ({ ...prev, tag: "" }))}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer"
+                    >
+                      ✕ Quitar etiqueta
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -2720,12 +2753,14 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
                 <div className="absolute bottom-2 left-3 right-3 text-left">
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase text-slate-900"
-                    style={{ backgroundColor: savedBannerSuccess.accent_color || "#10B981" }}
-                  >
-                    {savedBannerSuccess.tag}
-                  </span>
+                  {savedBannerSuccess.tag && savedBannerSuccess.tag.trim() ? (
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase text-slate-900"
+                      style={{ backgroundColor: savedBannerSuccess.accent_color || "#10B981" }}
+                    >
+                      {savedBannerSuccess.tag}
+                    </span>
+                  ) : null}
                   <p className="text-xs font-black text-white truncate mt-0.5">
                     {savedBannerSuccess.title}
                   </p>
