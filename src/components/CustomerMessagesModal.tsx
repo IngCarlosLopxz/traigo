@@ -21,6 +21,7 @@ import {
   Smartphone,
   ShieldCheck,
   Radio,
+  ArrowRight,
 } from 'lucide-react';
 
 export interface CustomerCallLog {
@@ -368,7 +369,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     };
 
     setCallLogs((prev) => [newLog, ...prev]);
-    showToast(`Abriendo marcador para ${driverName}…`);
+    showToast(`Abriendo llamada con ${driverName}…`);
 
     const cleaned = phone.replace(/\D/g, '');
     try {
@@ -378,7 +379,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   };
 
-  // 3. LLAMADA O CONTACTO POR WHATSAPP
+  // 3. LLAMADA O CONTACTO POR WHATSAPP (Directo al número para timbrarle)
   const handleCallWhatsApp = () => {
     if (!callTarget) return;
     const { driverName, phone, vehicle, avatar } = callTarget;
@@ -414,8 +415,13 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       waNum = `57${digits}`;
     }
 
-    const message = encodeURIComponent(`¡Hola ${driverName}! Me comunico contigo desde la app Traigo.`);
-    window.open(`https://wa.me/${waNum}?text=${message}`, '_blank');
+    // Directo al contacto de WhatsApp sin texto prellenado para timbrarle inmediatamente
+    const waUrl = `https://wa.me/${waNum}`;
+    try {
+      window.location.href = waUrl;
+    } catch {
+      window.open(waUrl, '_blank');
+    }
   };
 
   // Enviar mensaje en el chat
@@ -562,13 +568,13 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
             {/* ======================================================== */}
             {selectedConversation ? (
               <div className="flex-1 flex flex-col h-full overflow-hidden">
-                {/* Header del Chat */}
-                <header className="shrink-0 h-16 px-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shadow-2xs">
-                  <div className="flex items-center gap-3 min-w-0">
+                {/* Header del Chat: Con espaciado seguro y sin solapamiento de estrellas */}
+                <header className="shrink-0 min-h-16 px-3.5 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shadow-2xs gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
                     <button
                       type="button"
                       onClick={() => setSelectedConversation(null)}
-                      className="tap p-2 -ml-2 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="tap p-1.5 -ml-1 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                       aria-label="Volver a la lista de mensajes"
                     >
                       <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
@@ -579,10 +585,10 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                         <img
                           src={selectedConversation.driverAvatar}
                           alt={selectedConversation.driverName}
-                          className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
+                          className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs">
+                        <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs shrink-0">
                           {selectedConversation.driverName.slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -591,22 +597,22 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                       )}
                     </div>
 
-                    <div className="min-w-0">
-                      <h4 className="font-extrabold text-sm leading-tight truncate">
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                      <h4 className="font-extrabold text-sm leading-tight truncate text-slate-900 dark:text-white">
                         {selectedConversation.driverName}
                       </h4>
-                      <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold truncate flex items-center gap-1">
-                        <span>{selectedConversation.driverVehicle}</span>
-                        <span>·</span>
-                        <span className="flex items-center gap-0.5">
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold truncate flex items-center gap-1 mt-0.5">
+                        <span className="truncate">{selectedConversation.driverVehicle}</span>
+                        <span className="shrink-0 text-slate-400">·</span>
+                        <span className="flex items-center gap-0.5 shrink-0 text-amber-500 font-bold">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
                           {selectedConversation.driverRating}
                         </span>
-                      </p>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Botón de Llamar al Conductor -> Abre Opciones */}
+                  {/* Botón de Llamar al Conductor: Ícono y texto estrictamente en blanco */}
                   <button
                     type="button"
                     onClick={() =>
@@ -617,11 +623,11 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                         selectedConversation.driverAvatar
                       )
                     }
-                    className="tap flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 font-black text-xs shadow-soft cursor-pointer transition-all"
+                    className="tap flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs shadow-xs cursor-pointer transition-all shrink-0 ml-1.5"
                     title="Opciones de llamada"
                   >
-                    <Phone className="w-3.5 h-3.5 fill-current" />
-                    <span>Llamar</span>
+                    <Phone className="w-3.5 h-3.5 text-white fill-white" />
+                    <span className="text-white font-bold">Llamar</span>
                   </button>
                 </header>
 
@@ -1038,7 +1044,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
           </motion.aside>
 
           {/* ======================================================== */}
-          {/* HOJA DE OPCIONES DE LLAMADA (BOTTOM SHEET MODAL)        */}
+          {/* HOJA DE OPCIONES DE LLAMADA (ESTILO NATIVO Y ELEGANTE)   */}
           {/* ======================================================== */}
           <AnimatePresence>
             {showCallOptions && callTarget && (
@@ -1064,133 +1070,120 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                       : 'bg-white border-slate-200 text-slate-900'
                   }`}
                 >
-                  {/* Tirador indicador */}
+                  {/* Indicador de arrastre */}
                   <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-4" />
 
                   {/* Info del Conductor */}
-                  <div className="flex items-center gap-3.5 mb-5 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-3.5 mb-4 pb-3.5 border-b border-slate-100 dark:border-slate-800">
                     <div className="relative shrink-0">
                       {callTarget.avatar ? (
                         <img
                           src={callTarget.avatar}
                           alt={callTarget.driverName}
-                          className="w-13 h-13 rounded-full object-cover border-2 border-emerald-500 shadow-md"
+                          className="w-12 h-12 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-xs"
                         />
                       ) : (
-                        <div className="w-13 h-13 rounded-full bg-slate-950 dark:bg-emerald-600 text-white grid place-items-center font-black text-base shadow-md">
+                        <div className="w-12 h-12 rounded-full bg-slate-900 dark:bg-slate-800 text-white grid place-items-center font-black text-sm shadow-xs">
                           {callTarget.driverName.slice(0, 2).toUpperCase()}
                         </div>
                       )}
-                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
+                      <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                        Contactar Conductor
-                      </p>
-                      <h3 className="font-extrabold text-base leading-tight truncate">
+                      <h3 className="font-extrabold text-base leading-tight truncate text-slate-900 dark:text-white">
                         {callTarget.driverName}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {callTarget.vehicle} · Tel: {callTarget.phone}
+                        {callTarget.vehicle} · {callTarget.phone}
                       </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setShowCallOptions(false)}
-                      className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       <X className="w-5 h-5" />
                     </button>
                   </div>
 
-                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 px-1">
-                    ¿Cómo deseas comunicarte?
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 px-0.5">
+                    ¿Cómo deseas llamar?
                   </p>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {/* Opción 1: LLAMAR CON LA APLICACIÓN */}
                     <button
                       type="button"
                       onClick={handleStartInAppCall}
-                      className="tap w-full p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-black flex items-center justify-between gap-3 shadow-md transition-all active:scale-[0.98] cursor-pointer group"
+                      className="tap w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
                     >
                       <div className="flex items-center gap-3 min-w-0 text-left">
-                        <div className="w-11 h-11 rounded-xl bg-slate-950/15 flex items-center justify-center shrink-0">
-                          <Radio className="w-6 h-6 text-slate-950 animate-pulse" />
+                        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Radio className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <h4 className="font-black text-sm text-slate-950 leading-tight">
-                              Llamar con la aplicación
-                            </h4>
-                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-950 text-emerald-400">
-                              Recomendado
-                            </span>
-                          </div>
-                          <p className="text-[11px] font-semibold text-slate-900/80 truncate mt-0.5">
-                            Voz por internet en tiempo real · Sin costo de minutos
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
+                            Llamar con la aplicación
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            Voz por internet en tiempo real dentro de Traigo
                           </p>
                         </div>
                       </div>
-                      <PhoneCall className="w-5 h-5 text-slate-950 shrink-0" />
+                      <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     </button>
 
                     {/* Opción 2: LLAMAR POR TELÉFONO NORMAL */}
                     <button
                       type="button"
                       onClick={handleCallNormalPhone}
-                      className="tap w-full p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer group border border-slate-200/60 dark:border-slate-700/60"
+                      className="tap w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
                     >
                       <div className="flex items-center gap-3 min-w-0 text-left">
-                        <div className="w-11 h-11 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                          <Smartphone className="w-6 h-6" />
+                        <div className="w-10 h-10 rounded-xl bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                          <Smartphone className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white leading-tight">
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
                             Llamar por teléfono normal
                           </h4>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            Usa tu línea móvil convencional ({callTarget.phone})
+                            Línea celular convencional ({callTarget.phone})
                           </p>
                         </div>
                       </div>
-                      <PhoneOutgoing className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <PhoneOutgoing className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
                     </button>
 
-                    {/* Opción 3: LLAMAR POR WHATSAPP */}
+                    {/* Opción 3: LLAMAR POR WHATSAPP (Directo al número sin texto) */}
                     <button
                       type="button"
                       onClick={handleCallWhatsApp}
-                      className="tap w-full p-3.5 rounded-2xl bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/30 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer group"
+                      className="tap w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
                     >
                       <div className="flex items-center gap-3 min-w-0 text-left">
-                        <div className="w-11 h-11 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-xs">
-                          <MessageCircle className="w-6 h-6 fill-current" />
+                        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <MessageCircle className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white leading-tight">
-                              Llamar o chatear por WhatsApp
-                            </h4>
-                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#25D366] text-white">
-                              Directo
-                            </span>
-                          </div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
+                            Llamar por WhatsApp
+                          </h4>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            Abre la app de WhatsApp para llamar o escribir
+                            Abre WhatsApp directamente para timbrarle al conductor
                           </p>
                         </div>
                       </div>
-                      <ArrowLeft className="w-5 h-5 text-[#25D366] rotate-180 shrink-0" />
+                      <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     </button>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setShowCallOptions(false)}
-                    className="tap w-full mt-3.5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    className="tap w-full mt-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                   >
                     Cancelar
                   </button>
