@@ -57,6 +57,18 @@ export default function App() {
   }, [isLoading]);
 
   // 1. No mostrar una segunda pantalla de carga (solo la nativa principal al tocar el icono)
+  // El Login SIEMPRE debe estar en modo blanco: forzar modo claro si no hay usuario autenticado
+  useEffect(() => {
+    if (!user && typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", "#ffffff");
+      if (Capacitor.isNativePlatform()) {
+        StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+      }
+    }
+  }, [user]);
+
   if (isLoading) {
     return null;
   }

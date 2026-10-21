@@ -12,10 +12,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script>
       try {
+        var hasAuth = false;
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && (k.indexOf('auth-token') !== -1 || k.indexOf('traigo_profile_') !== -1 || k.indexOf('sb-') !== -1)) {
+            hasAuth = true;
+            break;
+          }
+        }
         var savedTheme = localStorage.getItem("traigo_theme");
         var manual = localStorage.getItem("traigo_theme_manual") === "true";
         var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        if ((manual && savedTheme === "dark") || (!manual && (prefersDark || savedTheme === "dark"))) {
+        // El login SIEMPRE debe estar en modo blanco. Solo activar oscuro si hay sesión activa en el sistema
+        if (hasAuth && ((manual && savedTheme === "dark") || (!manual && (prefersDark || savedTheme === "dark")))) {
           document.documentElement.classList.add("dark");
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", "#0f172a");

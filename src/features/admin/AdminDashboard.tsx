@@ -2402,8 +2402,7 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                     Sin imagen cargada
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
 
                 <div className="flex items-center justify-between relative z-10">
                   <span

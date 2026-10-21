@@ -1153,9 +1153,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           container.scrollTo({ left: idx * itemWidth, behavior: 'smooth' });
                         }
                       }}
-                      className="tap snap-center shrink-0 w-[88%] sm:w-[320px] rounded-3xl p-5 overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end min-h-[160px] border border-slate-800/80 group"
+                      className="tap snap-center shrink-0 w-[88%] sm:w-[340px] md:w-[380px] aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end border border-slate-800/80 group"
                     >
-                      {/* Imagen ocupando el 100% del espacio */}
+                      {/* Imagen ocupando el 100% del espacio, sin ningún cuadro al costado */}
                       <img
                         src={bannerImage}
                         alt={banner.title}
@@ -1163,24 +1163,29 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
 
-                      {/* Gradientes oscuros para garantizar contraste y legibilidad perfecta */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-transparent pointer-events-none" />
-                      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent pointer-events-none" />
+                      {/* Gradiente sutil únicamente en la parte inferior para legibilidad del texto */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
 
-                      {/* Contenido sobre la imagen */}
-                      <div className="relative z-10">
-                        <span
-                          className="inline-block text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full mb-1.5 shadow-sm"
-                          style={{ backgroundColor: accentColor, color: '#0f172a' }}
-                        >
-                          {tagText}
-                        </span>
-                        <h3 className="text-base font-black leading-snug line-clamp-2 text-white drop-shadow-md">
-                          {banner.title}
-                        </h3>
-                        <p className="text-[11px] text-slate-200 font-medium mt-1 leading-tight line-clamp-2 drop-shadow-sm">
-                          {banner.subtitle}
-                        </p>
+                      {/* Contenido sobre la imagen en la parte inferior */}
+                      <div className="relative z-10 p-4 sm:p-5">
+                        {tagText && (
+                          <span
+                            className="inline-block text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full mb-1.5 shadow-sm"
+                            style={{ backgroundColor: accentColor, color: '#0f172a' }}
+                          >
+                            {tagText}
+                          </span>
+                        )}
+                        {banner.title && (
+                          <h3 className="text-sm sm:text-base font-black leading-snug line-clamp-1 text-white drop-shadow-md">
+                            {banner.title}
+                          </h3>
+                        )}
+                        {banner.subtitle && (
+                          <p className="text-[11px] text-slate-200 font-medium mt-0.5 leading-tight line-clamp-1 drop-shadow-sm">
+                            {banner.subtitle}
+                          </p>
+                        )}
                       </div>
                     </div>
                   );

@@ -426,6 +426,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       console.warn("Aviso al cerrar sesión:", e);
     }
+    // El Login SIEMPRE debe estar en modo blanco: forzar inmediatamente al cerrar sesión
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (metaThemeColor) metaThemeColor.setAttribute("content", "#ffffff");
+      try {
+        localStorage.removeItem("traigo_theme");
+        localStorage.removeItem("traigo_theme_manual");
+      } catch {}
+    }
     setUser(null);
     setSession(null);
     setProfile(null);
