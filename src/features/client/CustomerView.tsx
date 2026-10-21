@@ -177,7 +177,20 @@ export function CustomerView() {
   });
 
   // Carrito detallado: itemId -> cantidad
-  const [cartItems, setCartItems] = useState<{ [itemId: string]: number }>({});
+  const [cartItems, setCartItems] = useState<{ [itemId: string]: number }>(() => {
+    try {
+      const saved = localStorage.getItem("traigo_cart_items");
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("traigo_cart_items", JSON.stringify(cartItems));
+    } catch {}
+  }, [cartItems]);
 
   const [confirmState, setConfirmState] = useState<"idle" | "loading" | "done">("idle");
   const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
@@ -1757,6 +1770,42 @@ export function CustomerView() {
               </AnimatePresence>
             )}
 
+            {/* BOTÓN DE CARRITO EN MODO COMIDA: ARRIBA A LA DERECHA */}
+            {mode === "food" && !viewingCart && (
+              <AnimatePresence initial={false}>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute right-0 top-0 z-10 pointer-events-auto"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewingCart(true)}
+                    aria-label="Ver carrito"
+                    title="Ver carrito de compras"
+                    className={`tap w-12 h-12 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative ${
+                      isDarkMode
+                        ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
+                        : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
+                    }`}
+                  >
+                    <ShoppingBag className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
+                    {cartCount > 0 && (
+                      <span
+                        className={`absolute -top-1 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-sm pointer-events-none ring-2 ${
+                          isDarkMode ? "ring-slate-900" : "ring-white"
+                        }`}
+                      >
+                        {cartCount}
+                      </span>
+                    )}
+                  </button>
+                </motion.div>
+              </AnimatePresence>
+            )}
+
             {/* CONTENEDOR DE LA ISLA DINÁMICA: RÁPIDO, FLUIDO Y EXPANSION SIMULTÁNEA CON MICRO-DELAY HACIA ABAJO */}
             {mode === "ride" && confirmState !== "done" && (
               <div
@@ -2529,23 +2578,49 @@ export function CustomerView() {
                       </div>
                     )}
 
-                    {/* Buscador inteligente */}
-                    <label className={`flex items-center gap-3 h-12 rounded-2xl px-4 border transition-colors ${
-                      isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
-                    }`}>
-                      <Search className="h-4 w-4 text-slate-400" />
-                      <input
-                        value={foodSearch}
-                        onChange={(e) => setFoodSearch(e.target.value)}
-                        placeholder="Buscar comidas, platos, restaurantes o tiendas…"
-                        className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-xs"
-                      />
-                      {foodSearch && (
-                        <button onClick={() => setFoodSearch("")} className="tap text-slate-400 hover:text-slate-600">
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </label>
+                    {/* Buscador inteligente y Botón de Carrito de Compras */}
+                    <div className="flex items-center gap-2.5">
+                      <label className={`flex-1 flex items-center gap-3 h-12 rounded-2xl px-4 border transition-colors ${
+                        isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-transparent text-slate-900"
+                      }`}>
+                        <Search className="h-4 w-4 text-slate-400 shrink-0" />
+                        <input
+                          value={foodSearch}
+                          onChange={(e) => setFoodSearch(e.target.value)}
+                          placeholder="Buscar comidas, platos, restaurantes o tiendas…"
+                          className="w-full bg-transparent outline-none font-semibold placeholder:text-slate-400 select-text text-xs"
+                        />
+                        {foodSearch && (
+                          <button onClick={() => setFoodSearch("")} className="tap text-slate-400 hover:text-slate-600">
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </label>
+
+                      {/* Botón Carrito al lado derecho del buscador */}
+                      <button
+                        type="button"
+                        onClick={() => setViewingCart(true)}
+                        aria-label="Ver carrito de compras"
+                        title="Carrito de compras"
+                        className={`tap relative h-12 w-12 aspect-square rounded-2xl border flex items-center justify-center shrink-0 cursor-pointer shadow-sm transition-all active:scale-95 ${
+                          cartCount > 0
+                            ? isDarkMode
+                              ? "bg-emerald-600 border-emerald-500 text-white shadow-emerald-900/30"
+                              : "bg-slate-900 border-slate-900 text-white shadow-slate-900/20"
+                            : isDarkMode
+                            ? "bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
+                            : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <ShoppingBag className="w-5 h-5 stroke-[2.2]" />
+                        {cartCount > 0 && (
+                          <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-emerald-500 text-white font-black text-[10px] flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-xs animate-in zoom-in-50 duration-200">
+                            {cartCount}
+                          </span>
+                        )}
+                      </button>
+                    </div>
 
                     {/* Filtros superiores: Permite seleccionar entre Tiendas, Todas las comidas y demás categorías (sin emojis) */}
                     <div>
