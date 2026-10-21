@@ -53,20 +53,22 @@ export default function App() {
   if (isLoading) {
     return (
       <div className="relative min-h-screen bg-white flex flex-col items-center justify-center text-slate-900 select-none px-6">
-        <div className="flex flex-col items-center max-w-[280px] w-full text-center">
+        <div className="flex flex-col items-center max-w-[320px] w-full text-center">
+          {/* Logo grandecito en su proporción natural */}
           <img
             src={logoImg}
             alt="Traigo"
-            className="h-12 w-auto max-w-[200px] object-contain mb-6 animate-pulse"
+            className="w-64 max-w-[78vw] h-auto object-contain mb-8"
           />
-          <div className="w-8 h-8 border-3 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-3" />
+          {/* Loader circular justo abajo del logo */}
+          <div className="w-10 h-10 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-4" />
           <p className="text-xs text-slate-400 font-semibold tracking-wide">
             Cargando Traigo...
           </p>
         </div>
 
         {/* Footer: Creado por Leapcol */}
-        <div className="absolute bottom-6 inset-x-0 text-center text-[11px] text-slate-400 font-medium px-4">
+        <div className="absolute bottom-8 inset-x-0 text-center text-[11px] text-slate-400 font-medium px-4">
           <span>
             Creado por <strong className="text-slate-700 font-bold">Leapcol</strong>
           </span>

@@ -120,17 +120,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    const startTime = Date.now();
+    const MIN_LOAD_MS = 1200;
+
+    const finishLoading = () => {
+      const elapsed = Date.now() - startTime;
+      const delay = Math.max(0, MIN_LOAD_MS - elapsed);
+      setTimeout(() => {
+        setIsLoading(false);
+      }, delay);
+    };
+
     // 1. Obtener sesión inicial
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       const currentUser = session?.user ?? null;
       setUser(currentUser);
       if (currentUser) {
-        fetchProfile(currentUser.id, currentUser.user_metadata).finally(() => {
-          setIsLoading(false);
-        });
+        fetchProfile(currentUser.id, currentUser.user_metadata).finally(finishLoading);
       } else {
-        setIsLoading(false);
+        finishLoading();
       }
     });
 

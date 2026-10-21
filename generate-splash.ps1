@@ -8,7 +8,46 @@ if (-not (Test-Path $logoPath)) {
 }
 
 $logo = [System.Drawing.Image]::FromFile($logoPath)
+$logoRatio = [double]$logo.Height / [double]$logo.Width
 
+# 1. Generar splash_icon.png para Android 12+ (windowSplashScreenAnimatedIcon)
+# Android 12 requiere una imagen cuadrada donde el icono quepa dentro de la máscara circular central
+$iconSizes = @(
+    @{ Path = "android/app/src/main/res/drawable/splash_icon.png"; Size = 512 },
+    @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash_icon.png"; Size = 320 },
+    @{ Path = "android/app/src/main/res/drawable-port-hdpi/splash_icon.png"; Size = 480 },
+    @{ Path = "android/app/src/main/res/drawable-port-xhdpi/splash_icon.png"; Size = 640 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxhdpi/splash_icon.png"; Size = 960 },
+    @{ Path = "android/app/src/main/res/drawable-port-xxxhdpi/splash_icon.png"; Size = 1024 }
+)
+
+foreach ($item in $iconSizes) {
+    $fullPath = Join-Path $projectRoot $item.Path
+    $s = $item.Size
+    $bmp = New-Object System.Drawing.Bitmap($s, $s, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+
+    # Fondo transparente para que use windowSplashScreenBackground (#ffffff)
+    $g.Clear([System.Drawing.Color]::Transparent)
+
+    # Logo grandecito dentro del círculo seguro de Android 12 (el 72% del ancho)
+    $wLogo = [int]($s * 0.72)
+    $hLogo = [int]($wLogo * $logoRatio)
+    $xLogo = [int](($s - $wLogo) / 2)
+    $yLogo = [int](($s - $hLogo) / 2)
+
+    $g.DrawImage($logo, $xLogo, $yLogo, $wLogo, $hLogo)
+    $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
+
+    $g.Dispose()
+    $bmp.Dispose()
+    Write-Host "Generado icono Android 12: $($item.Path)"
+}
+
+# 2. Generar splash.png para pantallas completas
 $targets = @(
     @{ Path = "android/app/src/main/res/drawable/splash.png"; W = 480; H = 320; IsLand = $true },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash.png"; W = 320; H = 480; IsLand = $false },
@@ -40,34 +79,33 @@ foreach ($t in $targets) {
     # Fondo blanco nítido
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Proporción del logo
+    # Proporción del logo grandecito y natural (sin estiramiento)
     if ($t.IsLand) {
-        $logoH = [int]($h * 0.18)
-        $logoW = [int]($logoH * ($logo.Width / $logo.Height))
+        $logoH = [int]($h * 0.22)
+        $logoW = [int]($logoH / $logoRatio)
         $logoX = [int](($w - $logoW) / 2)
-        $logoY = [int](($h / 2) - $logoH - ($h * 0.06))
+        $logoY = [int](($h / 2) - $logoH - ($h * 0.05))
     } else {
-        $logoW = [int]($w * 0.50)
-        if ($logoW -gt 540) { $logoW = 540 }
-        $logoH = [int]($logoW * ($logo.Height / $logo.Width))
+        # Logo grandecito: 68% del ancho de la pantalla (hasta 680px)
+        $logoW = [int]($w * 0.68)
+        if ($logoW -gt 680) { $logoW = 680 }
+        $logoH = [int]($logoW * $logoRatio)
         $logoX = [int](($w - $logoW) / 2)
-        # Situamos el logo justo arriba del centro para que el spinner nativo quede centrado debajo
-        $logoY = [int](($h / 2) - $logoH - ($h * 0.04))
+        $logoY = [int](($h / 2) - ($logoH / 2) - ($h * 0.06))
     }
 
     $g.DrawImage($logo, $logoX, $logoY, $logoW, $logoH)
 
     # Tipografía para el pie de página
-    $fontSize = [float]($w * 0.030)
+    $fontSize = [float]($w * 0.032)
     if ($t.IsLand) {
-        $fontSize = [float]($h * 0.035)
+        $fontSize = [float]($h * 0.038)
     }
-    if ($fontSize -lt 11) { $fontSize = 11 }
+    if ($fontSize -lt 12) { $fontSize = 12 }
     if ($fontSize -gt 24) { $fontSize = 24 }
 
     $fontFamily = "Segoe UI"
     $font = New-Object System.Drawing.Font($fontFamily, $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    # Color sobrio y elegante: slate-500 (#64748b)
     $textColor = [System.Drawing.Color]::FromArgb(255, 100, 116, 139)
     $brush = New-Object System.Drawing.SolidBrush($textColor)
 
@@ -92,8 +130,8 @@ foreach ($t in $targets) {
     $brush.Dispose()
     $format.Dispose()
 
-    Write-Host "Generado: $($t.Path) ($w x $h)"
+    Write-Host "Generado splash: $($t.Path) ($w x $h)"
 }
 
 $logo.Dispose()
-Write-Host "Todas las imagenes splash actualizadas correctamente."
+Write-Host "Todos los recursos splash e iconos generados exitosamente."
