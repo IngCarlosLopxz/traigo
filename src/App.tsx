@@ -49,15 +49,22 @@ export default function App() {
     }
   }, [isLoading]);
 
-  // 1. Pantalla de Carga Inicial: Solo el favicon en fondo blanco
+  // 1. Pantalla de Carga Inicial: Favicon centrado y footer Leapcol
   if (isLoading) {
     return (
-      <div className="relative min-h-screen bg-white flex flex-col items-center justify-center select-none">
+      <div className="relative min-h-screen bg-white flex flex-col items-center justify-center select-none px-6">
         <img
           src={faviconImg}
           alt="Traigo"
-          className="w-24 h-24 object-contain animate-pulse"
+          className="w-16 h-16 object-contain animate-pulse"
         />
+
+        {/* Footer: Creado por Leapcol */}
+        <div className="absolute bottom-8 inset-x-0 text-center text-xs text-slate-400 font-medium px-4">
+          <span>
+            Creado por <strong className="text-slate-700 font-bold">Leapcol</strong>
+          </span>
+        </div>
       </div>
     );
   }

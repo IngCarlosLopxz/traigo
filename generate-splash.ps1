@@ -10,7 +10,7 @@ if (-not (Test-Path $faviconPath)) {
 $favicon = [System.Drawing.Image]::FromFile($faviconPath)
 
 # 1. Generar splash_icon.png para Android 12+ (windowSplashScreenAnimatedIcon)
-# En Android 12+, el icono se muestra dentro de una máscara circular en el centro
+# Hacemos el favicon un poco más pequeño (46% del tamaño total)
 $iconSizes = @(
     @{ Path = "android/app/src/main/res/drawable/splash_icon.png"; Size = 512 },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash_icon.png"; Size = 320 },
@@ -31,8 +31,8 @@ foreach ($item in $iconSizes) {
 
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # Favicon centrado y proporcional (65% del tamaño para respetar la zona segura circular de Android 12)
-    $iconD = [int]($s * 0.65)
+    # Favicon un poco más pequeño
+    $iconD = [int]($s * 0.46)
     $iconX = [int](($s - $iconD) / 2)
     $iconY = [int](($s - $iconD) / 2)
 
@@ -44,7 +44,7 @@ foreach ($item in $iconSizes) {
     Write-Host "Generado icono Android 12: $($item.Path)"
 }
 
-# 2. Generar splash.png para pantallas completas con SOLO el favicon centrado
+# 2. Generar splash.png para pantallas completas con el favicon un poco más pequeño y abajo "Creado por Leapcol"
 $targets = @(
     @{ Path = "android/app/src/main/res/drawable/splash.png"; W = 480; H = 320; IsLand = $true },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash.png"; W = 320; H = 480; IsLand = $false },
@@ -59,6 +59,8 @@ $targets = @(
     @{ Path = "android/app/src/main/res/drawable-land-xxxhdpi/splash.png"; W = 1920; H = 1280; IsLand = $true }
 )
 
+$text = "Creado por Leapcol"
+
 foreach ($t in $targets) {
     $fullPath = Join-Path $projectRoot $t.Path
     $w = $t.W
@@ -69,31 +71,61 @@ foreach ($t in $targets) {
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
     $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 
     # Fondo blanco nítido
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # SOLO el favicon centrado en la pantalla (sin texto adicional)
+    # Favicon un poco más pequeño
     if ($t.IsLand) {
-        $iconD = [int]($h * 0.35)
+        $iconD = [int]($h * 0.25)
     } else {
-        $iconD = [int]($w * 0.32)
-        if ($iconD -gt 380) { $iconD = 380 }
-        if ($iconD -lt 110) { $iconD = 110 }
+        $iconD = [int]($w * 0.22)
+        if ($iconD -gt 260) { $iconD = 260 }
+        if ($iconD -lt 72) { $iconD = 72 }
     }
 
     $iconX = [int](($w - $iconD) / 2)
-    $iconY = [int](($h - $iconD) / 2)
+    $iconY = [int](($h - $iconD) / 2 - ($h * 0.02))
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
+
+    # Pie de página: "Creado por Leapcol"
+    $fontSize = [float]($w * 0.030)
+    if ($t.IsLand) {
+        $fontSize = [float]($h * 0.035)
+    }
+    if ($fontSize -lt 11) { $fontSize = 11 }
+    if ($fontSize -gt 22) { $fontSize = 22 }
+
+    $font = New-Object System.Drawing.Font("Segoe UI", $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $textColor = [System.Drawing.Color]::FromArgb(255, 100, 116, 139)
+    $brush = New-Object System.Drawing.SolidBrush($textColor)
+
+    $format = New-Object System.Drawing.StringFormat
+    $format.Alignment = [System.Drawing.StringAlignment]::Center
+    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+
+    $footerMargin = [float]($h * 0.065)
+    if ($t.IsLand) {
+        $footerMargin = [float]($h * 0.075)
+    }
+    $textY = [float]($h - $footerMargin)
+
+    $rect = New-Object System.Drawing.RectangleF(0, ($textY - 30), $w, 60)
+    $g.DrawString($text, $font, $brush, $rect, $format)
+
+    $font.Dispose()
+    $brush.Dispose()
+    $format.Dispose()
 
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
     $g.Dispose()
     $bmp.Dispose()
 
-    Write-Host "Generado splash con solo favicon: $($t.Path) ($w x $h)"
+    Write-Host "Generado splash con favicon y pie: $($t.Path) ($w x $h)"
 }
 
 $favicon.Dispose()
-Write-Host "Todos los splash screens con SOLO el favicon fueron generados exitosamente."
+Write-Host "Todos los splash screens actualizados exitosamente."
