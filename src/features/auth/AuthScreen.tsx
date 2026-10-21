@@ -90,8 +90,16 @@ export const AuthScreen: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      if (!email.trim() || !password) {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !password) {
         setErrorMessage("Por favor ingresa tu correo y contraseña.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!emailRegex.test(cleanEmail)) {
+        setErrorMessage("Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).");
         setIsSubmitting(false);
         return;
       }
@@ -120,9 +128,17 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    // Validación de nombre: solo letras (incluyendo acentos y ñ) y espacios, sin números ni caracteres especiales
+    const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
+    if (!nameRegex.test(cleanName) || cleanName.length < 3) {
+      setErrorMessage("El nombre completo solo debe contener letras y espacios, sin números ni caracteres especiales.");
+      return;
+    }
+
+    // Validación estricta de correo electrónico: formato tipo correo
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(cleanEmail)) {
-      setErrorMessage("Por favor ingresa un correo electrónico válido.");
+      setErrorMessage("Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).");
       return;
     }
 
@@ -282,8 +298,8 @@ export const AuthScreen: React.FC = () => {
                     type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Correo electronico"
+                    onChange={(e) => setEmail(e.target.value.replace(/\s/g, ""))}
+                    placeholder="Correo electrónico"
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
                   />
                 </div>
@@ -405,7 +421,7 @@ export const AuthScreen: React.FC = () => {
                     type="text"
                     required
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => setFullName(e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, ""))}
                     placeholder="Ej. Carlos Mendoza"
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
                   />
@@ -441,8 +457,8 @@ export const AuthScreen: React.FC = () => {
                     type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Correo electronico"
+                    onChange={(e) => setEmail(e.target.value.replace(/\s/g, ""))}
+                    placeholder="usuario@correo.com"
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
                   />
                 </div>

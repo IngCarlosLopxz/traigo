@@ -94,8 +94,9 @@ export function CompleteProfileModal() {
     const cleanName = fullName.trim();
     const cleanPhone = phone.replace(/\D/g, "");
 
-    if (!cleanName || cleanName.length < 3) {
-      setError("Por favor ingresa tu nombre completo.");
+    const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
+    if (!cleanName || cleanName.length < 3 || !nameRegex.test(cleanName)) {
+      setError("El nombre solo debe contener letras y espacios, sin números ni caracteres especiales.");
       return;
     }
 

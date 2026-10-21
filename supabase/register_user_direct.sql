@@ -1,7 +1,6 @@
 -- ==============================================================================
 -- FUNCIÓN RPC PARA REGISTRO DIRECTO Y SEGURO DE USUARIOS EN SUPABASE
--- Evita el límite de envío de correos (email rate limit 429) y crea el usuario
--- listo para iniciar sesión inmediatamente.
+-- Con validación estricta de nombre (solo letras y espacios) y correo electrónico.
 -- ==============================================================================
 
 CREATE OR REPLACE FUNCTION public.register_user_direct(
@@ -19,16 +18,33 @@ AS $$
 DECLARE
   clean_email TEXT := lower(trim(COALESCE(p_email, '')));
   clean_phone TEXT := trim(COALESCE(p_phone, ''));
+  clean_full_name TEXT := trim(COALESCE(p_full_name, ''));
   clean_role TEXT := lower(trim(COALESCE(p_role, 'cliente')));
   v_user_id UUID;
   v_cred_check JSONB;
 BEGIN
-  -- 1. Validaciones básicas
-  IF clean_email = '' OR clean_phone = '' OR p_password = '' THEN
+  -- 1. Validaciones de presencia
+  IF clean_email = '' OR clean_phone = '' OR p_password = '' OR clean_full_name = '' THEN
     RETURN jsonb_build_object('success', false, 'error', 'Todos los campos son obligatorios.');
   END IF;
 
-  -- 2. Validar que la contraseña cumpla los requisitos de seguridad
+  -- 2. Validación de nombre: solo letras (incluye acentos y ñ) y espacios
+  IF clean_full_name !~ '^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$' OR length(clean_full_name) < 3 THEN
+    RETURN jsonb_build_object(
+      'success', false, 
+      'error', 'El nombre solo debe contener letras y espacios, sin números ni caracteres especiales.'
+    );
+  END IF;
+
+  -- 3. Validación de correo electrónico (formato estándar de correo)
+  IF clean_email !~ '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$' THEN
+    RETURN jsonb_build_object(
+      'success', false, 
+      'error', 'Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).'
+    );
+  END IF;
+
+  -- 4. Validar que la contraseña cumpla los requisitos de seguridad
   IF length(p_password) < 8 
      OR p_password !~ '[A-Z]' 
      OR p_password !~ '[a-z]' 
@@ -39,7 +55,7 @@ BEGIN
     );
   END IF;
 
-  -- 3. Verificar si el correo o teléfono ya existen
+  -- 5. Verificar si el correo o teléfono ya existen
   v_cred_check := public.check_registration_credentials(clean_email, clean_phone);
 
   IF (v_cred_check->>'email_exists')::boolean THEN
@@ -50,10 +66,10 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'Este número de teléfono ya se encuentra registrado. Por favor usa otro o inicia sesión.');
   END IF;
 
-  -- 4. Generar nuevo UUID para el usuario
+  -- 6. Generar nuevo UUID para el usuario
   v_user_id := gen_random_uuid();
 
-  -- 5. Insertar directamente en auth.users con contraseña encriptada (bcrypt) y correo confirmado
+  -- 7. Insertar directamente en auth.users con contraseña encriptada (bcrypt) y correo confirmado
   INSERT INTO auth.users (
     instance_id,
     id,
@@ -81,7 +97,7 @@ BEGIN
     now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
     jsonb_build_object(
-      'full_name', trim(p_full_name),
+      'full_name', clean_full_name,
       'phone', clean_phone,
       'role', clean_role
     ),
@@ -93,7 +109,7 @@ BEGIN
     ''
   );
 
-  -- 6. Crear o actualizar el perfil en public.profiles
+  -- 8. Crear o actualizar el perfil en public.profiles
   INSERT INTO public.profiles (
     id,
     email,
@@ -107,7 +123,7 @@ BEGIN
   VALUES (
     v_user_id,
     clean_email,
-    trim(p_full_name),
+    clean_full_name,
     clean_phone,
     clean_role,
     true,

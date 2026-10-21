@@ -269,6 +269,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cleanPhone = phone.trim();
       const cleanFullName = fullName.trim();
 
+      // Validación de nombre: solo letras y espacios
+      const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
+      if (!nameRegex.test(cleanFullName) || cleanFullName.length < 3) {
+        return {
+          error: "El nombre solo debe contener letras y espacios, sin números ni caracteres especiales.",
+        };
+      }
+
+      // Validación de correo electrónico
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!emailRegex.test(cleanEmail)) {
+        return {
+          error: "Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).",
+        };
+      }
+
       // 1. Validación de contraseña segura
       if (
         password.length < 8 ||
