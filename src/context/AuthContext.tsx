@@ -66,7 +66,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const isSigningUpRef = useRef<boolean>(false);
 
   const fetchProfile = async (userId: string, userMeta?: any) => {
     try {
@@ -141,9 +140,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
-      if (isSigningUpRef.current) {
-        return;
-      }
       setSession(newSession);
       const currentUser = newSession?.user ?? null;
       setUser(currentUser);
@@ -263,7 +259,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     role,
   }: SignUpData): Promise<{ error: string | null }> => {
     try {
-      isSigningUpRef.current = true;
 
       const cleanEmail = email.trim().toLowerCase();
       const cleanPhone = phone.trim();
@@ -349,20 +344,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // 3. Desconectar cualquier sesión temporal para garantizar la redirección al login
-      try {
-        await supabase.auth.signOut({ scope: "local" });
-      } catch {}
-      setUser(null);
-      setSession(null);
-      setProfile(null);
+      // 3. Iniciar sesión automáticamente de inmediato con la cuenta recién creada
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+
+      if (authError) {
+        console.warn("Aviso al auto-iniciar sesión:", authError.message);
+        return { error: authError.message };
+      }
+
+      if (authData.user) {
+        // Marcar que el usuario ya seleccionó su rol y completó sus datos
+        try {
+          localStorage.setItem(`traigo_role_selected_${authData.user.id}`, "true");
+          localStorage.setItem(
+            `traigo_profile_${authData.user.id}`,
+            JSON.stringify({
+              full_name: cleanFullName,
+              phone: cleanPhone,
+              role: role || "cliente",
+            })
+          );
+        } catch {}
+
+        setUser(authData.user);
+        setSession(authData.session);
+        await fetchProfile(authData.user.id, {
+          full_name: cleanFullName,
+          phone: cleanPhone,
+          role: role || "cliente",
+        });
+      }
 
       return { error: null };
     } catch (err: any) {
       console.warn("Error en signUp:", err);
       return { error: "No fue posible crear la cuenta. Por favor verifica tus datos." };
-    } finally {
-      isSigningUpRef.current = false;
     }
   };
 

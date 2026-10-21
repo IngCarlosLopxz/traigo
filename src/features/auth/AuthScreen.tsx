@@ -170,7 +170,7 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
-  // Paso 2 de Registro: Finalizar creación de cuenta en Supabase y redirigir al Login
+  // Paso 2 de Registro: Finalizar creación de cuenta en Supabase e ingresar inmediatamente al sistema
   const handleFinalSignUp = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -188,13 +188,7 @@ export const AuthScreen: React.FC = () => {
       if (error) {
         setErrorMessage(error);
       } else {
-        // Redirige al login con su nueva cuenta ya lista
-        setIsLogin(true);
-        setRegisterStep(1);
-        setPassword("");
-        setSuccessMessage(
-          "¡Cuenta creada con éxito en Traigo! Por favor ingresa tu contraseña para iniciar sesión."
-        );
+        setSuccessMessage("¡Cuenta creada con éxito! Ingresando a tu cuenta...");
       }
     } finally {
       setIsSubmitting(false);
@@ -838,11 +832,11 @@ export const AuthScreen: React.FC = () => {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Creando tu cuenta...</span>
+                    <span>Creando e ingresando...</span>
                   </>
                 ) : (
                   <>
-                    <span>Completar registro</span>
+                    <span>Completar registro y entrar</span>
                     <ArrowRight className="w-4 h-4 text-brand-400" />
                   </>
                 )}
