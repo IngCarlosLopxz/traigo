@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
@@ -19,6 +19,7 @@ interface AuthContextType {
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (data: SignUpData) => Promise<{ error: string | null }>;
+  validateRegistration: (email: string, phone: string) => Promise<{ isValid: boolean; error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   signInWithApple: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -52,6 +53,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null }),
+  validateRegistration: async () => ({ isValid: true, error: null }),
   signInWithGoogle: async () => ({ error: null }),
   signInWithApple: async () => ({ error: null }),
   signOut: async () => {},
@@ -64,6 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const isSigningUpRef = useRef<boolean>(false);
 
   const fetchProfile = async (userId: string, userMeta?: any) => {
     try {
@@ -138,6 +141,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      if (isSigningUpRef.current) {
+        return;
+      }
       setSession(newSession);
       const currentUser = newSession?.user ?? null;
       setUser(currentUser);
@@ -189,6 +195,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const validateRegistration = async (
+    email: string,
+    phone: string
+  ): Promise<{ isValid: boolean; error: string | null }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPhone = phone.trim();
+
+    if (!cleanEmail || !cleanPhone) {
+      return { isValid: false, error: "Por favor completa el correo y teléfono de contacto." };
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      return { isValid: false, error: "Por favor ingresa un correo electrónico válido." };
+    }
+
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 7) {
+      return { isValid: false, error: "Por favor ingresa un número de teléfono válido (mínimo 7 dígitos)." };
+    }
+
+    try {
+      const { data, error } = await supabase.rpc("check_registration_credentials", {
+        target_email: cleanEmail,
+        target_phone: cleanPhone,
+      });
+
+      if (error) {
+        console.warn("Aviso al validar credenciales en Supabase:", error);
+        return { isValid: true, error: null };
+      }
+
+      if (data) {
+        if (data.email_exists && data.phone_exists) {
+          return {
+            isValid: false,
+            error: "El correo y el número de teléfono ya se encuentran registrados.",
+          };
+        }
+        if (data.email_exists) {
+          return {
+            isValid: false,
+            error: "El correo electrónico ya se encuentra registrado. Por favor inicia sesión.",
+          };
+        }
+        if (data.phone_exists) {
+          return {
+            isValid: false,
+            error: "El número de teléfono ya se encuentra registrado. Por favor usa otro o inicia sesión.",
+          };
+        }
+      }
+
+      return { isValid: true, error: null };
+    } catch (err) {
+      console.warn("Error en validación previa:", err);
+      return { isValid: true, error: null };
+    }
+  };
+
   const signUp = async ({
     email,
     password,
@@ -197,7 +263,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     role,
   }: SignUpData): Promise<{ error: string | null }> => {
     try {
-      const { data, error } = await supabase.auth.signUp({
+      isSigningUpRef.current = true;
+
+      // 1. Validación previa en Supabase para evitar errores de sistema o duplicados
+      const validation = await validateRegistration(email, phone);
+      if (!validation.isValid) {
+        return { error: validation.error };
+      }
+
+      // 2. Creación del usuario en Supabase Auth
+      const { error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -210,21 +285,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       if (error) {
-        let msg = error.message;
-        if (msg.includes("User already registered")) {
-          msg = "Ya existe una cuenta registrada con este correo.";
-        } else if (msg.includes("Password should be at least")) {
+        let msg = error.message || "";
+        const lower = msg.toLowerCase();
+        if (
+          lower.includes("already registered") ||
+          lower.includes("already exists") ||
+          lower.includes("database error") ||
+          lower.includes("duplicate") ||
+          lower.includes("unique") ||
+          lower.includes("violates")
+        ) {
+          msg = "No se puede crear la cuenta: las credenciales o el teléfono ya existen en el sistema.";
+        } else if (lower.includes("password should be at least")) {
           msg = "La contraseña debe tener al menos 6 caracteres.";
+        } else {
+          msg = "No fue posible crear la cuenta. Por favor verifica tus datos.";
         }
         return { error: msg };
       }
 
-      if (data.user) {
-        await fetchProfile(data.user.id, data.user.user_metadata);
-      }
+      // 3. Desconectar la sesión temporal creada por el registro para redirigir al login
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {}
+      setUser(null);
+      setSession(null);
+      setProfile(null);
+
       return { error: null };
-    } catch (err: any) {
-      return { error: err.message || "Error al registrar la cuenta" };
+    } catch {
+      return { error: "No fue posible crear la cuenta. Por favor verifica tus datos." };
+    } finally {
+      isSigningUpRef.current = false;
     }
   };
 
@@ -425,6 +517,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         signIn,
         signUp,
+        validateRegistration,
         signInWithGoogle,
         signInWithApple,
         signOut,

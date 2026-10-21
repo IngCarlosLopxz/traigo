@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 export const AuthScreen: React.FC = () => {
-  const { signIn, signUp, signInWithGoogle, signInWithApple } = useAuth();
+  const { signIn, signUp, validateRegistration, signInWithGoogle, signInWithApple } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [registerStep, setRegisterStep] = useState<1 | 2>(1);
 
@@ -82,14 +82,30 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
-  // Paso 1 de Registro: Validar y rotar a la vista de selección de rol
-  const handleStep1Proceed = (e: React.FormEvent) => {
+  // Paso 1 de Registro: Validar datos y verificar si existen antes de rotar a selección de rol
+  const handleStep1Proceed = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!fullName.trim() || !phone.trim() || !email.trim() || !password) {
+    const cleanName = fullName.trim();
+    const cleanPhone = phone.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanName || !cleanPhone || !cleanEmail || !password) {
       setErrorMessage("Por favor completa todos los campos del formulario.");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      setErrorMessage("Por favor ingresa un correo electrónico válido.");
+      return;
+    }
+
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 7) {
+      setErrorMessage("Por favor ingresa un número de teléfono válido (mínimo 7 dígitos).");
       return;
     }
 
@@ -98,11 +114,22 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    // Avanza a la vista para seleccionar el rol
-    setRegisterStep(2);
+    setIsSubmitting(true);
+    try {
+      const validation = await validateRegistration(cleanEmail, cleanPhone);
+      if (!validation.isValid) {
+        setErrorMessage(validation.error);
+        return;
+      }
+
+      // Si las credenciales están disponibles, avanza a la selección de rol
+      setRegisterStep(2);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Paso 2 de Registro: Finalizar creación de cuenta con el rol elegido
+  // Paso 2 de Registro: Finalizar creación de cuenta en Supabase y redirigir al Login
   const handleFinalSignUp = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -120,7 +147,13 @@ export const AuthScreen: React.FC = () => {
       if (error) {
         setErrorMessage(error);
       } else {
-        setSuccessMessage("¡Cuenta creada con éxito! Iniciando tu sesión...");
+        // Redirige al login con su nueva cuenta ya lista
+        setIsLogin(true);
+        setRegisterStep(1);
+        setPassword("");
+        setSuccessMessage(
+          "¡Cuenta creada con éxito en Traigo! Por favor ingresa tu contraseña para iniciar sesión."
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -423,10 +456,20 @@ export const AuthScreen: React.FC = () => {
               {/* Botón Comenzar ahora que avanza al selector de rol */}
               <button
                 type="submit"
-                className="tap w-full mt-3 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
+                disabled={isSubmitting || isOAuthSubmitting}
+                className="tap w-full mt-3 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <span>Comenzar ahora</span>
-                <ArrowRight className="w-4 h-4 text-brand-400" />
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Verificando datos...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Comenzar ahora</span>
+                    <ArrowRight className="w-4 h-4 text-brand-400" />
+                  </>
+                )}
               </button>
 
               {/* Divisor */}
