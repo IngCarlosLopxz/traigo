@@ -265,6 +265,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       isSigningUpRef.current = true;
 
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanPhone = phone.trim();
+      const cleanFullName = fullName.trim();
+
       // 1. Validación de contraseña segura
       if (
         password.length < 8 ||
@@ -273,50 +277,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         !/[0-9]/.test(password)
       ) {
         return {
-          error: "Para tu seguridad, la contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números.",
+          error:
+            "Para tu seguridad, la contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números.",
         };
       }
 
-      // 2. Validación previa en Supabase para evitar errores de sistema o duplicados
-      const validation = await validateRegistration(email, phone);
-      if (!validation.isValid) {
-        return { error: validation.error };
-      }
-
-      // 2. Creación del usuario en Supabase Auth
-      const { error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            full_name: fullName.trim(),
-            phone: phone.trim(),
-            role,
-          },
-        },
+      // 2. Registro directo en Supabase (evita bloqueos de límite de correos SMTP y errores 429)
+      const { data, error } = await supabase.rpc("register_user_direct", {
+        p_email: cleanEmail,
+        p_password: password,
+        p_full_name: cleanFullName,
+        p_phone: cleanPhone,
+        p_role: role || "cliente",
       });
 
       if (error) {
-        let msg = error.message || "";
-        const lower = msg.toLowerCase();
-        if (
-          lower.includes("already registered") ||
-          lower.includes("already exists") ||
-          lower.includes("database error") ||
-          lower.includes("duplicate") ||
-          lower.includes("unique") ||
-          lower.includes("violates")
-        ) {
-          msg = "No se puede crear la cuenta: las credenciales o el teléfono ya existen en el sistema.";
-        } else if (lower.includes("password should be at least")) {
-          msg = "La contraseña debe tener al menos 6 caracteres.";
-        } else {
-          msg = "No fue posible crear la cuenta. Por favor verifica tus datos.";
+        console.warn("Aviso en register_user_direct RPC:", error);
+        // Si hay algún problema con la RPC, fallback a validación previa
+        const validation = await validateRegistration(cleanEmail, cleanPhone);
+        if (!validation.isValid) {
+          return { error: validation.error };
         }
-        return { error: msg };
+
+        const { error: nativeError } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              full_name: cleanFullName,
+              phone: cleanPhone,
+              role,
+            },
+          },
+        });
+
+        if (nativeError) {
+          const lower = (nativeError.message || "").toLowerCase();
+          if (
+            lower.includes("already registered") ||
+            lower.includes("already exists") ||
+            lower.includes("database error") ||
+            lower.includes("duplicate") ||
+            lower.includes("unique") ||
+            lower.includes("violates")
+          ) {
+            return {
+              error: "No se puede crear la cuenta: las credenciales o el teléfono ya existen en el sistema.",
+            };
+          }
+          return { error: "No fue posible crear la cuenta. Por favor verifica tus datos." };
+        }
+      } else if (data) {
+        if (!data.success) {
+          return { error: data.error || "No fue posible crear la cuenta. Por favor verifica tus datos." };
+        }
       }
 
-      // 3. Desconectar la sesión temporal creada por el registro para redirigir al login
+      // 3. Desconectar cualquier sesión temporal para garantizar la redirección al login
       try {
         await supabase.auth.signOut({ scope: "local" });
       } catch {}
@@ -325,7 +342,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfile(null);
 
       return { error: null };
-    } catch {
+    } catch (err: any) {
+      console.warn("Error en signUp:", err);
       return { error: "No fue posible crear la cuenta. Por favor verifica tus datos." };
     } finally {
       isSigningUpRef.current = false;
