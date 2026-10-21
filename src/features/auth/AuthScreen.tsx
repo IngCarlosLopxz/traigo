@@ -642,11 +642,12 @@ export const AuthScreen: React.FC = () => {
           )}
         </div>
 
-        {/* Footer: Creado por Lecco */}
+        {/* Footer: Creado por Leapcol */}
         <div className="pt-6 pb-2 text-center border-t border-slate-100 text-[11px] text-slate-400 font-medium">
-          <span>Creado por <strong className="text-slate-700 font-bold">Lecco</strong></span>
+          <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong></span>
         </div>
       </div>
     </div>
   );
 };
+

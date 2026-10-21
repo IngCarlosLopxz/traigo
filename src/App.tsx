@@ -65,10 +65,10 @@ export default function App() {
           </p>
         </div>
 
-        {/* Footer: Creado por Lecco */}
+        {/* Footer: Creado por Leapcol */}
         <div className="absolute bottom-6 inset-x-0 text-center text-[11px] text-slate-400 font-medium px-4">
           <span>
-            Creado por <strong className="text-slate-700 font-bold">Lecco</strong>
+            Creado por <strong className="text-slate-700 font-bold">Leapcol</strong>
           </span>
         </div>
       </div>
@@ -121,3 +121,4 @@ export default function App() {
   // 5. Si es cliente (o rol por defecto), muestra la vista del cliente completa
   return <CustomerView />;
 }
+
