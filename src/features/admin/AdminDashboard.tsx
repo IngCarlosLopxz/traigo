@@ -830,38 +830,31 @@ export const AdminDashboard: React.FC = () => {
 
         {activeTab === "modules" && (
           <div className="space-y-6">
-            {/* Banner Kill Switch Global */}
+            {/* Banner Kill Switch Global (Sin descripción) */}
             <div
-              className={`p-6 rounded-3xl border transition-all ${
+              className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-all ${
                 settings.app_active
                   ? "bg-white border-slate-200 shadow-soft"
                   : "bg-rose-50/70 border-rose-200"
               }`}
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <Power
-                      className={`w-6 h-6 ${
-                        settings.app_active ? "text-emerald-600" : "text-rose-600"
-                      }`}
-                    />
-                    <h2 className="text-base sm:text-lg font-black text-slate-900">
-                      Interruptor General de la Aplicación (Kill Switch)
-                    </h2>
-                  </div>
-                  <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
-                    Si desactivas la aplicación, todos los clientes y conductores verán una
-                    pantalla de mantenimiento temporal impidiendo nuevas solicitudes y
-                    protegiendo el sistema.
-                  </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Power
+                    className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${
+                      settings.app_active ? "text-emerald-600" : "text-rose-600"
+                    }`}
+                  />
+                  <h2 className="text-sm sm:text-base font-black text-slate-900">
+                    Interruptor General de la Aplicación (Kill Switch)
+                  </h2>
                 </div>
 
                 <button
                   onClick={() =>
                     handleToggleSetting("app_active", !settings.app_active)
                   }
-                  className={`tap px-6 py-3.5 rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md ${
+                  className={`tap px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shrink-0 ${
                     settings.app_active
                       ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/20"
                       : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
@@ -910,9 +903,9 @@ export const AdminDashboard: React.FC = () => {
               )}
             </div>
 
-            {/* SECCIÓN 1: SERVICIOS DE LA BARRA DE NAVEGACIÓN (4 PRINCIPALES) */}
+            {/* SECCIÓN 1: SERVICIOS DE LA BARRA DE NAVEGACIÓN (LISTA DE BARRAS LARGAS) */}
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 px-1">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-400">
                   Servicios Principales
                 </span>
@@ -920,29 +913,30 @@ export const AdminDashboard: React.FC = () => {
                   Barra de Navegación
                 </span>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+
+              <div className="flex flex-col gap-2.5">
                 {[
                   {
                     key: "motocarro_module_enabled" as keyof SystemSettings,
-                    name: "Motos",
+                    name: "Servicio de Motos & Motocarros",
                     icon: Bike,
                     color: "bg-amber-50 border-amber-200/60 text-amber-600",
                   },
                   {
                     key: "food_module_enabled" as keyof SystemSettings,
-                    name: "Comida",
+                    name: "Restaurantes & Comida a Domicilio",
                     icon: UtensilsCrossed,
                     color: "bg-rose-50 border-rose-200/60 text-rose-600",
                   },
                   {
                     key: "cars_module_enabled" as keyof SystemSettings,
-                    name: "Carros",
+                    name: "Servicio de Carros & Taxis",
                     icon: CarFront,
                     color: "bg-blue-50 border-blue-200/60 text-blue-600",
                   },
                   {
                     key: "delivery_module_enabled" as keyof SystemSettings,
-                    name: "Envíos",
+                    name: "Envíos & Paquetería Local",
                     icon: Package,
                     color: "bg-purple-50 border-purple-200/60 text-purple-600",
                   },
@@ -952,38 +946,49 @@ export const AdminDashboard: React.FC = () => {
                   return (
                     <div
                       key={item.key}
-                      className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
+                      className="w-full p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
                     >
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                         <div
-                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}
+                          className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}
                         >
                           <Icon className="w-5 h-5 stroke-[2.2]" />
                         </div>
-                        <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                        <span className="text-xs sm:text-sm font-black text-slate-900">
                           {item.name}
                         </span>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) =>
-                            handleToggleSetting(item.key, e.target.checked)
-                          }
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                      </label>
+                      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                        <span
+                          className={`text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                            isChecked
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-slate-100 text-slate-500 border border-slate-200"
+                          }`}
+                        >
+                          {isChecked ? "Activo" : "Inactivo"}
+                        </span>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) =>
+                              handleToggleSetting(item.key, e.target.checked)
+                            }
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                      </div>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            {/* SECCIÓN 2: MÓDULOS DEL MENÚ LATERAL Y OPCIONES */}
+            {/* SECCIÓN 2: MÓDULOS DEL MENÚ LATERAL (LISTA DE BARRAS LARGAS) */}
             <div className="space-y-3 pt-4 border-t border-slate-200">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 px-1">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-400">
                   Menú Lateral & Opciones
                 </span>
@@ -991,47 +996,48 @@ export const AdminDashboard: React.FC = () => {
                   Drawer
                 </span>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+
+              <div className="flex flex-col gap-2.5">
                 {[
                   {
                     key: "points_module_enabled" as keyof SystemSettings,
-                    name: ".go",
+                    name: "Puntos .go (Fidelización)",
                     icon: Award,
                     color: "bg-amber-50 border-amber-200/60 text-amber-600",
                   },
                   {
                     key: "trips_module_enabled" as keyof SystemSettings,
-                    name: "Mis viajes",
+                    name: "Mis viajes (Historial de carreras)",
                     icon: History,
                     color: "bg-sky-50 border-sky-200/60 text-sky-600",
                   },
                   {
                     key: "orders_module_enabled" as keyof SystemSettings,
-                    name: "Mis pedidos",
+                    name: "Mis pedidos (Historial de comida)",
                     icon: Receipt,
                     color: "bg-emerald-50 border-emerald-200/60 text-emerald-600",
                   },
                   {
                     key: "promos_module_enabled" as keyof SystemSettings,
-                    name: "Promociones y Tiquetes",
+                    name: "Promociones y Tiquetes de descuento",
                     icon: TicketPercent,
                     color: "bg-pink-50 border-pink-200/60 text-pink-600",
                   },
                   {
                     key: "permissions_module_enabled" as keyof SystemSettings,
-                    name: "Permisos",
+                    name: "Permisos del Dispositivo (Ubicación, Cámara, etc.)",
                     icon: ShieldCheck,
                     color: "bg-indigo-50 border-indigo-200/60 text-indigo-600",
                   },
                   {
                     key: "support_module_enabled" as keyof SystemSettings,
-                    name: "Ayuda y Soporte",
+                    name: "Ayuda y Soporte Técnico",
                     icon: LifeBuoy,
                     color: "bg-rose-50 border-rose-200/60 text-rose-600",
                   },
                   {
                     key: "settings_module_enabled" as keyof SystemSettings,
-                    name: "Configuración",
+                    name: "Configuración General",
                     icon: SettingsIcon,
                     color: "bg-slate-100 border-slate-200 text-slate-700",
                   },
@@ -1041,41 +1047,52 @@ export const AdminDashboard: React.FC = () => {
                   return (
                     <div
                       key={item.key}
-                      className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
+                      className="w-full p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
                     >
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                         <div
-                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}
+                          className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${item.color}`}
                         >
                           <Icon className="w-5 h-5 stroke-[2.2]" />
                         </div>
-                        <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                        <span className="text-xs sm:text-sm font-black text-slate-900">
                           {item.name}
                         </span>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) =>
-                            handleToggleSetting(item.key, e.target.checked)
-                          }
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                      </label>
+                      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                        <span
+                          className={`text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                            isChecked
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-slate-100 text-slate-500 border border-slate-200"
+                          }`}
+                        >
+                          {isChecked ? "Activo" : "Inactivo"}
+                        </span>
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) =>
+                              handleToggleSetting(item.key, e.target.checked)
+                            }
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Teléfono de WhatsApp de Soporte */}
-              <div className="mt-4 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Teléfono de WhatsApp de Soporte (Barra Larga) */}
+              <div className="mt-3 p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-600 shrink-0">
                     <Phone className="w-5 h-5" />
                   </div>
-                  <span className="text-sm font-black text-slate-900">
+                  <span className="text-xs sm:text-sm font-black text-slate-900">
                     Línea de Soporte (WhatsApp)
                   </span>
                 </div>

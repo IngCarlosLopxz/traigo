@@ -1,16 +1,49 @@
 $ErrorActionPreference = "Stop"
 
-$adb = "C:\Users\Carlos Lopez\android-tools\android-sdk\platform-tools\adb.exe"
-if (-not (Test-Path $adb)) {
-    $adb = "adb"
+$possibleAdb = @(
+    "C:\Users\Carlos Lopez\.bubblewrap\android_sdk\platform-tools\adb.exe",
+    "C:\Users\Carlos Lopez\android-tools\android-sdk\platform-tools\adb.exe",
+    "C:\Users\Carlos Lopez\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+)
+$adb = "adb"
+foreach ($p in $possibleAdb) {
+    if (Test-Path $p) {
+        $adb = $p
+        break
+    }
+}
+
+$possibleSdk = @(
+    "C:\Users\Carlos Lopez\.bubblewrap\android_sdk",
+    "C:\Users\Carlos Lopez\android-tools\android-sdk",
+    "C:\Users\Carlos Lopez\AppData\Local\Android\Sdk"
+)
+foreach ($sdk in $possibleSdk) {
+    if (Test-Path $sdk) {
+        $env:ANDROID_HOME = $sdk
+        break
+    }
+}
+
+if (-not $env:JAVA_HOME) {
+    $possibleJdk = @(
+        "C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot",
+        "C:\Users\Carlos Lopez\android-tools\jdk-21.0.12.1+1"
+    )
+    foreach ($jdk in $possibleJdk) {
+        if (Test-Path $jdk) {
+            $env:JAVA_HOME = $jdk
+            break
+        }
+    }
 }
 
 $apkPath = "$PSScriptRoot\android\app\build\outputs\apk\debug\app-debug.apk"
 if (-not (Test-Path $apkPath)) {
     Write-Host "[!] APK no encontrado en $apkPath. Compilando..." -ForegroundColor Yellow
-    $env:JAVA_HOME = "C:\Users\Carlos Lopez\android-tools\jdk-21.0.12.1+1"
-    $env:ANDROID_HOME = "C:\Users\Carlos Lopez\android-tools\android-sdk"
-    $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;" + $env:Path
+    if ($env:JAVA_HOME) {
+        $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;" + $env:Path
+    }
     Push-Location "$PSScriptRoot\android"
     .\gradlew.bat assembleDebug
     Pop-Location
