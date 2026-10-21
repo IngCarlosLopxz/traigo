@@ -6,11 +6,12 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: {
     // URL exacta de tu nuevo despliegue en Vercel
-    url: "https://traigo-leapcol.vercel.app",
+    url: "https://traigo-app.vercel.app",
     cleartext: true,
     errorPath: "offline.html",
     // Permite que la app navegue dentro del dominio y flujo de autenticación de Google y Supabase sin abrir navegador externo
     allowNavigation: [
+      "traigo-app.vercel.app",
       "traigo-leapcol.vercel.app",
       "delivery-ride-app.vercel.app",
       "*.vercel.app",
