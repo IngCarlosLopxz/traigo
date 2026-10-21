@@ -1,5 +1,3 @@
-$ErrorActionPreference = "Stop"
-
 $possibleAdb = @(
     "C:\Users\Carlos Lopez\.bubblewrap\android_sdk\platform-tools\adb.exe",
     "C:\Users\Carlos Lopez\android-tools\android-sdk\platform-tools\adb.exe",
@@ -25,27 +23,31 @@ foreach ($sdk in $possibleSdk) {
     }
 }
 
-if (-not $env:JAVA_HOME) {
-    $possibleJdk = @(
-        "C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot",
-        "C:\Users\Carlos Lopez\android-tools\jdk-21.0.12.1+1"
-    )
-    foreach ($jdk in $possibleJdk) {
-        if (Test-Path $jdk) {
-            $env:JAVA_HOME = $jdk
-            break
-        }
+$possibleJdk = @(
+    "C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot",
+    "C:\Users\Carlos Lopez\android-tools\jdk-21.0.12.1+1",
+    "C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot"
+)
+foreach ($jdk in $possibleJdk) {
+    if (Test-Path $jdk) {
+        $env:JAVA_HOME = $jdk
+        break
     }
 }
 
 $apkPath = "$PSScriptRoot\android\app\build\outputs\apk\debug\app-debug.apk"
 if (-not (Test-Path $apkPath)) {
-    Write-Host "[!] APK no encontrado en $apkPath. Compilando..." -ForegroundColor Yellow
+    Write-Host "[!] APK no encontrado en $apkPath. Compilando con JDK en $env:JAVA_HOME..." -ForegroundColor Yellow
     if ($env:JAVA_HOME) {
         $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;" + $env:Path
     }
     Push-Location "$PSScriptRoot\android"
     .\gradlew.bat assembleDebug
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[ERROR] Fallo la compilacion con gradlew." -ForegroundColor Red
+        Pop-Location
+        exit 1
+    }
     Pop-Location
 }
 
@@ -79,17 +81,21 @@ if (-not $hasAuthorizedDevice) {
 }
 
 Write-Host "`nInstalando actualizacion en el telefono..." -ForegroundColor Green
-$installOutput = & $adb install -r "$apkPath" 2>&1
+$oldErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+
+$installOutput = & $adb install -r "$apkPath" 2>&1 | Out-String
 
 if ($installOutput -match "INSTALL_FAILED_UPDATE_INCOMPATIBLE") {
-    Write-Host "[!] Firma incompatible detectada. Reinstalando paquete limpiamente..." -ForegroundColor Yellow
+    Write-Host "[!] Firma previa incompatible. Reinstalando limpiamente..." -ForegroundColor Yellow
     & $adb uninstall com.traigo.app | Out-Null
-    $installOutput = & $adb install -r "$apkPath" 2>&1
+    $installOutput = & $adb install -r "$apkPath" 2>&1 | Out-String
 }
 
+$ErrorActionPreference = $oldErrorAction
 Write-Host $installOutput
 
-if ($LASTEXITCODE -eq 0 -or $installOutput -match "Success") {
+if ($installOutput -match "Success") {
     Write-Host "`n[OK] ¡Instalacion completada con exito!" -ForegroundColor Green
     Write-Host "Abriendo Traigo en el telefono..." -ForegroundColor Cyan
     & $adb shell am start -n com.traigo.app/.MainActivity
