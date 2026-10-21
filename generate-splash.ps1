@@ -44,23 +44,32 @@ foreach ($item in $iconSizes) {
 }
 Write-Host "splash_icon.png generados correctamente."
 
-# 2. Cargar el nuevo logo de Leapcol provisto por el usuario (Desktop/leapcolsplashlogo.png)
-$userSplashCapturePath = Join-Path $projectRoot "public\leapcol_logo_cropped.png"
-$desktopCapture = "C:\Users\Carlos Lopez\Desktop\leapcolsplashlogo.png"
-if (Test-Path $desktopCapture) {
-    Copy-Item $desktopCapture (Join-Path $projectRoot "public\leapcolsplashlogo.png") -Force
-    $raw = [System.Drawing.Bitmap]::FromFile($desktopCapture)
-    # Recorte ajustado al contenido del logo
-    $rect = New-Object System.Drawing.Rectangle(24, 13, 250, 80)
-    $crop = $raw.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $crop.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
-    $raw.Dispose()
-    $crop.Dispose()
+# 2. Cargar el logo final de Leapcol (public/leapcolplash.png)
+$logoSourcePath = Join-Path $projectRoot "public\leapcolplash.png"
+if (-not (Test-Path $logoSourcePath)) {
+    $fallbackPath = Join-Path $projectRoot "public\leapcolsplashlogo.png"
+    if (Test-Path $fallbackPath) { $logoSourcePath = $fallbackPath }
 }
+
+$rawLogo = [System.Drawing.Bitmap]::FromFile($logoSourcePath)
+
+# Recortar margenes blancos superior e inferior para optimizar proporcion
+$userSplashCapturePath = Join-Path $projectRoot "public\leapcol_final_cropped.png"
+$cropY = 55
+$cropH = 195
+if ($rawLogo.Height -ge 280) {
+    $rect = New-Object System.Drawing.Rectangle(0, $cropY, $rawLogo.Width, $cropH)
+    $crop = $rawLogo.Clone($rect, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $crop.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $crop.Dispose()
+} else {
+    $rawLogo.Save($userSplashCapturePath, [System.Drawing.Imaging.ImageFormat]::Png)
+}
+$rawLogo.Dispose()
 
 $brandingImg = [System.Drawing.Image]::FromFile($userSplashCapturePath)
 
-# Generar branding.png para Android 12+ (windowSplashScreenBrandingImage) usando el nuevo logo Leapcol
+# Generar branding.png para Android 12+ (windowSplashScreenBrandingImage) usando leapcolplash.png
 $brandingConfigs = @(
     @{ Path = "android/app/src/main/res/drawable/branding.png"; W = 720; H = 240 },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/branding.png"; W = 240; H = 80 },
@@ -87,9 +96,9 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Descomprimir hacia los lados: aprovechar el 92% del ancho y expandir horizontalmente
-    $aspectRatio = ($brandingImg.Width / [float]$brandingImg.Height) * 1.12
-    $drawW = [int]($bw * 0.92)
+    # Ocupar el 88% del ancho con su proporcion natural
+    $aspectRatio = $brandingImg.Width / [float]$brandingImg.Height
+    $drawW = [int]($bw * 0.88)
     $drawH = [int]($drawW / $aspectRatio)
     if ($drawH -gt ($bh * 0.82)) {
         $drawH = [int]($bh * 0.82)
@@ -106,7 +115,7 @@ foreach ($b in $brandingConfigs) {
     $g.Dispose()
     $bmp.Dispose()
 }
-Write-Host "branding.png generados correctamente a partir del nuevo logo leapcolsplashlogo.png."
+Write-Host "branding.png generados correctamente a partir de leapcolplash.png."
 
 # 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
@@ -150,13 +159,13 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la captura del usuario en la parte inferior del splash con amplitud horizontal amplia
+    # Ubicar la imagen de marca de Leapcol en la parte inferior del splash
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.45)
+        $drawW = [int]($h * 0.40)
     } else {
-        $drawW = [int]($w * 0.54)
+        $drawW = [int]($w * 0.48)
     }
-    $aspectRatio = ($brandingImg.Width / [float]$brandingImg.Height) * 1.12
+    $aspectRatio = $brandingImg.Width / [float]$brandingImg.Height
     $drawH = [int]($drawW / $aspectRatio)
     $drawX = [int](($w - $drawW) / 2)
     $footerMargin = [float]($h * 0.065)
