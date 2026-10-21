@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setBackgroundDrawableResource(R.drawable.splash);
 
         if (bridge != null) {
             bridge.setWebViewClient(new BridgeWebViewClient(bridge) {

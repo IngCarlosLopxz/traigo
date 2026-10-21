@@ -53,10 +53,11 @@ export default function App() {
   if (isLoading) {
     return (
       <div className="relative min-h-screen bg-white flex flex-col items-center justify-center select-none px-6">
+        {/* Favicon T un poco más pequeño */}
         <img
           src={faviconImg}
           alt="Traigo"
-          className="w-16 h-16 object-contain animate-pulse"
+          className="w-14 h-14 object-contain animate-pulse"
         />
 
         {/* Footer: Creado por Leapcol */}

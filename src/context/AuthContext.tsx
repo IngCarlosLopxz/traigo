@@ -121,7 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const startTime = Date.now();
-    const MIN_LOAD_MS = 1200;
+    const MIN_LOAD_MS = 2200;
 
     const finishLoading = () => {
       const elapsed = Date.now() - startTime;
