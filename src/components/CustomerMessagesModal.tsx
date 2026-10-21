@@ -21,8 +21,8 @@ import {
   Smartphone,
   ShieldCheck,
   Radio,
-  ArrowRight,
 } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 
 export interface CustomerCallLog {
   id: string;
@@ -69,8 +69,8 @@ interface CustomerMessagesModalProps {
   showToast: (msg: string) => void;
 }
 
-const DEFAULT_CONVERSATIONS: DriverConversation[] = [];
-const DEFAULT_CALL_LOGS: CustomerCallLog[] = [];
+const isUUID = (str: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
 export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React.memo(({
   isOpen,
@@ -83,6 +83,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedConversation, setSelectedConversation] = useState<DriverConversation | null>(null);
   const [chatInput, setChatInput] = useState('');
+  const [isLoadingData, setIsLoadingData] = useState(false);
   const chatMessagesEndRef = useRef<HTMLDivElement | null>(null);
 
   // Selector de opciones de llamada
@@ -107,79 +108,155 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
   const [isSpeaker, setIsSpeaker] = useState(false);
   const ringAudioRef = useRef<{ ctx: AudioContext | null; intervalId: any } | null>(null);
 
-  // Lista de conversaciones
-  const [conversations, setConversations] = useState<DriverConversation[]>(() => {
+  // Lista de conversaciones y llamadas reales desde la base de datos Supabase
+  const [conversations, setConversations] = useState<DriverConversation[]>([]);
+  const [callLogs, setCallLogs] = useState<CustomerCallLog[]>([]);
+
+  // Limpiar almacenamiento local viejo de pruebas para que la BD sea la única fuente real
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem('traigo_customer_conversations');
-      return saved ? JSON.parse(saved) : DEFAULT_CONVERSATIONS;
+      localStorage.removeItem('traigo_customer_conversations');
+      localStorage.removeItem('traigo_customer_call_logs');
     } catch {
-      return DEFAULT_CONVERSATIONS;
+      // Ignorar
     }
-  });
+  }, []);
 
-  // Lista de llamadas
-  const [callLogs, setCallLogs] = useState<CustomerCallLog[]>(() => {
+  // Cargar datos reales de Supabase al abrir el modal
+  const fetchSupabaseData = useCallback(async () => {
+    setIsLoadingData(true);
     try {
-      const saved = localStorage.getItem('traigo_customer_call_logs');
-      return saved ? JSON.parse(saved) : DEFAULT_CALL_LOGS;
-    } catch {
-      return DEFAULT_CALL_LOGS;
-    }
-  });
+      // 1. Obtener chats con sus mensajes
+      const { data: dbChats, error: chatErr } = await supabase
+        .from('chats')
+        .select('*, chat_messages(*)')
+        .order('updated_at', { ascending: false });
 
-  // Guardar en localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('traigo_customer_conversations', JSON.stringify(conversations));
+      if (!chatErr && dbChats) {
+        const formattedConvs: DriverConversation[] = dbChats.map((c) => ({
+          id: c.id,
+          driverName: c.driver_name,
+          driverAvatar: c.driver_avatar || undefined,
+          driverVehicle: c.driver_vehicle || '',
+          driverRating: Number(c.driver_rating) || 5.0,
+          phone: c.driver_phone || '',
+          isActiveRide: c.is_active_ride || false,
+          lastMessage: c.last_message || '',
+          lastMessageTime: c.last_message_time || 'Ahora',
+          messages: (c.chat_messages || [])
+            .sort(
+              (a: any, b: any) =>
+                new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            )
+            .map((m: any) => ({
+              id: m.id,
+              sender: m.sender as 'customer' | 'driver',
+              text: m.text,
+              time: m.time,
+            })),
+        }));
+        setConversations(formattedConvs);
+      }
+
+      // 2. Obtener historial real de llamadas
+      const { data: dbCalls, error: callErr } = await supabase
+        .from('call_logs')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!callErr && dbCalls) {
+        const formattedCalls: CustomerCallLog[] = dbCalls.map((cl) => ({
+          id: cl.id,
+          driverName: cl.driver_name,
+          driverAvatar: cl.driver_avatar || undefined,
+          driverVehicle: cl.driver_vehicle || '',
+          phone: cl.driver_phone || '',
+          type: (cl.type as 'outgoing' | 'incoming') || 'outgoing',
+          dateFormatted: cl.date_formatted || 'Hoy',
+          duration: cl.duration || '',
+          callMethod: (cl.call_method as 'app' | 'phone' | 'whatsapp') || 'app',
+        }));
+        setCallLogs(formattedCalls);
+      }
     } catch (e) {
-      console.warn('Error saving customer conversations:', e);
+      console.warn('Error fetching chats/calls from Supabase:', e);
+    } finally {
+      setIsLoadingData(false);
     }
-  }, [conversations]);
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('traigo_customer_call_logs', JSON.stringify(callLogs));
-    } catch (e) {
-      console.warn('Error saving customer call logs:', e);
+    if (isOpen) {
+      fetchSupabaseData();
     }
-  }, [callLogs]);
+  }, [isOpen, fetchSupabaseData]);
 
-  // Si hay un conductor activo en curso, sincronizar en la lista
+  // Si hay un conductor en curso activo y no está registrado en la base de datos, crearlo
   useEffect(() => {
-    if (activeRideDriver) {
-      setConversations((prev) => {
-        const exists = prev.some((c) => c.driverName === activeRideDriver.name);
-        if (exists) {
-          return prev.map((c) =>
-            c.driverName === activeRideDriver.name
-              ? { ...c, isActiveRide: true, phone: activeRideDriver.phone || c.phone }
-              : c
-          );
+    if (!isOpen || !activeRideDriver) return;
+
+    const syncActiveDriver = async () => {
+      try {
+        const exists = conversations.some((c) => c.driverName === activeRideDriver.name);
+        if (!exists) {
+          const { data: newChat, error } = await supabase
+            .from('chats')
+            .insert({
+              driver_name: activeRideDriver.name,
+              driver_avatar: activeRideDriver.avatar,
+              driver_vehicle: activeRideDriver.vehicle,
+              driver_phone: activeRideDriver.phone,
+              driver_rating: 4.9,
+              is_active_ride: true,
+              last_message: '¡Hola! Ya voy en camino a recogerte.',
+              last_message_time: 'Ahora',
+            })
+            .select()
+            .single();
+
+          if (!error && newChat) {
+            const { data: welcomeMsg } = await supabase
+              .from('chat_messages')
+              .insert({
+                chat_id: newChat.id,
+                sender: 'driver',
+                text: '¡Hola! Ya voy en camino a recogerte.',
+                time: 'Ahora',
+              })
+              .select()
+              .single();
+
+            const newConv: DriverConversation = {
+              id: newChat.id,
+              driverName: newChat.driver_name,
+              driverAvatar: newChat.driver_avatar,
+              driverVehicle: newChat.driver_vehicle,
+              driverRating: Number(newChat.driver_rating) || 4.9,
+              phone: newChat.driver_phone,
+              isActiveRide: true,
+              lastMessage: newChat.last_message,
+              lastMessageTime: newChat.last_message_time,
+              messages: welcomeMsg
+                ? [
+                    {
+                      id: welcomeMsg.id,
+                      sender: 'driver',
+                      text: welcomeMsg.text,
+                      time: welcomeMsg.time,
+                    },
+                  ]
+                : [],
+            };
+            setConversations((prev) => [newConv, ...prev]);
+          }
         }
-        const newConv: DriverConversation = {
-          id: `driver-${Date.now()}`,
-          driverName: activeRideDriver.name,
-          driverAvatar: activeRideDriver.avatar,
-          driverVehicle: activeRideDriver.vehicle,
-          driverRating: 4.9,
-          phone: activeRideDriver.phone || '300 123 4567',
-          isActiveRide: true,
-          statusText: 'En camino · Carrera activa',
-          lastMessage: '¡Hola! Ya voy en camino a recogerte.',
-          lastMessageTime: 'Ahora',
-          messages: [
-            {
-              id: `m-${Date.now()}`,
-              sender: 'driver',
-              text: '¡Hola! Ya voy en camino a recogerte.',
-              time: 'Ahora',
-            },
-          ],
-        };
-        return [newConv, ...prev];
-      });
-    }
-  }, [activeRideDriver]);
+      } catch (err) {
+        console.warn('Error syncing active driver with Supabase:', err);
+      }
+    };
+
+    syncActiveDriver();
+  }, [isOpen, activeRideDriver, conversations]);
 
   // Scroll automático en el chat
   useEffect(() => {
@@ -298,8 +375,8 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Colgar llamada In-App
-  const handleEndInAppCall = () => {
+  // Colgar llamada In-App y guardar en Supabase
+  const handleEndInAppCall = async () => {
     stopRingTone();
     if (!activeInAppCall) return;
 
@@ -314,15 +391,40 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       minute: '2-digit',
       hour12: true,
     });
+    const dateFormatted = `Hoy, ${timeFormatted}`;
+
+    let savedId = `call-${Date.now()}`;
+    try {
+      const { data: dbCall } = await supabase
+        .from('call_logs')
+        .insert({
+          driver_name: activeInAppCall.driverName,
+          driver_avatar: activeInAppCall.avatar,
+          driver_vehicle: activeInAppCall.vehicle,
+          driver_phone: activeInAppCall.phone,
+          type: 'outgoing',
+          call_method: 'app',
+          duration: durationText,
+          date_formatted: dateFormatted,
+        })
+        .select()
+        .single();
+
+      if (dbCall?.id) {
+        savedId = dbCall.id;
+      }
+    } catch (err) {
+      console.warn('Error saving in-app call to Supabase:', err);
+    }
 
     const newLog: CustomerCallLog = {
-      id: `call-${Date.now()}`,
+      id: savedId,
       driverName: activeInAppCall.driverName,
       driverAvatar: activeInAppCall.avatar,
       driverVehicle: activeInAppCall.vehicle,
       phone: activeInAppCall.phone,
       type: 'outgoing',
-      dateFormatted: `Hoy, ${timeFormatted}`,
+      dateFormatted,
       duration: durationText,
       callMethod: 'app',
     };
@@ -343,8 +445,8 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }, 1200);
   };
 
-  // 2. LLAMADA POR TELÉFONO NORMAL (LÍNEA MÓVIL)
-  const handleCallNormalPhone = () => {
+  // 2. LLAMADA POR TELÉFONO NORMAL (LÍNEA MÓVIL) y guardar en Supabase
+  const handleCallNormalPhone = async () => {
     if (!callTarget) return;
     const { driverName, phone, vehicle, avatar } = callTarget;
     setShowCallOptions(false);
@@ -355,15 +457,40 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       minute: '2-digit',
       hour12: true,
     });
+    const dateFormatted = `Hoy, ${timeFormatted}`;
+
+    let savedId = `call-${Date.now()}`;
+    try {
+      const { data: dbCall } = await supabase
+        .from('call_logs')
+        .insert({
+          driver_name: driverName,
+          driver_avatar: avatar,
+          driver_vehicle: vehicle,
+          driver_phone: phone,
+          type: 'outgoing',
+          call_method: 'phone',
+          duration: 'Llamada normal',
+          date_formatted: dateFormatted,
+        })
+        .select()
+        .single();
+
+      if (dbCall?.id) {
+        savedId = dbCall.id;
+      }
+    } catch (err) {
+      console.warn('Error saving phone call to Supabase:', err);
+    }
 
     const newLog: CustomerCallLog = {
-      id: `call-${Date.now()}`,
+      id: savedId,
       driverName,
       driverAvatar: avatar,
       driverVehicle: vehicle,
       phone,
       type: 'outgoing',
-      dateFormatted: `Hoy, ${timeFormatted}`,
+      dateFormatted,
       duration: 'Llamada normal',
       callMethod: 'phone',
     };
@@ -379,8 +506,8 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   };
 
-  // 3. LLAMADA O CONTACTO POR WHATSAPP (Directo al número para timbrarle)
-  const handleCallWhatsApp = () => {
+  // 3. LLAMADA O CONTACTO POR WHATSAPP (Directo al número para timbrarle) y guardar en Supabase
+  const handleCallWhatsApp = async () => {
     if (!callTarget) return;
     const { driverName, phone, vehicle, avatar } = callTarget;
     setShowCallOptions(false);
@@ -391,15 +518,40 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       minute: '2-digit',
       hour12: true,
     });
+    const dateFormatted = `Hoy, ${timeFormatted}`;
+
+    let savedId = `call-${Date.now()}`;
+    try {
+      const { data: dbCall } = await supabase
+        .from('call_logs')
+        .insert({
+          driver_name: driverName,
+          driver_avatar: avatar,
+          driver_vehicle: vehicle,
+          driver_phone: phone,
+          type: 'outgoing',
+          call_method: 'whatsapp',
+          duration: 'Llamada WhatsApp',
+          date_formatted: dateFormatted,
+        })
+        .select()
+        .single();
+
+      if (dbCall?.id) {
+        savedId = dbCall.id;
+      }
+    } catch (err) {
+      console.warn('Error saving WhatsApp call to Supabase:', err);
+    }
 
     const newLog: CustomerCallLog = {
-      id: `call-${Date.now()}`,
+      id: savedId,
       driverName,
       driverAvatar: avatar,
       driverVehicle: vehicle,
       phone,
       type: 'outgoing',
-      dateFormatted: `Hoy, ${timeFormatted}`,
+      dateFormatted,
       duration: 'Llamada WhatsApp',
       callMethod: 'whatsapp',
     };
@@ -415,7 +567,6 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       waNum = `57${digits}`;
     }
 
-    // Directo al contacto de WhatsApp sin texto prellenado para timbrarle inmediatamente
     const waUrl = `https://wa.me/${waNum}`;
     try {
       window.location.href = waUrl;
@@ -424,8 +575,8 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   };
 
-  // Enviar mensaje en el chat
-  const handleSendMessage = (textToSend?: string) => {
+  // Enviar mensaje en el chat y guardar en Supabase
+  const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || chatInput).trim();
     if (!text || !selectedConversation) return;
 
@@ -436,8 +587,39 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
       hour12: true,
     });
 
+    let msgId = `m-${Date.now()}`;
+    try {
+      if (isUUID(selectedConversation.id)) {
+        const { data: dbMsg } = await supabase
+          .from('chat_messages')
+          .insert({
+            chat_id: selectedConversation.id,
+            sender: 'customer',
+            text,
+            time: timeFormatted,
+          })
+          .select()
+          .single();
+
+        if (dbMsg?.id) {
+          msgId = dbMsg.id;
+        }
+
+        await supabase
+          .from('chats')
+          .update({
+            last_message: text,
+            last_message_time: 'Ahora',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', selectedConversation.id);
+      }
+    } catch (err) {
+      console.warn('Error saving message to Supabase:', err);
+    }
+
     const newMsg = {
-      id: `m-${Date.now()}`,
+      id: msgId,
       sender: 'customer' as const,
       text,
       time: timeFormatted,
@@ -458,13 +640,47 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
 
     // Respuesta simulada del conductor tras 2 segundos si es la carrera activa
     if (selectedConversation.isActiveRide) {
-      setTimeout(() => {
+      setTimeout(async () => {
+        const replyText = '¡Entendido! Ya voy en camino a tu ubicación.';
+        let replyMsgId = `m-reply-${Date.now()}`;
+
+        try {
+          if (isUUID(updatedConv.id)) {
+            const { data: dbReply } = await supabase
+              .from('chat_messages')
+              .insert({
+                chat_id: updatedConv.id,
+                sender: 'driver',
+                text: replyText,
+                time: 'Ahora',
+              })
+              .select()
+              .single();
+
+            if (dbReply?.id) {
+              replyMsgId = dbReply.id;
+            }
+
+            await supabase
+              .from('chats')
+              .update({
+                last_message: replyText,
+                last_message_time: 'Ahora',
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', updatedConv.id);
+          }
+        } catch (e) {
+          console.warn('Error saving driver reply to Supabase:', e);
+        }
+
         const reply = {
-          id: `m-reply-${Date.now()}`,
+          id: replyMsgId,
           sender: 'driver' as const,
-          text: '¡Entendido! Ya voy en camino a tu ubicación.',
+          text: replyText,
           time: 'Ahora',
         };
+
         setSelectedConversation((current) =>
           current && current.id === updatedConv.id
             ? {
@@ -475,6 +691,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
               }
             : current
         );
+
         setConversations((prev) =>
           prev.map((c) =>
             c.id === updatedConv.id
@@ -491,24 +708,45 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
     }
   };
 
-  // Eliminar registro individual de llamada
-  const handleDeleteCallLog = (logId: string) => {
-    setCallLogs((prev) => prev.filter((c) => c.id !== logId));
-    showToast('Registro de llamada eliminado');
+  // Eliminar registro individual de llamada con alerta de confirmación
+  const handleDeleteCallLog = async (logId: string) => {
+    if (window.confirm('¿Deseas eliminar este registro de llamada?')) {
+      try {
+        if (isUUID(logId)) {
+          await supabase.from('call_logs').delete().eq('id', logId);
+        }
+      } catch (err) {
+        console.warn('Error deleting call log from Supabase:', err);
+      }
+      setCallLogs((prev) => prev.filter((c) => c.id !== logId));
+      showToast('Registro de llamada eliminado');
+    }
   };
 
-  // Vaciar todas las llamadas
-  const handleClearAllCalls = () => {
+  // Vaciar todas las llamadas con alerta de confirmación
+  const handleClearAllCalls = async () => {
     if (window.confirm('¿Deseas vaciar todo tu historial de llamadas con conductores?')) {
+      try {
+        await supabase.from('call_logs').delete().not('id', 'is', null);
+      } catch (err) {
+        console.warn('Error clearing call logs from Supabase:', err);
+      }
       setCallLogs([]);
       showToast('Historial de llamadas vaciado');
     }
   };
 
-  // Eliminar chat
-  const handleDeleteChat = (convId: string, e: React.MouseEvent) => {
+  // Eliminar chat con alerta de confirmación y borrado en base de datos
+  const handleDeleteChat = async (convId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (window.confirm('¿Deseas eliminar este chat?')) {
+      try {
+        if (isUUID(convId)) {
+          await supabase.from('chats').delete().eq('id', convId);
+        }
+      } catch (err) {
+        console.warn('Error deleting chat from Supabase:', err);
+      }
       setConversations((prev) => prev.filter((c) => c.id !== convId));
       if (selectedConversation?.id === convId) {
         setSelectedConversation(null);
@@ -636,7 +874,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                   {/* Banner de seguridad */}
                   <div className="text-center py-1">
                     <span className="inline-block px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-400 font-semibold">
-                      🔒 Chat seguro con tu conductor asignado
+                      🔒 Chat en vivo y seguro con tu conductor
                     </span>
                   </div>
 
@@ -907,9 +1145,9 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                         <div className="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 mx-auto grid place-items-center text-slate-400 mb-3">
                           <MessageCircle className="w-7 h-7" />
                         </div>
-                        <h4 className="font-extrabold text-sm mb-1">No se encontraron chats</h4>
+                        <h4 className="font-extrabold text-sm mb-1">No hay chats activos</h4>
                         <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                          Los mensajes directos con tus conductores asignados se mostrarán aquí.
+                          Los mensajes directos con tus conductores asignados se guardarán y mostrarán aquí.
                         </p>
                       </div>
                     )}
@@ -1032,7 +1270,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                         </div>
                         <h4 className="font-extrabold text-sm mb-1">No hay llamadas registradas</h4>
                         <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                          Las llamadas que realices a tus conductores desde los chats o viajes aparecerán
+                          Las llamadas que realices a tus conductores desde los chats o viajes se guardarán
                           en este registro.
                         </p>
                       </div>
