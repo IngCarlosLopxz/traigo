@@ -716,6 +716,7 @@ export interface DomiciliosViewProps {
   onOpenCart?: () => void;
   activeFoodOrder?: ActiveFoodOrder | null;
   onViewOrderTracking?: () => void;
+  onViewOrderDetails?: (order: ActiveFoodOrder) => void;
   userOrders?: Order[];
   isLoading?: boolean;
   onMerchantActiveChange?: (isActive: boolean) => void;
@@ -740,6 +741,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onOpenCart,
   activeFoodOrder,
   onViewOrderTracking,
+  onViewOrderDetails,
   userOrders = [],
   isLoading,
   onMerchantActiveChange,
@@ -1000,18 +1002,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               </button>
             )}
           </div>
-
-          {cartCount > 0 && onOpenCart && (
-            <button
-              type="button"
-              onClick={onOpenCart}
-              className="tap h-11 px-3.5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer shrink-0"
-              title="Ver carrito"
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>{cartCount}</span>
-            </button>
-          )}
         </div>
       </header>
 
@@ -1024,7 +1014,13 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {activeFoodOrder && (
           <div
-            onClick={onViewOrderTracking}
+            onClick={() => {
+              if (onViewOrderDetails) {
+                onViewOrderDetails(activeFoodOrder);
+              } else if (onViewOrderTracking) {
+                onViewOrderTracking();
+              }
+            }}
             className={`tap p-3.5 rounded-2xl cursor-pointer border transition-colors flex items-center justify-between gap-3 relative overflow-hidden shadow-sm ${
               isDarkMode
                 ? "bg-slate-900 border-slate-800 text-white"
@@ -1061,7 +1057,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (onViewOrderTracking) onViewOrderTracking();
+                if (onViewOrderDetails) {
+                  onViewOrderDetails(activeFoodOrder);
+                } else if (onViewOrderTracking) {
+                  onViewOrderTracking();
+                }
               }}
               className={`tap shrink-0 h-9 px-3 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer ${
                 isDarkMode
@@ -1069,7 +1069,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   : "bg-slate-900 hover:bg-black text-white"
               }`}
             >
-              <span>Ver seguimiento</span>
+              <span>Ver información</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

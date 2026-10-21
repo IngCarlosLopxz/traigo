@@ -4797,21 +4797,16 @@ export function CustomerView() {
             onToggleLike={(dishId, e) => handleToggleLike(dishId, e)}
             onOpenMenu={() => setDrawerOpen(true)}
             activeFoodOrder={activeFoodOrder}
+            onViewOrderDetails={handleOpenOrderDetails}
             onViewOrderTracking={() => {
-              setViewingCart(false);
-              setIsRestaurantDetailOpen(false);
-              setSelectedMerchant(null);
-              setViewingDish(null);
-              setMode("ride");
-              if (mapInstance.current) {
-                const activeCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
-                const nearby = getNearbyLocations(activeCoords);
-                toggleFoodRouteLine(mapInstance.current, true);
-                toggleFoodMarkers(mapInstance.current, true, activeCoords);
-                mapInstance.current.fitBounds([nearby.restaurantCoords, activeCoords], {
-                  padding: { top: 120, bottom: 280, left: 60, right: 60 },
-                  duration: 900,
-                });
+              if (activeFoodOrder) {
+                handleOpenOrderDetails(activeFoodOrder);
+              } else {
+                setViewingCart(false);
+                setIsRestaurantDetailOpen(false);
+                setSelectedMerchant(null);
+                setViewingDish(null);
+                setMode("ride");
               }
             }}
             userOrders={userOrders}
@@ -4869,6 +4864,23 @@ export function CustomerView() {
           isDarkMode={isDarkMode}
           activeRideDriver={activeRideDriver}
           showToast={showToast}
+        />
+
+        {/* MODAL DETALLES DEL PEDIDO Y CANCELACIÓN */}
+        <OrderDetailsModal
+          isOpen={orderDetailsModalOpen}
+          onClose={() => setOrderDetailsModalOpen(false)}
+          order={selectedOrderDetails}
+          onCancelOrder={handleCancelActiveOrder}
+          isDarkMode={isDarkMode}
+          onOpenChat={() => {
+            setOrderDetailsModalOpen(false);
+            setMessagesModalOpen(true);
+          }}
+          onCallPhone={(phone) => {
+            showToast(`Llamando al domiciliario: ${phone}`);
+            window.open(`tel:${phone.replace(/\s+/g, "")}`, "_self");
+          }}
         />
 
       </div>
