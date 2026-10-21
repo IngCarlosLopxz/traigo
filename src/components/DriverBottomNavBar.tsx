@@ -23,8 +23,26 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
   guildsBadge = 0,
   isDarkMode,
 }) => {
-  // Detección reactiva de modo oscuro
-  const isDark = isDarkMode ?? (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+  // Detección reactiva e instantánea de modo oscuro
+  const [htmlHasDark, setHtmlHasDark] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      return document.documentElement.classList.contains('dark');
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const checkDark = () => {
+      setHtmlHasDark(document.documentElement.classList.contains('dark'));
+    };
+    checkDark();
+    const observer = new MutationObserver(checkDark);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  const isDark = isDarkMode !== undefined ? isDarkMode : htmlHasDark;
 
   const navItems = useMemo(
     () => [
@@ -76,7 +94,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
           isDark
             ? 'bg-slate-900/95 backdrop-blur-md border-slate-800 shadow-black/60'
             : 'bg-white/95 backdrop-blur-md border-gray-100 shadow-black/10'
-        } dark:bg-slate-900/95 dark:backdrop-blur-md dark:border-slate-800 dark:shadow-black/60`}
+        }`}
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -92,10 +110,10 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
               aria-label={item.label}
               title={item.label}
               onClick={() => onTabChange(item.id)}
-              className={`group relative flex-1 h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white active:scale-95 ${
+              className={`group relative flex-1 h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95 ${
                 item.isActive
-                  ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-bold') + ' dark:text-slate-950 dark:font-bold'
-                  : (isDark ? 'text-slate-400 hover:text-white' : 'text-gray-500 hover:text-black') + ' dark:text-slate-400 dark:hover:text-white'
+                  ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-bold')
+                  : (isDark ? 'text-slate-400 hover:text-white' : 'text-gray-500 hover:text-black')
               }`}
             >
               {/* Píldora activa con contraste perfecto en modo claro y oscuro */}
@@ -105,7 +123,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
                   layout="position"
                   className={`absolute inset-0 rounded-full pointer-events-none shadow-sm ${
                     isDark ? 'bg-white' : 'bg-black'
-                  } dark:bg-white`}
+                  }`}
                   transition={{
                     type: 'spring',
                     stiffness: 400,
@@ -139,8 +157,8 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
               <span
                 className={`relative z-10 text-[10px] leading-tight font-medium tracking-tight truncate max-w-full px-1 pointer-events-none transition-colors duration-200 ${
                   item.isActive
-                    ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-semibold') + ' dark:text-slate-950 dark:font-bold'
-                    : (isDark ? 'text-slate-400 group-hover:text-white' : 'text-gray-500 group-hover:text-black') + ' dark:text-slate-400 dark:group-hover:text-white'
+                    ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-semibold')
+                    : (isDark ? 'text-slate-400 group-hover:text-white' : 'text-gray-500 group-hover:text-black')
                 }`}
               >
                 {item.label}

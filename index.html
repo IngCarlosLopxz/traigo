@@ -12,10 +12,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script>
       try {
-        if (localStorage.getItem("traigo_theme") === "dark") {
+        var savedTheme = localStorage.getItem("traigo_theme");
+        var manual = localStorage.getItem("traigo_theme_manual") === "true";
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if ((manual && savedTheme === "dark") || (!manual && (prefersDark || savedTheme === "dark"))) {
           document.documentElement.classList.add("dark");
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", "#0f172a");
+        } else {
+          document.documentElement.classList.remove("dark");
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", "#ffffff");
         }
       } catch (e) {}
     </script>

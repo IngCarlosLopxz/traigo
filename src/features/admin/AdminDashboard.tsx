@@ -50,6 +50,12 @@ import {
   ShieldCheck,
   LifeBuoy,
   Settings as SettingsIcon,
+  Upload,
+  Link2,
+  ExternalLink,
+  Edit3,
+  ArrowLeft,
+  Eye,
 } from "lucide-react";
 
 type AdminTab =
@@ -61,6 +67,29 @@ type AdminTab =
   | "promos_points"
   | "users_messages"
   | "database";
+
+
+const RESTAURANT_PHOTO_PRESETS = [
+  { label: "Hamburguesas & Grill", url: "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=75" },
+  { label: "Pizzería Artesanal", url: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=75" },
+  { label: "Sushi & Asiático", url: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=75" },
+  { label: "Parrilla & Carnes", url: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=75" },
+  { label: "Tacos & Mexicano", url: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=800&q=75" },
+  { label: "Postres & Café", url: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=800&q=75" },
+  { label: "Saludable & Bowls", url: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=75" },
+  { label: "Tiendas & Mercado", url: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=75" },
+];
+
+const DISH_PHOTO_PRESETS = [
+  { label: "Hamburguesa Doble", url: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=70" },
+  { label: "Pizza Especial", url: "https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?auto=format&fit=crop&w=600&q=70" },
+  { label: "Roll de Sushi", url: "https://images.unsplash.com/photo-1611143669185-af224c5e3252?auto=format&fit=crop&w=600&q=70" },
+  { label: "Tacos al Pastor", url: "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?auto=format&fit=crop&w=600&q=70" },
+  { label: "Costillas BBQ", url: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=70" },
+  { label: "Salchipapas", url: "https://images.unsplash.com/photo-1576107232684-1279f3908594?auto=format&fit=crop&w=600&q=70" },
+  { label: "Postre Gourmet", url: "https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=600&q=70" },
+  { label: "Bebida Refrescante", url: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=70" },
+];
 
 export const AdminDashboard: React.FC = () => {
   const { user, profile, signOut } = useAuth();
@@ -92,6 +121,13 @@ export const AdminDashboard: React.FC = () => {
 
   const [restaurantModalOpen, setRestaurantModalOpen] = useState(false);
   const [editingRestaurant, setEditingRestaurant] = useState<Partial<Restaurant> | null>(null);
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState<string | null>(null);
+  const [restaurantSearch, setRestaurantSearch] = useState("");
+  const [restaurantCategoryFilter, setRestaurantCategoryFilter] = useState("all");
+  const [dishSearch, setDishSearch] = useState("");
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
+  const [copyLinkSuccess, setCopyLinkSuccess] = useState(false);
 
   const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [editingPromo, setEditingPromo] = useState<Partial<Promotion> | null>(null);
@@ -1109,109 +1145,404 @@ export const AdminDashboard: React.FC = () => {
         {/* ============================================================ */}
         {/* TAB 3: RESTAURANTES, CATEGORÍAS Y MENÚS                       */}
         {/* ============================================================ */}
-        {activeTab === "restaurants" && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-black text-slate-900">Comidas, Restaurantes y Menús</h3>
-                <p className="text-xs text-slate-500">
-                  {restaurants.length} comercios registrados · {products.length} platos y comidas
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setEditingRestaurant({
-                    name: "",
-                    kind: "Hamburguesas gourmet & papas",
-                    category: "comida_rapida",
-                    rating: 4.8,
-                    delivery_time: "20-30",
-                    delivery_fee: 0,
-                    min_price: 15000,
-                    image_url:
-                      "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=75",
-                    is_featured: true,
-                  });
-                  setRestaurantModalOpen(true);
-                }}
-                className="tap px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
-              >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>Agregar Restaurante</span>
-              </button>
-            </div>
+        {activeTab === "restaurants" && (() => {
+          const selectedRestaurant = restaurants.find((r) => r.id === selectedRestaurantId);
+          const filteredRestaurants = restaurants.filter((r) => {
+            const matchesSearch =
+              r.name.toLowerCase().includes(restaurantSearch.toLowerCase()) ||
+              r.kind.toLowerCase().includes(restaurantSearch.toLowerCase());
+            const matchesCat = restaurantCategoryFilter === "all" || r.category === restaurantCategoryFilter;
+            return matchesSearch && matchesCat;
+          });
 
-            {/* Listado de Restaurantes */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {restaurants.map((r) => (
-                <div
-                  key={r.id}
-                  className="rounded-3xl bg-white border border-slate-200 overflow-hidden space-y-3 shadow-2xs"
-                >
-                  <div className="relative h-32 w-full bg-slate-100">
-                    <img
-                      src={r.image_url}
-                      alt={r.name}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-black/20" />
-                    <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/70 backdrop-blur-xs text-[10px] font-extrabold text-white uppercase">
-                      {r.category.replace("_", " ")}
-                    </span>
-                    <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-white">
-                      <div>
-                        <h4 className="text-sm font-black leading-tight drop-shadow-sm">
-                          {r.name}
-                        </h4>
-                        <p className="text-[10px] text-slate-200 drop-shadow-sm">{r.kind}</p>
-                      </div>
-                      <div className="flex items-center gap-1 text-xs font-black text-amber-400">
-                        <Star className="w-3.5 h-3.5 fill-amber-400" />
-                        <span>{r.rating}</span>
-                      </div>
-                    </div>
+          const restaurantProducts = selectedRestaurant
+            ? products.filter((p) => p.restaurant_id === selectedRestaurant.id && p.name.toLowerCase().includes(dishSearch.toLowerCase()))
+            : [];
+
+          const registrationUrl = typeof window !== "undefined" ? `${window.location.origin}/?registro_comercio=1` : "";
+          const isRegActive = settings.restaurant_registration_enabled !== false;
+
+          return (
+            <div className="space-y-6">
+              {/* BANNER / CONTROL DEL ENLACE DE REGISTRO PÚBLICO */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
+                    <Link2 className="w-5 h-5" />
                   </div>
-
-                  <div className="p-4 pt-0 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
-                      <span>Tiempo: {r.delivery_time} min</span>
-                      <span>
-                        Envío:{" "}
-                        {r.delivery_fee === 0
-                          ? "Gratis"
-                          : `$${r.delivery_fee.toLocaleString("es-CO")}`}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-sm font-black text-slate-900 tracking-tight">Enlace Público de Afiliación de Restaurantes</h4>
+                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                        isRegActive ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200"
+                      }`}>
+                        {isRegActive ? "ENLACE ACTIVO" : "ENLACE DESACTIVADO"}
                       </span>
                     </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                      <button
-                        onClick={() => {
-                          setEditingRestaurant(r);
-                          setRestaurantModalOpen(true);
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (confirm(`¿Eliminar ${r.name}?`)) {
-                            await adminService.deleteRestaurant(r.id);
-                            setRestaurants((prev) => prev.filter((item) => item.id !== r.id));
-                            showToast("Restaurante eliminado");
-                          }
-                        }}
-                        className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer border border-rose-100"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <p className="text-xs text-slate-500">
+                      Comparte este enlace a nuevos comercios para que ingresen sus datos y registren su carta directamente.
+                    </p>
                   </div>
                 </div>
-              ))}
+
+                <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                  {/* Switch para Activar / Desactivar link */}
+                  <button
+                    onClick={() => handleToggleSetting("restaurant_registration_enabled", !isRegActive)}
+                    className={`tap px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition-all cursor-pointer ${
+                      isRegActive
+                        ? "bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100"
+                        : "bg-slate-100 border-slate-300 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    <span className={`w-2.5 h-2.5 rounded-full ${isRegActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+                    <span>{isRegActive ? "Desactivar Enlace" : "Activar Enlace"}</span>
+                  </button>
+
+                  {/* Botón Copiar Link */}
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(registrationUrl);
+                      setCopyLinkSuccess(true);
+                      showToast("¡Enlace de registro copiado al portapapeles!");
+                      setTimeout(() => setCopyLinkSuccess(false), 2500);
+                    }}
+                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    {copyLinkSuccess ? <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[3]" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copyLinkSuccess ? "¡Copiado!" : "Copiar Enlace"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* ENCABEZADO Y BOTÓN CREAR RESTAURANTE */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-black text-slate-900 tracking-tight">Comidas, Restaurantes y Cartas</h3>
+                  <p className="text-xs text-slate-500">
+                    {restaurants.length} comercios registrados · {products.length} platos en total
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setEditingRestaurant({
+                      name: "",
+                      kind: "Hamburguesas gourmet & papas",
+                      category: "comida_rapida",
+                      rating: 5.0,
+                      delivery_time: "20-30",
+                      delivery_fee: 0,
+                      min_price: 15000,
+                      image_url: RESTAURANT_PHOTO_PRESETS[0].url,
+                      is_featured: true,
+                    });
+                    setRestaurantModalOpen(true);
+                  }}
+                  className="tap px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                >
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <span>Crear Restaurante</span>
+                </button>
+              </div>
+
+              {/* WORKSPACE FLEX MASTER-DETAIL */}
+              <div className="flex flex-col lg:flex-row gap-6 items-start">
+                {/* COLUMNA IZQUIERDA: LISTA DE RESTAURANTES */}
+                <div className="w-full lg:w-[380px] xl:w-[410px] shrink-0 space-y-3">
+                  <div className="bg-white border border-slate-200 rounded-3xl p-4 shadow-2xs space-y-3">
+                    <div className="relative">
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={restaurantSearch}
+                        onChange={(e) => setRestaurantSearch(e.target.value)}
+                        placeholder="Buscar restaurante o comida..."
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none"
+                      />
+                    </div>
+
+                    {/* Filtros por Categoría */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                      {[
+                        { id: "all", label: "Todos" },
+                        { id: "comida_rapida", label: "Rápida" },
+                        { id: "gourmet", label: "Gourmet" },
+                        { id: "tradicional", label: "Tradicional" },
+                        { id: "postres_bebidas", label: "Postres" },
+                        { id: "saludable", label: "Saludable" },
+                        { id: "tiendas", label: "Tiendas" },
+                      ].map((cat) => (
+                        <button
+                          key={cat.id}
+                          onClick={() => setRestaurantCategoryFilter(cat.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-colors ${
+                            restaurantCategoryFilter === cat.id
+                              ? "bg-slate-900 text-white"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Listado scrolleable de restaurantes */}
+                  <div className="space-y-3 max-h-[750px] overflow-y-auto no-scrollbar pr-1">
+                    {filteredRestaurants.length === 0 ? (
+                      <div className="text-center py-10 bg-white rounded-3xl border border-slate-200 p-4 text-xs text-slate-400 font-bold">
+                        No se encontraron restaurantes
+                      </div>
+                    ) : (
+                      filteredRestaurants.map((r) => {
+                        const isSelected = selectedRestaurantId === r.id;
+                        const dishCount = products.filter((p) => p.restaurant_id === r.id).length;
+
+                        return (
+                          <div
+                            key={r.id}
+                            onClick={() => setSelectedRestaurantId(r.id)}
+                            className={`rounded-3xl border transition-all cursor-pointer overflow-hidden p-3 flex gap-3.5 items-center group ${
+                              isSelected
+                                ? "bg-emerald-50/40 border-emerald-500 shadow-md ring-2 ring-emerald-500/20"
+                                : "bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs"
+                            }`}
+                          >
+                            <div className="w-20 h-20 rounded-2xl bg-slate-100 overflow-hidden shrink-0 relative border border-slate-200">
+                              <img src={r.image_url} alt={r.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-black">
+                                ★ {r.rating}
+                              </span>
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1 mb-0.5">
+                                <h4 className="text-xs font-black text-slate-900 truncate">{r.name}</h4>
+                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                  {r.category.replace("_", " ")}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 truncate mb-1.5">{r.kind}</p>
+                              
+                              <div className="flex items-center justify-between text-[10px] text-slate-500 font-medium">
+                                <span className="text-emerald-700 font-bold">{dishCount} platos en carta</span>
+                                <span>{r.delivery_fee === 0 ? "Envío Gratis" : `Envío ${r.delivery_fee.toLocaleString("es-CO")}`}</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* COLUMNA DERECHA: DETALLE DEL RESTAURANTE & CARTA / MENÚ */}
+                <div className="flex-1 w-full min-w-0">
+                  {!selectedRestaurant ? (
+                    <div className="bg-white border border-dashed border-slate-300 rounded-3xl p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs">
+                      <div className="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                        <UtensilsCrossed className="w-8 h-8" />
+                      </div>
+                      <div className="max-w-sm">
+                        <h4 className="text-sm font-black text-slate-800">Selecciona un Restaurante</h4>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Haz clic en cualquier restaurante de la lista izquierda para abrir su información, crear platos en su carta y subir fotos.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      {/* Portada del Restaurante Abierto */}
+                      <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xs">
+                        <div className="relative h-44 w-full bg-slate-200">
+                          <img src={selectedRestaurant.image_url} alt={selectedRestaurant.name} className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-black/30 to-transparent" />
+                          
+                          <div className="absolute top-4 left-4">
+                            <button
+                              onClick={() => setSelectedRestaurantId(null)}
+                              className="tap px-3 py-1.5 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                              <span>Volver</span>
+                            </button>
+                          </div>
+
+                          <div className="absolute top-4 right-4 flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                setEditingRestaurant(selectedRestaurant);
+                                setRestaurantModalOpen(true);
+                              }}
+                              className="tap px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Editar Comercio</span>
+                            </button>
+                            <button
+                              onClick={async () => {
+                                if (confirm(`¿Eliminar ${selectedRestaurant.name}?`)) {
+                                  await adminService.deleteRestaurant(selectedRestaurant.id);
+                                  setRestaurants((prev) => prev.filter((item) => item.id !== selectedRestaurant.id));
+                                  setSelectedRestaurantId(null);
+                                  showToast("Restaurante eliminado");
+                                }
+                              }}
+                              className="tap p-2 rounded-xl bg-rose-600/90 hover:bg-rose-700 text-white cursor-pointer shadow-sm"
+                              title="Eliminar restaurante"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between text-white">
+                            <div>
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-black uppercase">
+                                  {selectedRestaurant.category.replace("_", " ")}
+                                </span>
+                                <span className="text-xs font-black text-amber-400 flex items-center gap-1">
+                                  ★ {selectedRestaurant.rating}
+                                </span>
+                              </div>
+                              <h2 className="text-xl font-black tracking-tight">{selectedRestaurant.name}</h2>
+                              <p className="text-xs text-slate-200">{selectedRestaurant.kind}</p>
+                            </div>
+
+                            <div className="hidden sm:block text-right text-xs text-slate-200 font-medium">
+                              <div>Entrega: {selectedRestaurant.delivery_time} min</div>
+                              <div>Envío: {selectedRestaurant.delivery_fee === 0 ? "Gratis" : `${selectedRestaurant.delivery_fee.toLocaleString("es-CO")}`}</div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* SECCIÓN DE LA CARTA / MENÚ */}
+                      <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-2xs space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                          <div>
+                            <h4 className="text-sm font-black text-slate-900 tracking-tight">Carta y Menú del Restaurante</h4>
+                            <p className="text-xs text-slate-500">
+                              {products.filter((p) => p.restaurant_id === selectedRestaurant.id).length} platos registrados
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() => {
+                              setEditingProduct({
+                                restaurant_id: selectedRestaurant.id,
+                                name: "",
+                                description: "",
+                                price: 18000,
+                                category: selectedRestaurant.category,
+                                image_url: DISH_PHOTO_PRESETS[0].url,
+                                is_bestseller: false,
+                                is_trending: false,
+                              });
+                              setProductModalOpen(true);
+                            }}
+                            className="tap px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md transition-colors"
+                          >
+                            <Plus className="w-4 h-4 stroke-[3]" />
+                            <span>Agregar Plato a la Carta</span>
+                          </button>
+                        </div>
+
+                        {/* Buscador de platos */}
+                        <div className="relative">
+                          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="text"
+                            value={dishSearch}
+                            onChange={(e) => setDishSearch(e.target.value)}
+                            placeholder="Buscar en la carta por nombre..."
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none"
+                          />
+                        </div>
+
+                        {/* Cuadrícula de Platos */}
+                        {restaurantProducts.length === 0 ? (
+                          <div className="text-center py-12 border border-dashed border-slate-200 rounded-2xl p-4 space-y-3">
+                            <p className="text-xs text-slate-400 font-bold">Este restaurante aún no tiene platos en su carta.</p>
+                            <button
+                              onClick={() => {
+                                setEditingProduct({
+                                  restaurant_id: selectedRestaurant.id,
+                                  name: "",
+                                  description: "",
+                                  price: 18000,
+                                  category: selectedRestaurant.category,
+                                  image_url: DISH_PHOTO_PRESETS[0].url,
+                                  is_bestseller: false,
+                                  is_trending: false,
+                                });
+                                setProductModalOpen(true);
+                              }}
+                              className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                            >
+                              + Crear Primer Plato
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                            {restaurantProducts.map((dish) => (
+                              <div key={dish.id} className="rounded-2xl border border-slate-200 bg-white overflow-hidden p-3 flex flex-col justify-between group shadow-2xs hover:shadow-sm transition-all">
+                                <div className="space-y-2.5">
+                                  <div className="relative h-32 w-full rounded-xl overflow-hidden bg-slate-100">
+                                    <img src={dish.image_url} alt={dish.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-lg bg-slate-950/80 backdrop-blur-xs text-emerald-400 text-xs font-black">
+                                      ${dish.price.toLocaleString("es-CO")}
+                                    </span>
+                                    {dish.is_bestseller && (
+                                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-black">
+                                        MÁS VENDIDO
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div>
+                                    <h5 className="text-xs font-black text-slate-900 leading-tight mb-1">{dish.name}</h5>
+                                    <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">{dish.description}</p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-1.5 pt-3 border-t border-slate-100 mt-3">
+                                  <button
+                                    onClick={() => {
+                                      setEditingProduct(dish);
+                                      setProductModalOpen(true);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold"
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    onClick={async () => {
+                                      if (confirm(`¿Eliminar el plato "${dish.name}"?`)) {
+                                        await adminService.deleteProduct(dish.id);
+                                        setProducts((prev) => prev.filter((p) => p.id !== dish.id));
+                                        showToast("Plato eliminado de la carta");
+                                      }
+                                    }}
+                                    className="p-1 rounded-lg text-rose-500 hover:bg-rose-50"
+                                    title="Eliminar plato"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ============================================================ */}
         {/* TAB 4: BANNERS PUBLICITARIOS                                 */}

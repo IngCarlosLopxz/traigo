@@ -139,10 +139,16 @@ export function CustomerView() {
     return {};
   });
   
-  // Modo oscuro / modo claro
+  // Modo oscuro / modo claro (respeta tema del sistema y preferencia manual)
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("traigo_theme") === "dark";
+      const savedTheme = localStorage.getItem("traigo_theme");
+      const manual = localStorage.getItem("traigo_theme_manual") === "true";
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (manual && savedTheme) {
+        return savedTheme === "dark";
+      }
+      return prefersDark || savedTheme === "dark";
     }
     return false;
   });
@@ -151,14 +157,26 @@ export function CustomerView() {
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (isDarkMode) {
       document.documentElement.classList.add("dark");
-      localStorage.setItem("traigo_theme", "dark");
       if (themeColorMeta) themeColorMeta.setAttribute("content", "#0f172a");
     } else {
       document.documentElement.classList.remove("dark");
-      localStorage.setItem("traigo_theme", "light");
       if (themeColorMeta) themeColorMeta.setAttribute("content", "#ffffff");
     }
   }, [isDarkMode]);
+
+  // Escuchar cambios reactivos en el tema del sistema operativo
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+      const manual = localStorage.getItem("traigo_theme_manual") === "true";
+      if (!manual) {
+        setIsDarkMode(e.matches);
+      }
+    };
+    mediaQuery.addEventListener("change", handleSystemThemeChange);
+    return () => mediaQuery.removeEventListener("change", handleSystemThemeChange);
+  }, []);
 
   // Ubicación del usuario: null por defecto (ninguna ubicación premarcada sin autorización del usuario)
   // Si el usuario la acepta, queda guardada permanentemente en localStorage

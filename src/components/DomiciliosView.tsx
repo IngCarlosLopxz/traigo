@@ -17,7 +17,9 @@ import {
   ChevronLeft,
 } from 'lucide-react';
 import type { Dish, Merchant, ActiveFoodOrder } from '../App';
-import type { Order } from '../types/database.types';
+import type { Order, Banner } from '../types/database.types';
+import { supabase } from '../lib/supabase';
+import { DEFAULT_BANNERS } from '../lib/adminService';
 import { RestaurantCardSkeleton } from './RestaurantCardSkeleton';
 
 // ==========================================
@@ -199,35 +201,7 @@ const FOOD_CATEGORIES: FoodCategoryItem[] = [
   },
 ];
 
-const PROMO_BANNERS = [
-  {
-    id: 'banner-sushi',
-    title: 'Combo Familiar Sushi Zen',
-    subtitle: 'Envío gratis directo a tu puerta hoy',
-    tag: 'POPULAR',
-    bgGradient: 'from-blue-950 to-slate-900',
-    accentColor: '#10B981',
-    image: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=600&q=80',
-  },
-  {
-    id: 'banner-promo',
-    title: '50% Dcto en tu Primer Pedido',
-    subtitle: 'Aplica en restaurantes aliados seleccionados',
-    tag: 'PROMO FLASH',
-    bgGradient: 'from-emerald-900 to-slate-900',
-    accentColor: '#10B981',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
-  },
-  {
-    id: 'banner-dessert',
-    title: 'Postres & Cafés Especiales',
-    subtitle: 'Recibe en menos de 20 minutos con Traigo',
-    tag: 'RECOMENDADO',
-    bgGradient: 'from-amber-950 to-slate-900',
-    accentColor: '#F59E0B',
-    image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80',
-  },
-];
+const FALLBACK_BANNERS: Banner[] = DEFAULT_BANNERS;
 
 // Formateador moneda pesos colombianos
 const money = (n: number) => '$' + n.toLocaleString('es-CO');
@@ -766,6 +740,58 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     onMerchantActiveChange?.(!!currentMerchant);
   }, [currentMerchant, onMerchantActiveChange]);
 
+  // Banners traídos en tiempo real desde la base de datos de Supabase
+  const [promoBanners, setPromoBanners] = useState<Banner[]>(() => {
+    try {
+      const cached = localStorage.getItem("traigo_banners_cache");
+      return cached ? JSON.parse(cached) : FALLBACK_BANNERS;
+    } catch {
+      return FALLBACK_BANNERS;
+    }
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchBannersFromDb = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("banners")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true });
+
+        if (!error && data && data.length > 0 && isMounted) {
+          setPromoBanners(data);
+          try {
+            localStorage.setItem("traigo_banners_cache", JSON.stringify(data));
+          } catch {}
+        }
+      } catch (err) {
+        console.warn("Aviso al consultar banners en Supabase:", err);
+      }
+    };
+
+    fetchBannersFromDb();
+
+    // Suscripción en tiempo real: sincroniza instantáneamente cambios realizados en el panel Admin
+    const channel = supabase
+      .channel("realtime-client-banners-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "banners" },
+        () => {
+          fetchBannersFromDb();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   // Carrusel de banners auto-play cada 3s
   const [activeBannerIdx, setActiveBannerIdx] = useState<number>(0);
   const bannerScrollRef = useRef<HTMLDivElement>(null);
@@ -776,12 +802,12 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   const [isLoadingMoreRestaurants, setIsLoadingMoreRestaurants] = useState<boolean>(false);
 
   useEffect(() => {
-    if (PROMO_BANNERS.length <= 1) return;
+    if (promoBanners.length <= 1) return;
 
     const interval = setInterval(() => {
       if (isInteractingRef.current) return;
       setActiveBannerIdx((prev) => {
-        const next = (prev + 1) % PROMO_BANNERS.length;
+        const next = (prev + 1) % promoBanners.length;
         const container = bannerScrollRef.current;
         if (container) {
           const itemWidth = container.clientWidth * 0.88 + 12;
@@ -795,7 +821,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     }, 3000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [promoBanners.length]);
 
   // Filtrado y deduplicación inteligente
   // Mapeo de categoría seleccionada a platos
@@ -1099,54 +1125,66 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 onScroll={(e) => {
                   const el = e.currentTarget;
                   const idx = Math.round(el.scrollLeft / (el.clientWidth * 0.88 + 12));
-                  if (idx !== activeBannerIdx && idx >= 0 && idx < PROMO_BANNERS.length) {
+                  if (idx !== activeBannerIdx && idx >= 0 && idx < promoBanners.length) {
                     setActiveBannerIdx(idx);
                   }
                 }}
                 className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1"
               >
-                {PROMO_BANNERS.map((banner, idx) => (
-                  <div
-                    key={banner.id}
-                    onClick={() => {
-                      setActiveBannerIdx(idx);
-                      const container = bannerScrollRef.current;
-                      if (container) {
-                        const itemWidth = container.clientWidth * 0.88 + 12;
-                        container.scrollTo({ left: idx * itemWidth, behavior: 'smooth' });
-                      }
-                    }}
-                    className={`tap snap-center shrink-0 w-[88%] sm:w-[320px] rounded-3xl p-4.5 overflow-hidden relative shadow-lg cursor-pointer bg-gradient-to-br ${banner.bgGradient} text-white flex flex-col justify-between min-h-[145px] border border-slate-800`}
-                  >
-                    <div className="relative z-10 max-w-[62%]">
-                      <span
-                        className="inline-block text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full mb-1.5"
-                        style={{ backgroundColor: banner.accentColor, color: '#0f172a' }}
-                      >
-                        {banner.tag}
-                      </span>
-                      <h3 className="text-sm font-black leading-snug line-clamp-2">{banner.title}</h3>
-                      <p className="text-[11px] text-slate-300 font-medium mt-1 leading-tight line-clamp-2">
-                        {banner.subtitle}
-                      </p>
-                    </div>
+                {promoBanners.map((banner, idx) => {
+                  const bannerImage =
+                    (banner as any).image_url ||
+                    (banner as any).image ||
+                    "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=70";
+                  const accentColor =
+                    (banner as any).accent_color ||
+                    (banner as any).accentColor ||
+                    "#10B981";
+                  const tagText = banner.tag || "DESTACADO";
 
-                    <div className="absolute right-0 bottom-0 top-0 w-[42%] overflow-hidden">
-                      <img
-                        src={banner.image}
-                        alt={banner.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover rounded-l-3xl shadow-md"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-r from-slate-900/90 to-transparent" />
+                  return (
+                    <div
+                      key={banner.id || idx}
+                      onClick={() => {
+                        setActiveBannerIdx(idx);
+                        const container = bannerScrollRef.current;
+                        if (container) {
+                          const itemWidth = container.clientWidth * 0.88 + 12;
+                          container.scrollTo({ left: idx * itemWidth, behavior: 'smooth' });
+                        }
+                      }}
+                      className="tap snap-center shrink-0 w-[88%] sm:w-[320px] rounded-3xl p-4.5 overflow-hidden relative shadow-lg cursor-pointer bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 text-white flex flex-col justify-between min-h-[145px] border border-slate-800"
+                    >
+                      <div className="relative z-10 max-w-[62%]">
+                        <span
+                          className="inline-block text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full mb-1.5"
+                          style={{ backgroundColor: accentColor, color: '#0f172a' }}
+                        >
+                          {tagText}
+                        </span>
+                        <h3 className="text-sm font-black leading-snug line-clamp-2">{banner.title}</h3>
+                        <p className="text-[11px] text-slate-300 font-medium mt-1 leading-tight line-clamp-2">
+                          {banner.subtitle}
+                        </p>
+                      </div>
+
+                      <div className="absolute right-0 bottom-0 top-0 w-[42%] overflow-hidden">
+                        <img
+                          src={bannerImage}
+                          alt={banner.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover rounded-l-3xl shadow-md"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-r from-slate-900/90 to-transparent" />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Indicadores */}
               <div className="flex justify-center items-center gap-1.5 mt-2">
-                {PROMO_BANNERS.map((_, i) => (
+                {promoBanners.map((_, i) => (
                   <button
                     key={i}
                     type="button"
