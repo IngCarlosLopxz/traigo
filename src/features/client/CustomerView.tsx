@@ -1487,7 +1487,7 @@ export function CustomerView() {
           if (updated && updated.status === "confirmado" && updated.driver_id) {
             setConfirmState("done");
             showToast("¡Un mototaxi aceptó tu viaje y está en camino!");
-            setUserPoints((p) => p + 150);
+            setUserPoints((p) => p + 50);
 
             if (mapInstance.current) {
               const map = mapInstance.current;
@@ -1597,7 +1597,7 @@ export function CustomerView() {
       }
     }
 
-    const earnedPoints = Math.max(100, Math.round(cartTotal / 100));
+    const earnedPoints = Math.round(cartTotal);
     setUserPoints((p) => p + earnedPoints);
     setCartItems({});
     setViewingCart(false);
@@ -3557,7 +3557,7 @@ export function CustomerView() {
                       </details>
                       <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
                         <summary className="font-bold">3. ¿Qué son y cómo acumulo Puntos Go?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Con cada motocarro completado recibes +150 Puntos Go fijos y con cada orden de comida acumulas 1 punto por cada $100 COP. Puedes canjearlos por descuentos en la app.</p>
+                        <p className="mt-1 text-[11px] text-slate-400">Con cada motocarro completado recibes +50 Puntos Go fijos y con cada orden de comida acumulas 1 punto por cada $1 COP gastado según el precio de la comida. Puedes canjearlos por descuentos en la app.</p>
                       </details>
                       <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
                         <summary className="font-bold">4. ¿Cuáles son los métodos de pago?</summary>
@@ -3622,11 +3622,11 @@ export function CustomerView() {
                       <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[11px]">
                         <div className="bg-white/5 rounded-xl p-2">
                           <p className="text-slate-400 font-medium">Por cada viaje</p>
-                          <p className="font-extrabold text-emerald-400">+150 pts fijos</p>
+                          <p className="font-extrabold text-emerald-400">+50 pts fijos</p>
                         </div>
                         <div className="bg-white/5 rounded-xl p-2">
                           <p className="text-slate-400 font-medium">Por comida</p>
-                          <p className="font-extrabold text-amber-400">1 pt / $100 COP</p>
+                          <p className="font-extrabold text-amber-400">1 pt / $1 COP</p>
                         </div>
                       </div>
                     </div>
@@ -3654,7 +3654,7 @@ export function CustomerView() {
                         <div className="space-y-2.5">
                           {userOrders.map((order) => {
                             const isMototaxi = order.order_type === "motocarro";
-                            const earned = isMototaxi ? 150 : Math.max(100, Math.round(Number(order.amount || 0) / 100));
+                            const earned = isMototaxi ? 50 : Math.round(Number(order.amount || 0));
                             return (
                               <div
                                 key={order.id}
@@ -3704,77 +3704,14 @@ export function CustomerView() {
                           })}
                         </div>
                       ) : (
-                        /* Datos de demostración si la base de datos está vacía */
-                        <div className="space-y-2.5">
-                          {[
-                            {
-                              id: "pts-demo-1",
-                              type: "motocarro",
-                              title: "Viaje en Mototaxi (Parque 93 → C.C. Andino)",
-                              date: "Ayer, 4:20 PM",
-                              amount: 14500,
-                              pts: 150,
-                            },
-                            {
-                              id: "pts-demo-2",
-                              type: "domicilio",
-                              title: "Burger Lab (Classic Double Smash)",
-                              date: "08 Octubre",
-                              amount: 23900,
-                              pts: 239,
-                            },
-                            {
-                              id: "pts-demo-3",
-                              type: "motocarro",
-                              title: "Viaje en Mototaxi (Aeropuerto El Dorado → Chapinero)",
-                              date: "05 Octubre",
-                              amount: 32000,
-                              pts: 150,
-                            },
-                            {
-                              id: "pts-demo-4",
-                              type: "domicilio",
-                              title: "Pizzería Napoli (Pepperoni & Bebida)",
-                              date: "01 Octubre",
-                              amount: 29000,
-                              pts: 290,
-                            },
-                          ].map((item) => (
-                            <div
-                              key={item.id}
-                              className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-soft ${
-                                isDarkMode
-                                  ? "bg-slate-800/90 border-slate-700/80 text-white"
-                                  : "bg-slate-50 border-slate-200/80 text-slate-900"
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 ${
-                                  item.type === "motocarro"
-                                    ? "bg-slate-900 text-white dark:bg-slate-700"
-                                    : "bg-amber-500/20 text-amber-500"
-                                }`}>
-                                  {item.type === "motocarro" ? <CarFront className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="font-extrabold text-xs truncate">{item.title}</p>
-                                  <p className={`text-[11px] flex items-center gap-1.5 mt-0.5 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
-                                    <span>{item.date}</span>
-                                    <span>·</span>
-                                    <span>{money(item.amount)}</span>
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <span className="inline-flex items-center gap-0.5 text-xs font-black text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg">
-                                  +{item.pts} pts
-                                </span>
-                                <p className="text-[10px] text-slate-400 uppercase font-bold mt-0.5">
-                                  Completado
-                                </p>
-                              </div>
-                            </div>
-                          ))}
+                        <div className="py-12 flex flex-col items-center justify-center text-center px-4">
+                          <div className={`w-14 h-14 rounded-2xl grid place-items-center mb-3 ${isDarkMode ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-400"}`}>
+                            <Award className="w-7 h-7 text-amber-500" />
+                          </div>
+                          <p className={`font-bold text-sm ${isDarkMode ? "text-white" : "text-slate-900"}`}>Sin actividad de puntos aún</p>
+                          <p className="text-xs text-slate-400 max-w-xs mt-1">
+                            Gana +50 Puntos Go con cada viaje en motocarro y 1 Punto Go por cada $1 COP en pedidos de comida.
+                          </p>
                         </div>
                       )}
                     </div>
