@@ -180,10 +180,6 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
     >
       {/* 1. ENCABEZADO MINIMALISTA */}
       <div className="pt-1 pb-3 mb-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-black uppercase tracking-wider mb-1">
-          <CarFront className="w-3 h-3" />
-          <span>Vehículo Público</span>
-        </span>
         <h1 className={`text-lg sm:text-xl font-black leading-tight ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
           Agendar Vehículo Público
         </h1>

@@ -2170,11 +2170,11 @@ export function CustomerView() {
                       e.stopPropagation();
                       handleOpenOrderDetails(activeFoodOrder);
                     }}
-                    className="tap h-8 px-3 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all"
+                    className="tap h-8 px-3 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all border-0 outline-none"
                     title="Ver detalles completos del pedido"
                   >
-                    <span>Ver pedido</span>
-                    <ChevronRight className="h-3.5 w-3.5 text-white" />
+                    <span className="text-white font-black text-xs">Ver pedido</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-white" stroke="#ffffff" />
                   </button>
 
                   <button

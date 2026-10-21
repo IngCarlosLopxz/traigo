@@ -281,11 +281,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <div
                         className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
                           currentStep >= 1
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900"
+                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
                         }`}
                       >
-                        <ChefHat className="w-4 h-4 text-white" />
+                        <ChefHat className="w-4 h-4 text-white" stroke="#ffffff" />
                       </div>
                       <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 leading-tight">
                         En cocina
@@ -297,11 +297,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <div
                         className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
                           currentStep >= 2
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900"
+                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
                         }`}
                       >
-                        <Store className="w-4 h-4 text-white" />
+                        <Store className="w-4 h-4 text-white" stroke="#ffffff" />
                       </div>
                       <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 leading-tight">
                         Al local
@@ -313,11 +313,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <div
                         className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
                           currentStep >= 3
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900"
+                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
                         }`}
                       >
-                        <Bike className="w-4 h-4 text-white" />
+                        <Bike className="w-4 h-4 text-white" stroke="#ffffff" />
                       </div>
                       <span
                         className={`text-[10px] font-bold leading-tight ${
@@ -333,11 +333,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <div
                         className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
                           currentStep >= 4
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900"
+                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
                         }`}
                       >
-                        <PackageCheck className="w-4 h-4 text-white" />
+                        <PackageCheck className="w-4 h-4 text-white" stroke="#ffffff" />
                       </div>
                       <span
                         className={`text-[10px] font-bold leading-tight ${
@@ -518,10 +518,10 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmCancelOpen(true)}
-                  className="tap w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer"
+                  className="tap w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer border-0 outline-none"
                 >
-                  <Trash2 className="w-4 h-4 text-white" />
-                  <span>
+                  <Trash2 className="w-4 h-4 text-white" stroke="#ffffff" />
+                  <span className="text-white font-extrabold">
                     Cancelar pedido (Quedan {Math.floor(remainingCancelSec / 60)}:{(remainingCancelSec % 60).toString().padStart(2, "0")})
                   </span>
                 </button>
