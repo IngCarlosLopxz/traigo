@@ -98,6 +98,9 @@ import {
   getNearbyLocations,
 } from "./data/mockData";
 
+const MAP_STYLE_DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const MAP_STYLE_LIGHT = "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json";
+
 export function CustomerView() {
   const { user, profile, signOut, updateProfile } = useAuth();
   const [mode, setMode] = useState<Mode>("ride");
@@ -552,6 +555,7 @@ export function CustomerView() {
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<Map | null>(null);
+  const currentMapStyleRef = useRef<string>(isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT);
   const userMarkerRef = useRef<Marker | null>(null);
   const driverMarkerRef = useRef<Marker | null>(null);
   const foodCourierMarkerRef = useRef<Marker | null>(null);
@@ -1096,121 +1100,6 @@ export function CustomerView() {
     ]);
   };
 
-  // Inicialización del Mapa (Carto Voyager en modo claro / Carto Dark Matter en modo oscuro)
-  useEffect(() => {
-    if (!mapContainer.current) return;
-    if (mapInstance.current) {
-      mapInstance.current.resize();
-      return;
-    }
-
-    const map = new Map({
-      container: mapContainer.current,
-      style: isDarkMode
-        ? "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
-        : "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-      center: userCoords || DEFAULT_ORIGIN,
-      zoom: userCoords ? 14.5 : 13.5,
-      attributionControl: false,
-      pitchWithRotate: false,
-    });
-
-    map.on("load", () => {
-      // Ocultar capas de lugares y puntos de interés (solo carreteras limpias)
-      const layers = map.getStyle().layers || [];
-      layers.forEach((l) => {
-        if (l.id.startsWith("place_") || l.id.startsWith("poi_")) {
-          try {
-            map.setLayoutProperty(l.id, "visibility", "none");
-          } catch {
-            // Capas protegidas
-          }
-        }
-      });
-
-      const effectiveCoords = userCoords || DEFAULT_ORIGIN;
-      const nearby = getNearbyLocations(effectiveCoords);
-
-      // 1. Capa de ruta de viajes
-      map.addSource("route", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          properties: {},
-          geometry: {
-            type: "LineString",
-            coordinates: nearby.driverRoute,
-          },
-        },
-      });
-
-      map.addLayer({
-        id: "route-casing",
-        type: "line",
-        source: "route",
-        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-        paint: { "line-color": isDarkMode ? "#020617" : "#ffffff", "line-width": 8 },
-      });
-
-      map.addLayer({
-        id: "route",
-        type: "line",
-        source: "route",
-        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-        paint: { "line-color": isDarkMode ? "#10b981" : "#0f172a", "line-width": 4.5 },
-      });
-
-      // 2. Capa de ruta del domicilio en camino
-      map.addSource("food-route", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          properties: {},
-          geometry: {
-            type: "LineString",
-            coordinates: nearby.foodRoute,
-          },
-        },
-      });
-
-      map.addLayer({
-        id: "food-route-casing",
-        type: "line",
-        source: "food-route",
-        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-        paint: { "line-color": "#ffffff", "line-width": 8 },
-      });
-
-      map.addLayer({
-        id: "food-route",
-        type: "line",
-        source: "food-route",
-        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-        paint: { "line-color": "#10b981", "line-width": 4.5 },
-      });
-
-      // Si el usuario ya tiene ubicación, dibujarlo y enfocar el mapa inmediatamente en sus coordenadas
-      const currentCoords = userCoordsRef.current || userCoords;
-      if (currentCoords) {
-        renderUserMarker(map, false, currentCoords);
-        map.jumpTo({ center: currentCoords, zoom: 15.5 });
-      }
-
-      // Cargar geometrías viales reales sin cruzar manzanas
-      updateMapRoutes(map, effectiveCoords);
-
-      // Sincronizar capas según estado inicial
-      updateMapForMode(map, mode, confirmState, pendingFoodOrder, currentCoords);
-    });
-
-    mapInstance.current = map;
-
-    return () => {
-      map.remove();
-      mapInstance.current = null;
-    };
-  }, []);
-
   // Actualizar marcador de usuario (solo se dibuja si el usuario aceptó su ubicación)
   const renderUserMarker = (map: Map, isSearching: boolean, coords: [number, number] | null = userCoords) => {
     if (userMarkerRef.current) {
@@ -1426,6 +1315,161 @@ export function CustomerView() {
       }
     }
   };
+
+  // Configurar capas y fuentes GeoJSON del mapa sobre el estilo base activo
+  const setupMapSourcesAndLayers = (map: Map, isDark: boolean) => {
+    // Ocultar capas de lugares y puntos de interés (solo carreteras limpias)
+    const layers = map.getStyle().layers || [];
+    layers.forEach((l) => {
+      if (l.id.startsWith("place_") || l.id.startsWith("poi_")) {
+        try {
+          map.setLayoutProperty(l.id, "visibility", "none");
+        } catch {
+          // Capas protegidas
+        }
+      }
+    });
+
+    const effectiveCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+    const nearby = getNearbyLocations(effectiveCoords);
+
+    // 1. Capa de ruta de viajes
+    if (!map.getSource("route")) {
+      map.addSource("route", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: nearby.driverRoute,
+          },
+        },
+      });
+    }
+
+    if (!map.getLayer("route-casing")) {
+      map.addLayer({
+        id: "route-casing",
+        type: "line",
+        source: "route",
+        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+        paint: { "line-color": isDark ? "#020617" : "#ffffff", "line-width": 8 },
+      });
+    }
+
+    if (!map.getLayer("route")) {
+      map.addLayer({
+        id: "route",
+        type: "line",
+        source: "route",
+        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+        paint: { "line-color": isDark ? "#10b981" : "#0f172a", "line-width": 4.5 },
+      });
+    }
+
+    // 2. Capa de ruta del domicilio en camino
+    if (!map.getSource("food-route")) {
+      map.addSource("food-route", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: nearby.foodRoute,
+          },
+        },
+      });
+    }
+
+    if (!map.getLayer("food-route-casing")) {
+      map.addLayer({
+        id: "food-route-casing",
+        type: "line",
+        source: "food-route",
+        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+        paint: { "line-color": "#ffffff", "line-width": 8 },
+      });
+    }
+
+    if (!map.getLayer("food-route")) {
+      map.addLayer({
+        id: "food-route",
+        type: "line",
+        source: "food-route",
+        layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+        paint: { "line-color": "#10b981", "line-width": 4.5 },
+      });
+    }
+
+    // Si el usuario ya tiene ubicación, dibujarlo
+    const currentCoords = userCoordsRef.current || userCoords;
+    if (currentCoords) {
+      renderUserMarker(map, confirmState === "loading", currentCoords);
+    }
+
+    // Cargar geometrías viales reales sin cruzar manzanas
+    updateMapRoutes(map, effectiveCoords);
+
+    // Sincronizar capas según estado inicial/actual
+    updateMapForMode(map, mode, confirmState, pendingFoodOrder, currentCoords);
+  };
+
+  // Inicialización del Mapa (Carto Voyager en modo claro / Carto Dark Matter en modo oscuro)
+  useEffect(() => {
+    if (!mapContainer.current) return;
+    if (mapInstance.current) {
+      mapInstance.current.resize();
+      return;
+    }
+
+    const initialStyle = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
+    currentMapStyleRef.current = initialStyle;
+
+    const map = new Map({
+      container: mapContainer.current,
+      style: initialStyle,
+      center: userCoords || DEFAULT_ORIGIN,
+      zoom: userCoords ? 14.5 : 13.5,
+      attributionControl: false,
+      pitchWithRotate: false,
+    });
+
+    map.on("load", () => {
+      setupMapSourcesAndLayers(map, isDarkMode);
+
+      // Si el usuario ya tiene ubicación, enfocar el mapa inmediatamente en sus coordenadas
+      const currentCoords = userCoordsRef.current || userCoords;
+      if (currentCoords) {
+        map.jumpTo({ center: currentCoords, zoom: 15.5 });
+      }
+    });
+
+    mapInstance.current = map;
+
+    return () => {
+      map.remove();
+      mapInstance.current = null;
+    };
+  }, []);
+
+  // Actualizar reactivamente el estilo del mapa cuando el usuario cambia entre modo claro y oscuro sin recargar
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!map) return;
+
+    const targetStyle = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
+    if (currentMapStyleRef.current === targetStyle) return;
+    currentMapStyleRef.current = targetStyle;
+
+    map.setStyle(targetStyle);
+
+    map.once("style.load", () => {
+      setupMapSourcesAndLayers(map, isDarkMode);
+      map.resize();
+    });
+  }, [isDarkMode]);
 
   // Cambio de modo (Viajes / Domicilios / Carros / Entregas) - Memoizado para rendimiento móvil
   const handleModeChange = useCallback((newMode: Mode) => {
