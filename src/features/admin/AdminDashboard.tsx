@@ -132,6 +132,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [bannerModalOpen, setBannerModalOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Partial<Banner> | null>(null);
+  const [savedBannerSuccess, setSavedBannerSuccess] = useState<Banner | null>(null);
 
   const [restaurantModalOpen, setRestaurantModalOpen] = useState(false);
   const [editingRestaurant, setEditingRestaurant] = useState<Partial<Restaurant> | null>(null);
@@ -471,12 +472,22 @@ export const AdminDashboard: React.FC = () => {
       </AnimatePresence>
 
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white font-bold px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs border border-slate-800 animate-in slide-in-from-bottom-3">
-          <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 400, damping: 30 }}
+            className="fixed top-20 inset-x-4 max-w-sm mx-auto z-[9999] bg-slate-900/95 backdrop-blur-md text-white font-bold px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs border border-slate-700/80"
+          >
+            <div className="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <Check className="w-4 h-4 stroke-[3]" />
+            </div>
+            <span className="flex-1">{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ============================================================== */}
       {/* CONTENIDO PRINCIPAL                                            */}
@@ -2243,9 +2254,24 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
       {/* ============================================================== */}
       {/* MODAL CREAR / EDITAR GREMIO                                   */}
       {/* ============================================================== */}
-      {guildModalOpen && editingGuild && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
+      <AnimatePresence>
+        {guildModalOpen && editingGuild && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setGuildModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300, mass: 0.8 }}
+              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h4 className="text-base font-black text-slate-900">
                 {editingGuild.id ? "Editar Gremio" : "Crear Nuevo Gremio"}
@@ -2370,16 +2396,37 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                 Guardar Gremio
               </button>
             </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* ============================================================== */}
-      {/* MODAL CREAR / EDITAR BANNER                                    */}
+      {/* MODAL CREAR / EDITAR BANNER (CARGA DESDE ABAJO CON FLUIDEZ)    */}
       {/* ============================================================== */}
-      {bannerModalOpen && editingBanner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+      <AnimatePresence>
+        {bannerModalOpen && editingBanner && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setBannerModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{
+                type: "spring",
+                damping: 28,
+                stiffness: 300,
+                mass: 0.8,
+              }}
+              className="relative w-full max-w-lg bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div>
                 <h4 className="text-base font-black text-slate-900">
@@ -2599,34 +2646,125 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                     alert("Ingresa un título para el banner");
                     return;
                   }
-                  const saved = await adminService.saveBanner(editingBanner);
-                  setBanners((prev) => {
-                    const idx = prev.findIndex((b) => b.id === saved.id);
-                    if (idx !== -1) {
-                      const updated = [...prev];
-                      updated[idx] = saved;
-                      return updated;
-                    }
-                    return [...prev, saved];
-                  });
-                  setBannerModalOpen(false);
-                  showToast("Banner guardado exitosamente");
+                  if (!editingBanner.title) {
+                    showToast("⚠️ Ingresa un título para el banner");
+                    return;
+                  }
+                  try {
+                    const saved = await adminService.saveBanner(editingBanner);
+                    setBanners((prev) => {
+                      const idx = prev.findIndex((b) => b.id === saved.id);
+                      if (idx !== -1) {
+                        const updated = [...prev];
+                        updated[idx] = saved;
+                        return updated;
+                      }
+                      return [saved, ...prev];
+                    });
+                    setBannerModalOpen(false);
+                    setSavedBannerSuccess(saved);
+                    showToast("✅ ¡Banner guardado exitosamente en el sistema!");
+                  } catch (e) {
+                    showToast("❌ Error al guardar el banner");
+                  }
                 }}
                 className="px-5 py-2.5 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
               >
                 Guardar Banner
               </button>
             </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
+
+      {/* ============================================================== */}
+      {/* MODAL DE ÉXITO AL CREAR BANNER (SLIDE DESDE ABAJO)             */}
+      {/* ============================================================== */}
+      <AnimatePresence>
+        {savedBannerSuccess && (
+          <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSavedBannerSuccess(null)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+              className="relative w-full max-w-sm bg-white rounded-t-[32px] sm:rounded-3xl p-6 text-center space-y-4 shadow-2xl z-10 mx-auto"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-2 mb-2" />
+              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full mx-auto flex items-center justify-center shadow-soft">
+                <Check className="w-8 h-8 stroke-[3]" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base sm:text-lg font-black text-slate-900">
+                  ¡Banner Publicado con Éxito!
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  El banner promocional <strong>"{savedBannerSuccess.title}"</strong> ya fue guardado en Supabase y ya se muestra en el carrusel de <strong>Comidas</strong>.
+                </p>
+              </div>
+
+              {/* Vista previa miniatura */}
+              <div className="relative h-24 w-full rounded-2xl overflow-hidden shadow-xs border border-slate-200">
+                <img
+                  src={savedBannerSuccess.image_url}
+                  alt={savedBannerSuccess.title}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+                <div className="absolute bottom-2 left-3 right-3 text-left">
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase text-slate-900"
+                    style={{ backgroundColor: savedBannerSuccess.accent_color || "#10B981" }}
+                  >
+                    {savedBannerSuccess.tag}
+                  </span>
+                  <p className="text-xs font-black text-white truncate mt-0.5">
+                    {savedBannerSuccess.title}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSavedBannerSuccess(null)}
+                className="w-full py-3 bg-slate-900 hover:bg-black text-white font-black text-xs rounded-xl shadow-md cursor-pointer transition-colors"
+              >
+                Aceptar y Continuar
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ============================================================== */}
       {/* MODAL CREAR / EDITAR RESTAURANTE                               */}
       {/* ============================================================== */}
-      {restaurantModalOpen && editingRestaurant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
+      <AnimatePresence>
+        {restaurantModalOpen && editingRestaurant && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setRestaurantModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300, mass: 0.8 }}
+              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h4 className="text-base font-black text-slate-900">
                 {editingRestaurant.id ? "Editar Comercio" : "Agregar Nuevo Comercio"}
@@ -2755,21 +2893,37 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                   setRestaurantModalOpen(false);
                   showToast("Restaurante guardado con éxito");
                 }}
-                className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black"
+                className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
               >
                 Guardar Restaurante
               </button>
             </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* ============================================================== */}
       {/* MODAL CREAR / EDITAR PROMOCIÓN                                 */}
       {/* ============================================================== */}
-      {promoModalOpen && editingPromo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
+      <AnimatePresence>
+        {promoModalOpen && editingPromo && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setPromoModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300, mass: 0.8 }}
+              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h4 className="text-base font-black text-slate-900">
                 {editingPromo.id ? "Editar Tiquete" : "Nuevo Tiquete / Cupón"}
@@ -2898,14 +3052,218 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                   setPromoModalOpen(false);
                   showToast("Tiquete guardado");
                 }}
-                className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black"
+                className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
               >
                 Guardar Tiquete
               </button>
             </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
+      {/* ============================================================== */}
+      {/* MODAL CREAR / EDITAR PLATO DE LA CARTA                        */}
+      {/* ============================================================== */}
+      <AnimatePresence>
+        {productModalOpen && editingProduct && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setProductModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300, mass: 0.8 }}
+              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h4 className="text-base font-black text-slate-900">
+                  {editingProduct.id ? "Editar Plato del Menú" : "Agregar Nuevo Plato"}
+                </h4>
+                <button
+                  onClick={() => setProductModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Nombre del Plato
+                  </label>
+                  <input
+                    type="text"
+                    value={editingProduct.name || ""}
+                    onChange={(e) =>
+                      setEditingProduct((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    placeholder="Ej: Hamburguesa Especial de la Casa"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Descripción / Ingredientes
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingProduct.description || ""}
+                    onChange={(e) =>
+                      setEditingProduct((prev) => ({ ...prev, description: e.target.value }))
+                    }
+                    placeholder="Ej: 200g de carne angus, queso cheddar, tocineta ahumada..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Precio ($ COP)
+                    </label>
+                    <input
+                      type="number"
+                      value={editingProduct.price || 0}
+                      onChange={(e) =>
+                        setEditingProduct((prev) => ({
+                          ...prev,
+                          price: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 font-bold focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Categoría
+                    </label>
+                    <select
+                      value={editingProduct.category || "comida_rapida"}
+                      onChange={(e) =>
+                        setEditingProduct((prev) => ({ ...prev, category: e.target.value as any }))
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    >
+                      <option value="comida_rapida">Comida rápida</option>
+                      <option value="gourmet">Gourmet</option>
+                      <option value="tradicional">Tradicional</option>
+                      <option value="postres_bebidas">Postres y bebidas</option>
+                      <option value="saludable">Saludable</option>
+                      <option value="tiendas">Tiendas</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Foto del Plato (URL o Selecciona preset)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingProduct.image_url || ""}
+                    onChange={(e) =>
+                      setEditingProduct((prev) => ({ ...prev, image_url: e.target.value }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none font-mono mb-2"
+                  />
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {DISH_PHOTO_PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() =>
+                          setEditingProduct((prev) => ({ ...prev, image_url: p.url }))
+                        }
+                        className={"text-[10px] p-1.5 rounded-lg border text-center truncate cursor-pointer " + (
+                          editingProduct.image_url === p.url
+                            ? "border-emerald-500 bg-emerald-50 font-bold text-emerald-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                        )}
+                        title={p.label}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={editingProduct.is_bestseller ?? false}
+                      onChange={(e) =>
+                        setEditingProduct((prev) => ({
+                          ...prev,
+                          is_bestseller: e.target.checked,
+                        }))
+                      }
+                      className="rounded text-emerald-600 w-4 h-4"
+                    />
+                    <span>Más Vendido ⭐</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={editingProduct.is_trending ?? false}
+                      onChange={(e) =>
+                        setEditingProduct((prev) => ({
+                          ...prev,
+                          is_trending: e.target.checked,
+                        }))
+                      }
+                      className="rounded text-emerald-600 w-4 h-4"
+                    />
+                    <span>Tendencia 🔥</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  onClick={() => setProductModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl cursor-pointer hover:bg-slate-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!editingProduct.name || !editingProduct.restaurant_id) {
+                      alert("Completa el nombre del plato");
+                      return;
+                    }
+                    const saved = await adminService.saveProduct(editingProduct);
+                    setProducts((prev) => {
+                      const idx = prev.findIndex((p) => p.id === saved.id);
+                      if (idx !== -1) {
+                        const updated = [...prev];
+                        updated[idx] = saved;
+                        return updated;
+                      }
+                      return [...prev, saved];
+                    });
+                    setProductModalOpen(false);
+                    showToast("Plato guardado en la carta");
+                  }}
+                  className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
+                >
+                  Guardar Plato
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

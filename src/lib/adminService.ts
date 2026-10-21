@@ -88,7 +88,7 @@ export const DEFAULT_GUILDS: Guild[] = [
 
 export const DEFAULT_BANNERS: Banner[] = [
   {
-    id: "b-1",
+    id: "1ba25a64-a79c-433e-889d-a704f2eceaa6",
     title: "20% DCTO en Sushi Zen",
     subtitle: "En todos los combos familiares de fin de semana",
     tag: "DESTACADO",
@@ -99,7 +99,7 @@ export const DEFAULT_BANNERS: Banner[] = [
     sort_order: 1,
   },
   {
-    id: "b-2",
+    id: "aa00598f-6cdc-4dbe-91ed-1b0525e156b2",
     title: "Pide tu Motocarro en 2 min",
     subtitle: "Tarifa preferencial sin cobro dinámico en Sincelejo",
     tag: "TRANSPORTE",
@@ -110,13 +110,13 @@ export const DEFAULT_BANNERS: Banner[] = [
     sort_order: 2,
   },
   {
-    id: "b-3",
-    title: "Postres con Envío Gratis",
-    subtitle: "Por compras mayores a $20.000 en repostería artesanal",
-    tag: "DULCE",
+    id: "a902e81f-1a07-41c8-95c0-c93aa63a7520",
+    title: "Super Descuento Droguería",
+    subtitle: "Envíos express de medicinas hasta tu puerta",
+    tag: "FARMACIA",
     image_url:
-      "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=600&q=70",
-    accent_color: "#fbcfe8",
+      "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=70",
+    accent_color: "#d1fae5",
     is_active: true,
     sort_order: 3,
   },
@@ -247,6 +247,9 @@ export const adminService = {
 
       if (!error && data && data.length > 0) {
         setLocal("banners", data);
+        try {
+          localStorage.setItem("traigo_banners_cache", JSON.stringify(data));
+        } catch {}
         return data as Banner[];
       }
     } catch (e) {
@@ -257,48 +260,72 @@ export const adminService = {
 
   async saveBanner(banner: Partial<Banner>): Promise<Banner> {
     const banners = await this.getBanners();
-    let saved: Banner;
+    const id = banner.id && !banner.id.startsWith("b-") ? banner.id : crypto.randomUUID();
 
-    if (banner.id) {
-      saved = { ...banners.find((b) => b.id === banner.id)!, ...banner } as Banner;
-      const idx = banners.findIndex((b) => b.id === banner.id);
-      if (idx !== -1) banners[idx] = saved;
-    } else {
-      saved = {
-        id: `b-${Date.now()}`,
-        title: banner.title || "Nuevo Banner",
-        subtitle: banner.subtitle || "",
-        tag: banner.tag || "PROMO",
-        image_url:
-          banner.image_url ||
-          "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=70",
-        accent_color: banner.accent_color || "#e0e7ff",
-        link_url: banner.link_url || "",
-        is_active: banner.is_active ?? true,
-        sort_order: banners.length + 1,
-      };
-      banners.push(saved);
-    }
-
-    setLocal("banners", banners);
+    const payload: Banner = {
+      id,
+      title: banner.title || "Nuevo Banner",
+      subtitle: banner.subtitle || "",
+      tag: banner.tag || "PROMO",
+      image_url:
+        banner.image_url ||
+        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=70",
+      accent_color: banner.accent_color || "#10B981",
+      link_url: banner.link_url || (null as any),
+      is_active: banner.is_active ?? true,
+      sort_order: banner.sort_order ?? (banners.length + 1),
+    };
 
     try {
-      await supabase.from("banners").upsert(saved);
+      const { data, error } = await supabase
+        .from("banners")
+        .upsert(payload)
+        .select()
+        .single();
+
+      if (!error && data) {
+        const updated = banners.filter((b) => b.id !== id);
+        updated.push(data as Banner);
+        updated.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        setLocal("banners", updated);
+        try {
+          localStorage.setItem("traigo_banners_cache", JSON.stringify(updated));
+        } catch {}
+        return data as Banner;
+      }
+      if (error) {
+        console.error("Error al persistir banner en Supabase:", error);
+      }
     } catch (e) {
       console.warn("Aviso al guardar banner en Supabase:", e);
     }
 
-    return saved;
+    const idx = banners.findIndex((b) => b.id === id);
+    if (idx !== -1) {
+      banners[idx] = payload;
+    } else {
+      banners.push(payload);
+    }
+    setLocal("banners", banners);
+    try {
+      localStorage.setItem("traigo_banners_cache", JSON.stringify(banners));
+    } catch {}
+    return payload;
   },
 
   async deleteBanner(bannerId: string): Promise<boolean> {
     const banners = await this.getBanners();
     const filtered = banners.filter((b) => b.id !== bannerId);
     setLocal("banners", filtered);
+    try {
+      localStorage.setItem("traigo_banners_cache", JSON.stringify(filtered));
+    } catch {}
 
     try {
       await supabase.from("banners").delete().eq("id", bannerId);
-    } catch {}
+    } catch (e) {
+      console.warn("Aviso al eliminar banner en Supabase:", e);
+    }
 
     return true;
   },
