@@ -45,9 +45,9 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
 
   // Si se proveen badges numéricos explícitos o valores visuales simulados (comida, carros, envíos)
   const motosBadgeCount = ridesBadge !== undefined ? ridesBadge : (hasActiveRide ? 1 : 0);
-  const comidaBadgeCount = deliveryBadge !== undefined ? deliveryBadge : (hasActiveDelivery ? 1 : 3);
-  const carrosBadgeCount = carsBadge !== undefined ? carsBadge : 2;
-  const entregasBadgeCount = packageBadge !== undefined ? packageBadge : (hasActivePackageDelivery ? 1 : 1);
+  const comidaBadgeCount = deliveryBadge !== undefined ? deliveryBadge : (hasActiveDelivery ? 1 : 0);
+  const carrosBadgeCount = carsBadge !== undefined ? carsBadge : 0;
+  const entregasBadgeCount = packageBadge !== undefined ? packageBadge : (hasActivePackageDelivery ? 1 : 0);
 
   const navItems = useMemo(
     () => [

@@ -233,7 +233,7 @@ export function CustomerView() {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [activeDrawerView, setActiveDrawerView] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
-  const [userPoints, setUserPoints] = useState<number>(1450);
+  const [userPoints, setUserPoints] = useState<number>(0);
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
 
   // Estados de edición de perfil (Configuración)
@@ -319,6 +319,31 @@ export function CustomerView() {
   }, []);
 
   // Cargar viajes y pedidos de Supabase al abrir el drawer
+  // Cargar Puntos Go desde Supabase
+  const fetchUserPoints = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from("user_points")
+        .select("balance")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!error && data && typeof data.balance === "number") {
+        setUserPoints(data.balance);
+      } else {
+        setUserPoints(0);
+      }
+    } catch {
+      setUserPoints(0);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      fetchUserPoints();
+    }
+  }, [user]);
+
   const fetchOrders = async () => {
     if (!user) return;
     setOrdersLoading(true);
@@ -347,7 +372,8 @@ export function CustomerView() {
   };
 
   useEffect(() => {
-    if (drawerOpen && (activeDrawerView === "Mis viajes" || activeDrawerView === "Mis pedidos")) {
+    if (drawerOpen && (activeDrawerView === "Mis viajes" || activeDrawerView === "Mis pedidos" || activeDrawerView === "Puntos Go")) {
+      fetchUserPoints();
       fetchOrders();
     }
   }, [drawerOpen, activeDrawerView]);
@@ -422,16 +448,13 @@ export function CustomerView() {
 
   // Modal de mensajes y llamadas con cada conductor (estilo motocarro)
   const [messagesModalOpen, setMessagesModalOpen] = useState<boolean>(false);
-  const [customerMessagesBadgeCount] = useState<number>(1);
+  const [customerMessagesBadgeCount] = useState<number>(0);
 
   // Modal de chat en pantalla completa con el conductor o domiciliario
   const [chatOpen, setChatOpen] = useState<boolean>(false);
   const [chatTitle] = useState<string>("Juan Pablo Pérez");
   const [chatSubtitle] = useState<string>("Chevrolet Onix · UER 482");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    { id: "1", sender: "driver", text: "¡Hola! Ya voy en camino con tu servicio.", time: "Hace 2 min" },
-    { id: "2", sender: "driver", text: "Estoy doblando cerca, llego en unos minutos.", time: "Hace 1 min" },
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState<string>("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const chatContainerRef = useRef<HTMLDivElement | null>(null);
@@ -578,7 +601,7 @@ export function CustomerView() {
 
   // Soporte directo por WhatsApp
   const handleOpenWhatsApp = () => {
-    const phone = "573001234567";
+    const phone = "573181598293";
     const text = encodeURIComponent(
       `¡Hola Soporte Traigo! Mi nombre es ${profile?.full_name || "Cliente"} y necesito asistencia con mi cuenta.`
     );
@@ -3336,29 +3359,15 @@ export function CustomerView() {
                           </div>
                         ))
                     ) : (
-                      <>
-                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
-                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
-                        }`}>
-                          <div className="flex justify-between font-bold">
-                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Parque 93 → C.C. Andino</span>
-                            <span className="text-brand-500 font-extrabold">$14.500</span>
-                          </div>
-                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>Ayer, 4:20 PM · Concluido con éxito</p>
+                      <div className="py-12 flex flex-col items-center justify-center text-center px-4">
+                        <div className={`w-14 h-14 rounded-2xl grid place-items-center mb-3 ${isDarkMode ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-400"}`}>
+                          <CarFront className="w-7 h-7" />
                         </div>
-                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
-                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
-                        }`}>
-                          <div className="flex justify-between font-bold">
-                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Aeropuerto El Dorado → Chapinero</span>
-                            <span className="text-brand-500 font-extrabold">$32.000</span>
-                          </div>
-                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>08 Octubre · Concluido con éxito</p>
-                        </div>
-                        <p className="text-[11px] text-center text-slate-400 pt-2">
-                          💡 Cada vez que pidas un viaje en la app se guardará en tu base de datos Supabase.
+                        <p className={`font-bold text-sm ${isDarkMode ? "text-white" : "text-slate-900"}`}>Sin viajes aún</p>
+                        <p className="text-xs text-slate-400 max-w-xs mt-1">
+                          Aquí verás el historial de todos tus viajes en motocarro una vez completes el primero.
                         </p>
-                      </>
+                      </div>
                     )}
                   </div>
                 )}
@@ -3412,29 +3421,15 @@ export function CustomerView() {
                           </div>
                         ))
                     ) : (
-                      <>
-                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
-                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
-                        }`}>
-                          <div className="flex justify-between font-bold">
-                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Burger Lab (Classic Double Smash)</span>
-                            <span className="text-brand-500 font-extrabold">$23.900</span>
-                          </div>
-                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>1 plato · Entregado</p>
+                      <div className="py-12 flex flex-col items-center justify-center text-center px-4">
+                        <div className={`w-14 h-14 rounded-2xl grid place-items-center mb-3 ${isDarkMode ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-400"}`}>
+                          <UtensilsCrossed className="w-7 h-7" />
                         </div>
-                        <div className={`p-3.5 rounded-2xl border space-y-1 ${
-                          isDarkMode ? "bg-slate-800/90 border-slate-700/80" : "bg-slate-50 border-slate-100"
-                        }`}>
-                          <div className="flex justify-between font-bold">
-                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Pizzería Napoli (Pepperoni)</span>
-                            <span className="text-brand-500 font-extrabold">$29.000</span>
-                          </div>
-                          <p className={isDarkMode ? "text-slate-400" : "text-slate-500"}>05 Octubre · Entregado</p>
-                        </div>
-                        <p className="text-[11px] text-center text-slate-400 pt-2">
-                          💡 Al confirmar un pedido en el carrito se registrará automáticamente en tu tabla orders.
+                        <p className={`font-bold text-sm ${isDarkMode ? "text-white" : "text-slate-900"}`}>Sin pedidos aún</p>
+                        <p className="text-xs text-slate-400 max-w-xs mt-1">
+                          No tienes pedidos registrados. Cuando ordenes comida o mandados en Traigo, aparecerán aquí.
                         </p>
-                      </>
+                      </div>
                     )}
                   </div>
                 )}
@@ -3544,28 +3539,60 @@ export function CustomerView() {
                         className="tap w-full h-12 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                       >
                         <MessageCircle className="h-4 w-4" />
-                        <span>Abrir chat de WhatsApp (+57 300 123 4567)</span>
+                        <span>Abrir chat de WhatsApp (+57 318 159 8293)</span>
                       </button>
                     </div>
 
                     <div className={`p-4 rounded-3xl border space-y-2 text-xs ${
                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-600"
                     }`}>
-                      <h6 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider">Preguntas frecuentes</h6>
-                      <details className="cursor-pointer py-1 border-b border-slate-200/40">
-                        <summary className="font-bold">¿Cómo funcionan los pedidos de comida?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Explora restaurantes o comidas en tendencia, agrega productos al carrito y haz tu pedido con pago contra entrega.</p>
+                      <h6 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider mb-2">Preguntas frecuentes (FAQ)</h6>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">1. ¿Cómo pedir un viaje en motocarro?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Pasa al modo 'Motos' o 'Carros', indica tu punto de partida y destino, selecciona la cantidad de pasajeros y pulsa 'Pedir viaje'. Un conductor cercano aceptará tu servicio.</p>
                       </details>
-                      <details className="cursor-pointer py-1">
-                        <summary className="font-bold">¿Cómo pedir un viaje en motocarro?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Pasa al modo 'Viajes', selecciona número de pasajeros y pulsa 'Pedir viaje'. Un conductor cercano aceptará tu servicio.</p>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">2. ¿Cómo funcionan los pedidos de comida?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Explora restaurantes aliados o comidas en tendencia en la sección 'Comida', agrega productos a tu bolsa y confirma con entrega rápida.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">3. ¿Qué son y cómo acumulo Puntos Go?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Con cada motocarro completado recibes +150 Puntos Go fijos y con cada orden de comida acumulas 1 punto por cada $100 COP. Puedes canjearlos por descuentos en la app.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">4. ¿Cuáles son los métodos de pago?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Puedes pagar directamente en efectivo al recibir tu comida o al finalizar tu viaje, o realizar transferencia bancaria acordada (Nequi / Daviplata).</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">5. ¿Cómo me comunico con mi conductor o repartidor?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Cuando tu viaje o pedido esté activo, toca el botón de chat o el icono de llamada en la parte superior derecha de la tarjeta para comunicarte directamente.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">6. ¿Cómo cancelar un viaje o pedido?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">En la pantalla de tu servicio en curso, pulsa el botón 'Cancelar'. Te sugerimos hacerlo de inmediato para no ocasionar traslados innecesarios al conductor.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">7. ¿Cómo canjear un cupón o tiquete?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Ve al menú lateral, entra a 'Promociones y Tiquetes', copia el código deseado y pégalo en la casilla de cupón antes de confirmar tu pedido.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">8. ¿Cuál es el horario y zona de cobertura?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Traigo opera las 24 horas del día, los 7 días de la semana en el área metropolitana y municipios aliados según disponibilidad de conductores.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
+                        <summary className="font-bold">9. ¿Mi información y viajes son seguros?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Todos los conductores de motocarro y repartidores están verificados con documentación al día. Tu información se mantiene confidencial y protegida.</p>
+                      </details>
+                      <details className="cursor-pointer py-1.5">
+                        <summary className="font-bold">10. ¿Cómo recibir atención de soporte?</summary>
+                        <p className="mt-1 text-[11px] text-slate-400">Pulsa el botón 'Abrir chat de WhatsApp (+57 318 159 8293)' arriba para recibir asistencia en tiempo real con uno de nuestros agentes de soporte.</p>
                       </details>
                     </div>
                   </div>
                 )}
 
                 {/* 5. VISTA DE PUNTOS ABO PASS (DETALLE DE PUNTOS GANADOS EN VIAJES Y PEDIDOS) */}
-                {activeDrawerView === "Puntos Abo Pass" && (
+                {activeDrawerView === "Puntos Go" && (
                   <div className="space-y-4">
                     {/* Tarjeta Resumen de Puntos */}
                     <div className={`p-4 rounded-3xl border relative overflow-hidden ${
@@ -3575,7 +3602,7 @@ export function CustomerView() {
                     }`}>
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
-                          <Award className="h-4 w-4" /> Abo Pass Rewards
+                          <Award className="h-4 w-4" /> Puntos Go Rewards
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
                           Nivel Oro
@@ -4173,11 +4200,11 @@ export function CustomerView() {
                 </button>
               </div>
 
-              {/* Puntos Abo Pass - Clickable para ir a la vista de puntos */}
+              {/* Puntos Go - Clickable para ir a la vista de puntos */}
               <button
                 onClick={() => {
                   fetchOrders();
-                  setActiveDrawerView("Puntos Abo Pass");
+                  setActiveDrawerView("Puntos Go");
                 }}
                 className={`tap w-full text-left mt-5 p-4 rounded-2xl border transition-all cursor-pointer ${
                   isDarkMode
@@ -4187,7 +4214,7 @@ export function CustomerView() {
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-brand-600 dark:text-brand-400 flex items-center gap-1.5 uppercase tracking-wider">
-                    <Sparkles className="h-4 w-4" /> Puntos Abo Pass
+                    <Sparkles className="h-4 w-4" /> Puntos Go
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>{userPoints} pts</span>
@@ -4200,8 +4227,7 @@ export function CustomerView() {
               {/* Menú de navegación que abre vistas independientes (PAGOS Y BILLETERA ELIMINADO) */}
               <nav className="mt-5 space-y-1 flex-1 overflow-y-auto no-scrollbar">
                 {[
-                  { icon: MessageSquare, label: "Mensajes y Llamadas" },
-                  { icon: Award, label: "Puntos Abo Pass" },
+                                    { icon: Award, label: "Puntos Go" },
                   { icon: History, label: "Mis viajes" },
                   { icon: Receipt, label: "Mis pedidos" },
                   { icon: TicketPercent, label: "Promociones y Tiquetes" },
@@ -4217,7 +4243,7 @@ export function CustomerView() {
                         setMessagesModalOpen(true);
                         return;
                       }
-                      if (item.label === "Puntos Abo Pass" || item.label === "Mis viajes" || item.label === "Mis pedidos") {
+                      if (item.label === "Puntos Go" || item.label === "Mis viajes" || item.label === "Mis pedidos") {
                         fetchOrders();
                       }
                       if (item.label === "Ayuda y Soporte") {

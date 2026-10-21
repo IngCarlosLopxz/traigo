@@ -149,3 +149,49 @@ export interface Banner {
   sort_order: number;
   created_at?: string;
 }
+
+
+export interface UserPoints {
+  id: string;
+  user_id: string;
+  balance: number;
+  updated_at?: string;
+}
+
+export interface PointsHistory {
+  id: string;
+  user_id: string;
+  amount: number;
+  reason: string;
+  order_id?: string;
+  created_at?: string;
+}
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  driver_id?: string;
+  last_message?: string;
+  last_message_time?: string;
+  created_at?: string;
+}
+
+export interface Message {
+  id: string;
+  conversation_id?: string;
+  sender_id: string;
+  receiver_id?: string;
+  text: string;
+  is_read: boolean;
+  created_at?: string;
+}
+
+export interface CallLog {
+  id: string;
+  user_id: string;
+  driver_name?: string;
+  driver_phone?: string;
+  call_type: "incoming" | "outgoing" | "missed";
+  duration?: string;
+  created_at?: string;
+}

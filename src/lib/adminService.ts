@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   points_per_thousand_cop: 10,
   point_exchange_value_cop: 10,
   min_points_redemption: 500,
-  support_phone: "+57 300 123 4567",
+  support_phone: "+57 318 159 8293",
 };
 
 export const DEFAULT_GUILDS: Guild[] = [
