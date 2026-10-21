@@ -5,12 +5,13 @@ const config: CapacitorConfig = {
   appName: "Traigo",
   webDir: "dist",
   server: {
-    // URL exacta de tu despliegue en Vercel
-    url: "https://delivery-ride-app.vercel.app",
+    // URL exacta de tu nuevo despliegue en Vercel
+    url: "https://traigo-leapcol.vercel.app",
     cleartext: true,
     errorPath: "offline.html",
     // Permite que la app navegue dentro del dominio y flujo de autenticación de Google y Supabase sin abrir navegador externo
     allowNavigation: [
+      "traigo-leapcol.vercel.app",
       "delivery-ride-app.vercel.app",
       "*.vercel.app",
       "*.supabase.co",
@@ -40,18 +41,18 @@ const config: CapacitorConfig = {
       enabled: true,
     },
     SplashScreen: {
-      // launchAutoHide: false garantiza que el splash nativo permanezca hasta que
-      // la aplicación web termine de cargar y monte la vista de login, eliminando
-      // cualquier pantalla en blanco o parpadeo intermedio.
-      launchShowDuration: 15000,
-      launchAutoHide: false,
-      launchFadeOutDuration: 300,
+      launchShowDuration: 2000,
+      launchAutoHide: true,
+      launchFadeOutDuration: 400,
       backgroundColor: "#ffffff",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_INSIDE",
-      showSpinner: false,
-      splashFullScreen: false,
-      splashImmersive: false,
+      showSpinner: true,
+      androidSpinnerStyle: "large",
+      iosSpinnerStyle: "small",
+      spinnerColor: "#10b981",
+      splashFullScreen: true,
+      splashImmersive: true,
     },
   },
 };
