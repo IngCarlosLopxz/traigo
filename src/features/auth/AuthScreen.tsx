@@ -202,15 +202,15 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 flex justify-center items-center overflow-x-hidden font-sans select-none text-slate-900 dark:text-slate-100 p-0 sm:p-4 md:p-6 lg:p-8">
+    <div className="relative w-full h-[100dvh] min-h-[100dvh] bg-slate-50 dark:bg-slate-950 overflow-y-auto overflow-x-hidden flex flex-col items-center sm:justify-center p-0 sm:p-4 md:p-6 lg:p-8 font-sans select-none text-slate-900 dark:text-slate-100 overscroll-contain">
       {/* Marco adaptable a cualquier pantalla */}
       <div
         id="app-auth"
-        className="relative w-full sm:max-w-md md:max-w-lg min-h-[100dvh] sm:min-h-0 bg-white dark:bg-slate-900 overflow-y-auto no-scrollbar flex flex-col justify-center px-6 py-8 sm:px-8 md:px-10 sm:rounded-3xl sm:shadow-2xl sm:border border-slate-200/80 dark:border-slate-800 my-auto transition-all"
+        className="relative w-full sm:max-w-md md:max-w-lg min-h-full sm:min-h-0 bg-white dark:bg-slate-900 flex flex-col justify-between sm:justify-center px-6 pt-8 pb-28 sm:pb-8 sm:px-8 md:px-10 sm:rounded-3xl sm:shadow-2xl sm:border border-slate-200/80 dark:border-slate-800 my-auto shrink-0 transition-all"
       >
-        <div className="w-full my-auto">
+        <div className="w-full my-auto shrink-0">
           {/* Cabecera: Logo centrado */}
-          <div className="text-center mb-5 flex flex-col items-center">
+          <div className="text-center mb-5 flex flex-col items-center shrink-0">
             <div className="flex justify-center items-center mb-2">
               <img
                 src={logoImg}
@@ -225,7 +225,7 @@ export const AuthScreen: React.FC = () => {
 
           {/* Segmented Control de Iniciar sesión / Crear cuenta */}
           <div
-            className="relative h-12 rounded-full bg-slate-100 p-1 grid grid-cols-2 mb-5 border border-slate-200/70"
+            className="relative h-12 rounded-full bg-slate-100 p-1 grid grid-cols-2 mb-5 border border-slate-200/70 shrink-0"
             role="tablist"
           >
             {/* Pastilla deslizante animada */}
@@ -271,14 +271,14 @@ export const AuthScreen: React.FC = () => {
 
           {/* Mensajes de Alerta */}
           {errorMessage && (
-            <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+            <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 shrink-0">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
               <span className="font-medium">{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5">
+            <div className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 shrink-0">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
               <span className="font-medium">{successMessage}</span>
             </div>
@@ -286,7 +286,7 @@ export const AuthScreen: React.FC = () => {
 
           {/* VISTA 1: Iniciar Sesión */}
           {isLogin && (
-            <form onSubmit={handleLoginSubmit} className="space-y-3">
+            <form onSubmit={handleLoginSubmit} className="space-y-3 shrink-0">
               {/* Correo Electrónico */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -409,7 +409,7 @@ export const AuthScreen: React.FC = () => {
 
           {/* VISTA 2 - PASO 1: Crear Cuenta (Solo Datos Personales) */}
           {!isLogin && registerStep === 1 && (
-            <form onSubmit={handleStep1Proceed} className="space-y-3">
+            <form onSubmit={handleStep1Proceed} className="space-y-3 shrink-0">
               {/* Nombre completo */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -676,7 +676,7 @@ export const AuthScreen: React.FC = () => {
 
           {/* VISTA 2 - PASO 2: Selección de Rol tras dar 'Comenzar ahora' */}
           {!isLogin && registerStep === 2 && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+            <div className="space-y-4 shrink-0 animate-in fade-in slide-in-from-right-4 duration-300">
               {/* Botón Volver */}
               <button
                 type="button"
@@ -835,7 +835,7 @@ export const AuthScreen: React.FC = () => {
         </div>
 
         {/* Footer: Creado por Leapcol */}
-        <div className="pt-6 pb-2 text-center border-t border-slate-100 text-[11px] text-slate-400 font-medium">
+        <div className="pt-6 pb-2 text-center border-t border-slate-100 text-[11px] text-slate-400 font-medium shrink-0">
           <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong></span>
         </div>
       </div>
