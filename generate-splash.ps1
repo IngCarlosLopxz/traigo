@@ -88,10 +88,10 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    $drawW = [int]($bw * 0.65)
+    $drawW = [int]($bw * 0.38)
     $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
-    if ($drawH -gt ($bh * 0.70)) {
-        $drawH = [int]($bh * 0.70)
+    if ($drawH -gt ($bh * 0.40)) {
+        $drawH = [int]($bh * 0.40)
         $drawW = [int]($drawH * ($brandingImg.Width / [float]$brandingImg.Height))
     }
 
@@ -149,11 +149,11 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la captura del usuario en la parte inferior del splash
+    # Ubicar la captura del usuario en la parte inferior del splash (tamaño discreto y estilizado)
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.40)
+        $drawW = [int]($h * 0.22)
     } else {
-        $drawW = [int]($w * 0.45)
+        $drawW = [int]($w * 0.26)
     }
     $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
     $drawX = [int](($w - $drawW) / 2)
