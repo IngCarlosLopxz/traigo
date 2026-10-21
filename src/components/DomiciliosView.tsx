@@ -1069,7 +1069,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   : "bg-slate-900 hover:bg-black text-white"
               }`}
             >
-              <span>Ver información</span>
+              <span>Ver seguimiento</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

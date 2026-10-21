@@ -27,6 +27,57 @@ export interface ScheduledCarTrip {
   createdAt: string;
 }
 
+// Categorías de destinos frecuentes organizados por tipo de lugar
+const DESTINATION_OPTIONS = [
+  {
+    group: 'Terminales & Aeropuertos',
+    places: [
+      'Terminal de Transportes de Sincelejo',
+      'Aeropuerto Las Brujas (Corozal)',
+      'Aeropuerto Los Garzones (Montería)',
+    ],
+  },
+  {
+    group: 'Centros Comerciales & Ocio',
+    places: [
+      'Centro Comercial Viva Sincelejo',
+      'Parque Comercial Guacarí',
+      'Centro Comercial San Francisco',
+      'Plaza de Majagual (Centro)',
+      'Mercado Público de Sincelejo',
+    ],
+  },
+  {
+    group: 'Hospitales & Salud',
+    places: [
+      'Hospital Universitario de Sincelejo',
+      'Clínica Salud Social',
+      'Clínica Santa María',
+      'Clínica Las Peñitas',
+      'Clínica Reina Sofía',
+    ],
+  },
+  {
+    group: 'Universidades & Educación',
+    places: [
+      'Universidad de Sucre (Puerta Roja)',
+      'CECAR (Carretera a Corozal)',
+      'SENA Regional Sucre',
+      'CUN Sincelejo',
+    ],
+  },
+  {
+    group: 'Playas & Municipios Cercanos',
+    places: [
+      'Santiago de Tolú (Playas)',
+      'Coveñas (Sector Playas)',
+      'Corozal (Parque Principal)',
+      'Sampués (Artesanías)',
+      'Morroa',
+    ],
+  },
+];
+
 interface CarrosViewProps {
   isDarkMode: boolean;
   onOpenMenu?: () => void;
@@ -42,6 +93,7 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
   // Formulario de reserva
   const [origin, setOrigin] = useState('Tu ubicación actual');
   const [destination, setDestination] = useState('');
+  const [isCustomDestination, setIsCustomDestination] = useState(false);
 
   // Fecha por defecto: hoy
   const todayStr = new Date().toISOString().split('T')[0];
@@ -207,135 +259,192 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
                 </div>
               </div>
 
-              {/* Destino */}
-              <div className="flex items-center gap-3 pt-1">
-                <div className="w-7 h-7 rounded-full bg-rose-500/15 text-rose-500 grid place-items-center shrink-0">
+              {/* Destino con selector de tipo de lugar / lugares frecuentes */}
+              <div className="flex items-start gap-3 pt-1">
+                <div className="w-7 h-7 rounded-full bg-rose-500/15 text-rose-500 grid place-items-center shrink-0 mt-0.5">
                   <MapPin className="w-4 h-4 text-rose-500" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Destino</label>
-                  <input
-                    type="text"
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    placeholder="¿A dónde vas?"
-                    className={`w-full bg-transparent outline-none text-xs font-bold placeholder:font-normal placeholder:text-slate-400 ${
-                      isDarkMode ? 'text-white' : 'text-slate-900'
+                  <div className="flex items-center justify-between mb-0.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Destino (Tipo de lugar)
+                    </label>
+                    {destination && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDestination('');
+                          setIsCustomDestination(false);
+                        }}
+                        className="text-[10px] font-bold text-rose-500 hover:underline flex items-center gap-0.5"
+                      >
+                        <X className="w-3 h-3" /> Limpiar
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    value={
+                      isCustomDestination
+                        ? '__custom__'
+                        : destination || ''
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__custom__') {
+                        setIsCustomDestination(true);
+                        setDestination('');
+                      } else {
+                        setIsCustomDestination(false);
+                        setDestination(val);
+                      }
+                    }}
+                    className={`w-full bg-transparent outline-none text-xs font-bold py-1 border-b border-dashed border-slate-200 dark:border-slate-800 cursor-pointer ${
+                      isDarkMode
+                        ? 'text-white [&>option]:bg-slate-900 [&>optgroup]:bg-slate-900'
+                        : 'text-slate-900 [&>option]:bg-white [&>optgroup]:bg-white'
                     }`}
-                  />
-                </div>
-                {destination && (
-                  <button
-                    type="button"
-                    onClick={() => setDestination('')}
-                    className="p-1 text-slate-400 hover:text-slate-600"
-                    title="Borrar"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
+                    <option value="" disabled>
+                      Selecciona un tipo de lugar o destino…
+                    </option>
+                    {DESTINATION_OPTIONS.map((grp) => (
+                      <optgroup key={grp.group} label={grp.group}>
+                        {grp.places.map((place) => (
+                          <option key={place} value={place}>
+                            {place}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    <option value="__custom__">
+                      ✏️ Escribir otro destino / dirección específica…
+                    </option>
+                  </select>
+
+                  {/* Input de texto para personalizar o escribir dirección libre */}
+                  {isCustomDestination && (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={destination}
+                      onChange={(e) => setDestination(e.target.value)}
+                      placeholder="Escribe el barrio, calle o lugar exacto…"
+                      className={`w-full bg-transparent outline-none text-xs font-bold pt-1.5 placeholder:font-normal placeholder:text-slate-400 ${
+                        isDarkMode ? 'text-white' : 'text-slate-900'
+                      }`}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* 3. FECHA Y HORA */}
+          {/* 3. FECHA Y HORA (DIV DELGADITO MÁS PEQUEÑO Y COMPACTO) */}
           <div
-            className={`p-4 rounded-3xl border shadow-xs transition-all ${
+            className={`px-3.5 py-2 rounded-2xl border shadow-2xs flex items-center justify-between gap-2.5 transition-all ${
               isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
             }`}
           >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className={`text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-                <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Fecha y Hora</span>
-              </h3>
-              <div className="flex gap-1.5">
-                {[
-                  { id: 'hoy' as const, label: 'Hoy' },
-                  { id: 'manana' as const, label: 'Mañana' },
-                ].map((q) => (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => handleSelectQuickDate(q.id)}
-                    className={`tap py-1 px-2.5 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
-                      isDarkMode
-                        ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className={`p-2.5 rounded-2xl border ${isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 mb-1">
-                  <Calendar className="w-3 h-3 text-emerald-500" />
-                  <span>Día</span>
-                </label>
+            {/* Fecha */}
+            <div className="flex-1 flex items-center gap-2 min-w-0">
+              <Calendar className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-none mb-0.5">
+                  Fecha
+                </span>
                 <input
                   type="date"
                   min={todayStr}
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className={`w-full bg-transparent outline-none text-xs font-black ${
+                  className={`w-full bg-transparent outline-none text-xs font-black p-0 leading-none ${
                     isDarkMode ? 'text-white' : 'text-slate-900'
                   }`}
                 />
               </div>
+            </div>
 
-              <div className={`p-2.5 rounded-2xl border ${isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 mb-1">
-                  <Clock className="w-3 h-3 text-emerald-500" />
-                  <span>Hora</span>
-                </label>
+            <div className="h-6 w-px bg-slate-200 dark:bg-slate-800 shrink-0" />
+
+            {/* Hora */}
+            <div className="flex-1 flex items-center gap-2 min-w-0">
+              <Clock className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-none mb-0.5">
+                  Hora
+                </span>
                 <input
                   type="time"
                   value={selectedTime}
                   onChange={(e) => setSelectedTime(e.target.value)}
-                  className={`w-full bg-transparent outline-none text-xs font-black ${
+                  className={`w-full bg-transparent outline-none text-xs font-black p-0 leading-none ${
                     isDarkMode ? 'text-white' : 'text-slate-900'
                   }`}
                 />
               </div>
             </div>
+
+            {/* Accesos rápidos Hoy / Mañana */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleSelectQuickDate('hoy')}
+                className={`tap px-2 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer transition-colors ${
+                  selectedDate === todayStr
+                    ? 'bg-emerald-500 text-slate-950 font-black'
+                    : isDarkMode
+                    ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectQuickDate('manana')}
+                className={`tap px-2 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer transition-colors ${
+                  selectedDate !== todayStr
+                    ? 'bg-emerald-500 text-slate-950 font-black'
+                    : isDarkMode
+                    ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                Mañana
+              </button>
+            </div>
           </div>
 
-          {/* 4. TIPO DE VEHÍCULO: VEHÍCULO PÚBLICO & PASAJEROS */}
+          {/* 4. VEHÍCULO, PASAJEROS, TARIFA ESTIMADA Y BOTÓN AGENDAR (CONSOLIDADO EN UN MISMO DIV COMPACTO) */}
           <div
-            className={`p-4 rounded-3xl border shadow-xs ${
+            className={`p-3.5 rounded-3xl border shadow-xs space-y-3 transition-all ${
               isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
             }`}
           >
-            {/* Tipo de vehículo fijo y claro */}
-            <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 mb-3.5">
-              <div className="w-10 h-10 rounded-xl bg-slate-950 text-white dark:bg-emerald-500 dark:text-slate-950 grid place-items-center shrink-0 shadow-sm">
-                <CarFront className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h4 className={`text-xs font-black truncate ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-                    Vehículo Público
-                  </h4>
-                  <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-full">
-                    <ShieldCheck className="w-2.5 h-2.5" /> Oficial
-                  </span>
+            {/* Fila superior: Tipo de vehículo y selector de pasajeros compacto */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-950 text-white dark:bg-emerald-500 dark:text-slate-950 grid place-items-center shrink-0 shadow-xs">
+                  <CarFront className="w-4.5 h-4.5" />
                 </div>
-                <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
-                  Transporte público autorizado · Hasta 4 pasajeros
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className={`text-xs font-black truncate ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+                      Vehículo Público
+                    </h4>
+                    <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-full">
+                      <ShieldCheck className="w-2.5 h-2.5" /> Oficial
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                    Transporte autorizado · Hasta 4 personas
+                  </p>
+                </div>
               </div>
-            </div>
 
-            {/* Selector de Pasajeros */}
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
-                Cantidad de Pasajeros
-              </label>
-              <div className="grid grid-cols-4 gap-2">
+              {/* Selector de pasajeros mini */}
+              <div className="flex items-center gap-1 shrink-0 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
                 {[1, 2, 3, 4].map((num) => {
                   const isSel = passengers === num;
                   return (
@@ -343,70 +452,60 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
                       key={num}
                       type="button"
                       onClick={() => setPassengers(num)}
-                      className={`tap py-2 rounded-xl text-xs font-black transition-all cursor-pointer border flex flex-col items-center justify-center ${
+                      className={`tap w-6 h-6 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center ${
                         isSel
                           ? isDarkMode
-                            ? 'bg-white text-slate-950 border-white shadow-sm'
-                            : 'bg-slate-950 text-white border-slate-950 shadow-sm'
+                            ? 'bg-white text-slate-950 shadow-xs'
+                            : 'bg-slate-950 text-white shadow-xs'
                           : isDarkMode
-                          ? 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                          ? 'text-slate-400 hover:text-white'
+                          : 'text-slate-500 hover:text-slate-900'
                       }`}
+                      title={`${num} pasajero(s)`}
                     >
-                      <Users className="w-3 h-3 mb-0.5 opacity-70" />
-                      <span>{num} {num === 1 ? 'pax' : 'pax'}</span>
+                      {num}
                     </button>
                   );
                 })}
               </div>
             </div>
-          </div>
 
-          {/* 5. RESUMEN Y BOTÓN AGENDAR (NO FLOTANTE, INTEGRADO AL FLUJO) */}
-          <div
-            className={`p-4 rounded-3xl border shadow-sm space-y-3 ${
-              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
-            }`}
-          >
-            <div className="flex items-center justify-between">
+            {/* Fila inferior integrada: Tarifa estimada y botón Agendar en el mismo div */}
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-tight">
                   Tarifa Estimada
                 </span>
-                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 leading-tight">
                   {money(calculateEstimatedPrice())}
                 </span>
               </div>
-              <div className="text-right text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-                <span className="block">{selectedDate} · {selectedTime}</span>
-                <span className="text-slate-400 font-normal">Vehículo Público ({passengers} pax)</span>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={handleBookTrip}
-              disabled={bookingSuccess}
-              className={`tap w-full h-13 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-98 ${
-                bookingSuccess
-                  ? 'bg-emerald-500 text-slate-950'
-                  : isDarkMode
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black'
-                  : 'bg-slate-950 hover:bg-black text-white shadow-slate-950/20'
-              }`}
-            >
-              {bookingSuccess ? (
-                <>
-                  <Check className="w-5 h-5 stroke-[2.5]" />
-                  <span>¡Viaje Agendado con Éxito!</span>
-                </>
-              ) : (
-                <>
-                  <CalendarCheck2 className="w-5 h-5" />
-                  <span>Agendar Viaje</span>
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={handleBookTrip}
+                disabled={bookingSuccess}
+                className={`tap h-11 px-4 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer active:scale-98 ${
+                  bookingSuccess
+                    ? 'bg-emerald-500 text-slate-950'
+                    : isDarkMode
+                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black'
+                    : 'bg-slate-950 hover:bg-black text-white shadow-slate-950/20'
+                }`}
+              >
+                {bookingSuccess ? (
+                  <>
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                    <span>¡Agendado con éxito!</span>
+                  </>
+                ) : (
+                  <>
+                    <CalendarCheck2 className="w-4 h-4" />
+                    <span>Agendar Viaje</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       ) : (
