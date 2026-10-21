@@ -7,7 +7,7 @@ import { useAppPermissions } from "./hooks/useAppPermissions";
 import faviconImg from "./assets/logo-light.png";
 
 // Importación modular por dominios de negocio (Feature-Driven Architecture)
-import { AuthScreen, CompleteProfileModal } from "./features/auth";
+import { AuthScreen } from "./features/auth";
 import { CustomerView } from "./features/client";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 import { AdminDashboard } from "./features/admin";
@@ -74,23 +74,6 @@ export default function App() {
 
   if (isAdmin) {
     return <AdminDashboard />;
-  }
-
-  // 4. Si el usuario inició sesión con Google OAuth o aún no ha seleccionado su rol
-  const hasSelectedRole = user
-    ? localStorage.getItem(`traigo_role_selected_${user.id}`) === "true"
-    : false;
-
-  const isProfileIncomplete =
-    !hasSelectedRole ||
-    !profile?.phone ||
-    profile.phone.trim() === "" ||
-    !profile?.full_name ||
-    profile.full_name.trim() === "" ||
-    profile.full_name === "Usuario";
-
-  if (isProfileIncomplete) {
-    return <CompleteProfileModal />;
   }
 
   // 5. Redirección por roles detectados en la base de datos
