@@ -87,11 +87,13 @@ foreach ($b in $brandingConfigs) {
 
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    $drawH = [int]($bh * 0.46)
-    $drawW = [int]($drawH * ($brandingImg.Width / [float]$brandingImg.Height))
-    if ($drawW -gt ($bw * 0.50)) {
-        $drawW = [int]($bw * 0.50)
-        $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
+    # Descomprimir hacia los lados: aprovechar el 92% del ancho y expandir horizontalmente
+    $aspectRatio = ($brandingImg.Width / [float]$brandingImg.Height) * 1.12
+    $drawW = [int]($bw * 0.92)
+    $drawH = [int]($drawW / $aspectRatio)
+    if ($drawH -gt ($bh * 0.82)) {
+        $drawH = [int]($bh * 0.82)
+        $drawW = [int]($drawH * $aspectRatio)
     }
 
     $drawX = [int](($bw - $drawW) / 2)
@@ -148,13 +150,14 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Ubicar la captura del usuario en la parte inferior del splash (tamaño discreto y estilizado)
+    # Ubicar la captura del usuario en la parte inferior del splash con amplitud horizontal amplia
     if ($t.IsLand) {
-        $drawW = [int]($h * 0.22)
+        $drawW = [int]($h * 0.45)
     } else {
-        $drawW = [int]($w * 0.26)
+        $drawW = [int]($w * 0.54)
     }
-    $drawH = [int]($drawW * ($brandingImg.Height / [float]$brandingImg.Width))
+    $aspectRatio = ($brandingImg.Width / [float]$brandingImg.Height) * 1.12
+    $drawH = [int]($drawW / $aspectRatio)
     $drawX = [int](($w - $drawW) / 2)
     $footerMargin = [float]($h * 0.065)
     $drawY = [int]($h - $footerMargin - ($drawH / 2))
