@@ -49,25 +49,9 @@ export default function App() {
     }
   }, [isLoading]);
 
-  // 1. Pantalla de Carga Inicial: Favicon centrado y footer Leapcol
+  // 1. No mostrar una segunda pantalla de carga (solo la nativa principal al tocar el icono)
   if (isLoading) {
-    return (
-      <div className="relative min-h-screen bg-white flex flex-col items-center justify-center select-none px-6">
-        {/* Favicon T un poco más pequeño */}
-        <img
-          src={faviconImg}
-          alt="Traigo"
-          className="w-14 h-14 object-contain animate-pulse"
-        />
-
-        {/* Footer: Creado por Leapcol */}
-        <div className="absolute bottom-8 inset-x-0 text-center text-xs text-slate-400 font-medium px-4">
-          <span>
-            Creado por <strong className="text-slate-700 font-bold">Leapcol</strong>
-          </span>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   // 2. Si no está autenticado, muestra la pantalla de Login / Registro

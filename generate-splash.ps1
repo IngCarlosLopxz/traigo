@@ -10,7 +10,7 @@ if (-not (Test-Path $faviconPath)) {
 $favicon = [System.Drawing.Image]::FromFile($faviconPath)
 
 # 1. Generar splash_icon.png para Android 12+ (windowSplashScreenAnimatedIcon)
-# Hacemos el favicon un poco más pequeño (46% del tamaño total)
+# Tamaño de la T más pequeño (38% del contenedor total)
 $iconSizes = @(
     @{ Path = "android/app/src/main/res/drawable/splash_icon.png"; Size = 512 },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash_icon.png"; Size = 320 },
@@ -31,8 +31,8 @@ foreach ($item in $iconSizes) {
 
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # Favicon un poco más pequeño
-    $iconD = [int]($s * 0.46)
+    # T favicon más pequeño
+    $iconD = [int]($s * 0.38)
     $iconX = [int](($s - $iconD) / 2)
     $iconY = [int](($s - $iconD) / 2)
 
@@ -41,10 +41,54 @@ foreach ($item in $iconSizes) {
 
     $g.Dispose()
     $bmp.Dispose()
-    Write-Host "Generado icono Android 12: $($item.Path)"
 }
+Write-Host "splash_icon.png generados correctamente."
 
-# 2. Generar splash.png para pantallas completas con el favicon un poco más pequeño y abajo "Creado por Leapcol"
+# 2. Generar branding.png para Android 12+ (windowSplashScreenBrandingImage)
+$brandingTargets = @(
+    "android/app/src/main/res/drawable/branding.png",
+    "android/app/src/main/res/drawable-port-mdpi/branding.png",
+    "android/app/src/main/res/drawable-port-hdpi/branding.png",
+    "android/app/src/main/res/drawable-port-xhdpi/branding.png",
+    "android/app/src/main/res/drawable-port-xxhdpi/branding.png",
+    "android/app/src/main/res/drawable-port-xxxhdpi/branding.png",
+    "android/app/src/main/res/drawable-land-mdpi/branding.png",
+    "android/app/src/main/res/drawable-land-hdpi/branding.png",
+    "android/app/src/main/res/drawable-land-xhdpi/branding.png",
+    "android/app/src/main/res/drawable-land-xxhdpi/branding.png",
+    "android/app/src/main/res/drawable-land-xxxhdpi/branding.png"
+)
+
+$bw = 480
+$bh = 140
+foreach ($bPath in $brandingTargets) {
+    $fullPath = Join-Path $projectRoot $bPath
+    $bmp = New-Object System.Drawing.Bitmap($bw, $bh, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+    $g.Clear([System.Drawing.Color]::Transparent)
+
+    $font = New-Object System.Drawing.Font("Segoe UI", 22, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 100, 116, 139))
+    $format = New-Object System.Drawing.StringFormat
+    $format.Alignment = [System.Drawing.StringAlignment]::Center
+    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+
+    $rect = New-Object System.Drawing.RectangleF(0, 0, $bw, $bh)
+    $g.DrawString("Creado por Leapcol", $font, $brush, $rect, $format)
+
+    $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
+
+    $font.Dispose()
+    $brush.Dispose()
+    $format.Dispose()
+    $g.Dispose()
+    $bmp.Dispose()
+}
+Write-Host "branding.png generados correctamente en todos los directorios."
+
+# 3. Generar splash.png para pantallas completas (compatibilidad)
 $targets = @(
     @{ Path = "android/app/src/main/res/drawable/splash.png"; W = 480; H = 320; IsLand = $true },
     @{ Path = "android/app/src/main/res/drawable-port-mdpi/splash.png"; W = 320; H = 480; IsLand = $false },
@@ -73,16 +117,15 @@ foreach ($t in $targets) {
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 
-    # Fondo blanco nítido
     $g.Clear([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-    # Favicon un poco más pequeño
+    # T más pequeño
     if ($t.IsLand) {
-        $iconD = [int]($h * 0.25)
+        $iconD = [int]($h * 0.20)
     } else {
-        $iconD = [int]($w * 0.22)
-        if ($iconD -gt 260) { $iconD = 260 }
-        if ($iconD -lt 72) { $iconD = 72 }
+        $iconD = [int]($w * 0.18)
+        if ($iconD -gt 200) { $iconD = 200 }
+        if ($iconD -lt 55) { $iconD = 55 }
     }
 
     $iconX = [int](($w - $iconD) / 2)
@@ -90,7 +133,6 @@ foreach ($t in $targets) {
 
     $g.DrawImage($favicon, $iconX, $iconY, $iconD, $iconD)
 
-    # Pie de página: "Creado por Leapcol"
     $fontSize = [float]($w * 0.030)
     if ($t.IsLand) {
         $fontSize = [float]($h * 0.035)
@@ -123,9 +165,7 @@ foreach ($t in $targets) {
 
     $g.Dispose()
     $bmp.Dispose()
-
-    Write-Host "Generado splash con favicon y pie: $($t.Path) ($w x $h)"
 }
 
 $favicon.Dispose()
-Write-Host "Todos los splash screens actualizados exitosamente."
+Write-Host "Todos los recursos splash completados."

@@ -21,52 +21,7 @@
     </script>
   </head>
   <body class="bg-white antialiased overflow-hidden select-none font-sans">
-    <div id="root">
-      <style>
-        .traigo-initial-loader {
-          position: fixed;
-          inset: 0;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          background-color: #ffffff;
-          font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-          z-index: 99999;
-          user-select: none;
-        }
-        .traigo-favicon-bounce {
-          width: 56px;
-          height: 56px;
-          object-fit: contain;
-          animation: traigoFaviconPulse 2s ease-in-out infinite;
-        }
-        .traigo-footer {
-          position: absolute;
-          bottom: 32px;
-          left: 0;
-          right: 0;
-          text-align: center;
-          font-size: 12px;
-          font-weight: 500;
-          color: #94a3b8;
-        }
-        .traigo-footer strong {
-          color: #334155;
-          font-weight: 700;
-        }
-        @keyframes traigoFaviconPulse {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.85; transform: scale(0.96); }
-        }
-      </style>
-      <div class="traigo-initial-loader">
-        <img src="/faviconclaro.png" alt="Traigo" class="traigo-favicon-bounce" />
-        <div class="traigo-footer">
-          Creado por <strong>Leapcol</strong>
-        </div>
-      </div>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
