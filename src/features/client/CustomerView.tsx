@@ -23,11 +23,13 @@ import { CarrosView } from "../../components/CarrosView";
 import { EntregasView } from "../../components/EntregasView";
 import { CustomerMessagesModal } from "../../components/CustomerMessagesModal";
 import { OrderDetailsModal } from "../../components/OrderDetailsModal";
+import { TukTukIcon } from "../../components/TukTukIcon";
 import { getSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
 
 import {
   Menu,
   CarFront,
+  CarTaxiFront,
   UtensilsCrossed,
   Store,
   LocateFixed,
@@ -1595,7 +1597,7 @@ export function CustomerView() {
 
     const rideFare = rideVehicle === "carro"
       ? (chosenPax === "1" ? 14000 : chosenPax === "2" ? 16500 : 20000)
-      : (chosenPax === "1" ? 10000 : chosenPax === "2" ? 12500 : 15000);
+      : 10000;
 
     if (user) {
       try {
@@ -1604,7 +1606,7 @@ export function CustomerView() {
           .insert({
             order_type: rideVehicle === "carro" ? "carro" : "motocarro",
             client_id: user.id,
-            description: `Viaje en ${rideVehicle === "carro" ? "Moto Carro" : "Moto"} (${chosenPax === "more" ? "+2 personas" : `${chosenPax} persona`})`,
+            description: `Viaje en ${rideVehicle === "carro" ? "Moto Carro" : "Moto"} (${rideVehicle === "carro" ? (chosenPax === "more" ? "3 personas" : `${chosenPax} persona${chosenPax === "2" ? "s" : ""}`) : "1 persona"})`,
             pickup_address: "Punto de recogida",
             dropoff_address: "Destino solicitado",
             contact_phone: profile?.phone || "300 123 4567",
@@ -1977,7 +1979,7 @@ export function CustomerView() {
                             Buscando {rideVehicle === "carro" ? "carro" : "moto"}…
                           </span>
                           <span className="text-xs font-extrabold text-emerald-400 shrink-0 whitespace-nowrap">
-                            · {money(rideVehicle === "carro" ? (passengers === "1" ? 14000 : passengers === "2" ? 16500 : 20000) : (passengers === "1" ? 10000 : passengers === "2" ? 12500 : 15000))}
+                            · {money(rideVehicle === "carro" ? (passengers === "1" ? 14000 : passengers === "2" ? 16500 : 20000) : 10000)}
                           </span>
                         </div>
                         <button
@@ -2029,7 +2031,7 @@ export function CustomerView() {
                       >
                         <AnimatePresence mode="wait" initial={false}>
                           {driverSelectStep === "vehicle" ? (
-                            /* PASO 1: SOLO LOS 2 CUADROS LIMPIOS (MOTO CARRO Y MOTO) */
+                            /* PASO 1: SOLO LOS 2 CUADROS LIMPIOS (MOTO CARRO Y MOTO) CON ALTURA HOMOGÉNEA */
                             <motion.div
                               key="step-vehicle"
                               initial={{ opacity: 0, x: -16 }}
@@ -2038,7 +2040,7 @@ export function CustomerView() {
                               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                               className="space-y-3"
                             >
-                              <div className="flex items-center justify-between px-1 gap-2">
+                              <div className="flex items-center justify-between px-1 h-7 gap-2">
                                 <div className="flex items-center gap-1.5 text-slate-200 min-w-0">
                                   <Users className="h-4 w-4 text-emerald-400 shrink-0" />
                                   <span className="text-xs sm:text-[13px] font-black tracking-wide text-white truncate">
@@ -2056,17 +2058,17 @@ export function CustomerView() {
                               </div>
 
                               <div className="grid grid-cols-2 gap-2.5 w-full">
-                                {/* Cuadro 1: Moto Carro */}
+                                {/* Cuadro 1: Moto Carro con logo de Tuk-Tuk */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setRideVehicle("carro");
                                     setDriverSelectStep("prices");
                                   }}
-                                  className="tap group flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                  className="tap group flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                 >
-                                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-2 group-hover:scale-105 transition-transform shadow-inner">
-                                    <CarFront className="h-6 w-6" />
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
+                                    <TukTukIcon className="h-6 w-6" />
                                   </div>
                                   <span className="text-sm font-black text-white tracking-wide">Moto Carro</span>
                                 </button>
@@ -2078,9 +2080,9 @@ export function CustomerView() {
                                     setRideVehicle("moto");
                                     setDriverSelectStep("prices");
                                   }}
-                                  className="tap group flex flex-col items-center justify-center py-4 px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                  className="tap group flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                 >
-                                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-2 group-hover:scale-105 transition-transform shadow-inner">
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
                                     <Bike className="h-6 w-6" />
                                   </div>
                                   <span className="text-sm font-black text-white tracking-wide">Moto</span>
@@ -2088,7 +2090,7 @@ export function CustomerView() {
                               </div>
                             </motion.div>
                           ) : (
-                            /* PASO 2: SOLO LOS PRECIOS CON ANIMACIÓN FLUIDA */
+                            /* PASO 2: PRECIOS (MISMO TAMAÑO QUE EL SELECTOR DE VEHÍCULOS) */
                             <motion.div
                               key="step-prices"
                               initial={{ opacity: 0, x: 16 }}
@@ -2097,7 +2099,7 @@ export function CustomerView() {
                               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                               className="space-y-3"
                             >
-                              <div className="flex items-center justify-between px-1 gap-2">
+                              <div className="flex items-center justify-between px-1 h-7 gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setDriverSelectStep("vehicle")}
@@ -2124,32 +2126,52 @@ export function CustomerView() {
                                 </button>
                               </div>
 
-                              {/* Opciones de personas: al hacer clic pide el viaje directamente mostrando el precio */}
-                              <div className={`grid ${rideVehicle === "carro" ? "grid-cols-3" : "grid-cols-2"} gap-2 sm:gap-2.5 w-full`}>
-                                {(rideVehicle === "carro"
-                                  ? [
-                                      { id: "1" as const, label: "1 persona", price: 14000 },
-                                      { id: "2" as const, label: "2 personas", price: 16500 },
-                                      { id: "more" as const, label: "+2 personas", price: 20000 },
-                                    ]
-                                  : [
-                                      { id: "1" as const, label: "1 persona", price: 10000 },
-                                      { id: "2" as const, label: "2 personas", price: 12500 },
-                                    ]
-                                ).map((opt) => (
+                              {/* Opciones según vehículo: Moto solo 1 persona, Moto Carro hasta 3 */}
+                              {rideVehicle === "carro" ? (
+                                <div className="grid grid-cols-3 gap-2 w-full">
+                                  {[
+                                    { id: "1" as const, label: "1 persona", price: 14000 },
+                                    { id: "2" as const, label: "2 personas", price: 16500 },
+                                    { id: "more" as const, label: "3 personas", price: 20000 },
+                                  ].map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() => handleConfirmClick(opt.id)}
+                                      className="tap group flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                    >
+                                      <span className="text-xs sm:text-[13px] font-black text-white leading-tight">{opt.label}</span>
+                                      <span className="text-xs sm:text-[13px] font-black text-emerald-400 mt-1.5">
+                                        {money(opt.price)}
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="w-full">
                                   <button
-                                    key={opt.id}
                                     type="button"
-                                    onClick={() => handleConfirmClick(opt.id)}
-                                    className="tap group flex flex-col items-center justify-center py-3.5 px-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm"
+                                    onClick={() => handleConfirmClick("1")}
+                                    className="tap group flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm w-full"
                                   >
-                                    <span className="text-xs sm:text-[13px] font-black text-white">{opt.label}</span>
-                                    <span className="text-xs sm:text-[13px] font-black text-emerald-400 mt-1">
-                                      {money(opt.price)}
-                                    </span>
+                                    <div className="flex items-center gap-3.5">
+                                      <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform shadow-inner">
+                                        <Bike className="h-6 w-6" />
+                                      </div>
+                                      <div className="text-left">
+                                        <div className="text-sm font-black text-white">1 persona</div>
+                                        <div className="text-xs text-slate-400 font-medium">Viaje individual seguro</div>
+                                      </div>
+                                    </div>
+                                    <div className="flex flex-col items-end">
+                                      <span className="text-sm sm:text-base font-black text-emerald-400">
+                                        {money(10000)}
+                                      </span>
+                                      <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">Pedir viaje</span>
+                                    </div>
                                   </button>
-                                ))}
-                              </div>
+                                </div>
+                              )}
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -2175,7 +2197,7 @@ export function CustomerView() {
                           }}
                           className="tap w-full h-full px-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 hover:bg-slate-900 active:scale-98 text-white whitespace-nowrap"
                         >
-                          <CarFront className="h-4.5 w-4.5 text-white shrink-0" />
+                          <CarTaxiFront className="h-4.5 w-4.5 text-white shrink-0" />
                           <span className="text-[14px] font-black tracking-wide whitespace-nowrap">
                             Pedir conductor
                           </span>

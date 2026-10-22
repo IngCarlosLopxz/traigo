@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Bike, Utensils, Car, Package } from 'lucide-react';
+import { CarTaxiFront, Utensils, Car, Package } from 'lucide-react';
 
 export type NavTab = 'motos' | 'domicilios' | 'comida' | 'carros' | 'entregas' | 'servicios';
 
@@ -76,8 +76,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
     () => [
       {
         id: 'motos' as NavTab,
-        label: 'Motos',
-        icon: Bike,
+        label: 'Vehículos',
+        icon: CarTaxiFront,
         isActive: isMotosActive,
         badgeCount: motosBadgeCount,
         hasDot: motosBadgeCount > 0 || hasActiveRide,
