@@ -4,6 +4,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { useAuth } from "./context/AuthContext";
 import { useAppPermissions } from "./hooks/useAppPermissions";
+import { applyAppTheme, forceLightForAuth } from "./lib/theme";
 import faviconImg from "./assets/logo-light.png";
 
 // Importación modular por dominios de negocio (Feature-Driven Architecture)
@@ -56,16 +57,14 @@ export default function App() {
     }
   }, [isLoading]);
 
-  // 1. No mostrar una segunda pantalla de carga (solo la nativa principal al tocar el icono)
-  // El Login SIEMPRE debe estar en modo blanco: forzar modo claro si no hay usuario autenticado
+  // 1. Sincronización del tema según el estado de autenticación:
+  // - Si no hay usuario autenticado (Login/Registro): forzar modo claro por diseño de marca sin borrar preferencias guardadas.
+  // - Si el usuario está autenticado: restaurar inmediatamente el tema preferido (manual o del sistema).
   useEffect(() => {
-    if (!user && typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", "#ffffff");
-      if (Capacitor.isNativePlatform()) {
-        StatusBar.setStyle({ style: Style.Light }).catch(() => {});
-      }
+    if (!user) {
+      forceLightForAuth();
+    } else {
+      applyAppTheme();
     }
   }, [user]);
 
@@ -102,4 +101,3 @@ export default function App() {
   // 5. Si es cliente (o rol por defecto), muestra la vista del cliente completa
   return <CustomerView />;
 }
-

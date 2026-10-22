@@ -23,6 +23,7 @@ import { CarrosView } from "../../components/CarrosView";
 import { EntregasView } from "../../components/EntregasView";
 import { CustomerMessagesModal } from "../../components/CustomerMessagesModal";
 import { OrderDetailsModal } from "../../components/OrderDetailsModal";
+import { getSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
 
 import {
   Menu,
@@ -142,32 +143,14 @@ export function CustomerView() {
     return {};
   });
   
-  // Modo oscuro / modo claro (respeta tema del sistema y preferencia manual)
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      const savedTheme = localStorage.getItem("traigo_theme");
-      const manual = localStorage.getItem("traigo_theme_manual") === "true";
-      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (manual && savedTheme) {
-        return savedTheme === "dark";
-      }
-      return prefersDark || savedTheme === "dark";
-    }
-    return false;
-  });
+  // Modo oscuro / modo claro (respeta tema del sistema y preferencia manual guardada)
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => getSavedThemeIsDark());
 
   useEffect(() => {
-    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-    if (isDarkMode) {
-      document.documentElement.classList.add("dark");
-      if (themeColorMeta) themeColorMeta.setAttribute("content", "#0f172a");
-    } else {
-      document.documentElement.classList.remove("dark");
-      if (themeColorMeta) themeColorMeta.setAttribute("content", "#ffffff");
-    }
+    applyAppTheme(isDarkMode);
   }, [isDarkMode]);
 
-  // Escuchar cambios reactivos en el tema del sistema operativo
+  // Escuchar cambios reactivos en el tema del sistema operativo (solo si el usuario no ha fijado una preferencia manual)
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -175,6 +158,7 @@ export function CustomerView() {
       const manual = localStorage.getItem("traigo_theme_manual") === "true";
       if (!manual) {
         setIsDarkMode(e.matches);
+        applyAppTheme(e.matches);
       }
     };
     mediaQuery.addEventListener("change", handleSystemThemeChange);

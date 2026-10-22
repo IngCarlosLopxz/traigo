@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { Smartphone } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
+import { applyAppTheme, forceLightForAuth } from "../lib/theme";
 
 const SESSION_TOKEN_KEY = "traigo_active_session_token";
 
@@ -93,15 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn("Aviso al cerrar sesión local por concurrencia:", e);
     }
 
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-      if (metaThemeColor) metaThemeColor.setAttribute("content", "#ffffff");
-      try {
-        localStorage.removeItem("traigo_theme");
-        localStorage.removeItem("traigo_theme_manual");
-      } catch {}
-    }
+    forceLightForAuth();
 
     try {
       localStorage.removeItem(SESSION_TOKEN_KEY);
@@ -203,10 +196,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const currentUser = session?.user ?? null;
       setUser(currentUser);
       if (currentUser) {
+        applyAppTheme();
         fetchProfile(currentUser.id, currentUser.user_metadata).finally(() => {
           setIsLoading(false);
         });
       } else {
+        forceLightForAuth();
         setIsLoading(false);
       }
     });
@@ -220,8 +215,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(currentUser);
 
       if (currentUser) {
+        applyAppTheme();
         await fetchProfile(currentUser.id, currentUser.user_metadata);
       } else {
+        forceLightForAuth();
         setProfile(null);
       }
       setIsLoading(false);
@@ -295,6 +292,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentSessionTokenRef.current = newSessionToken;
         isKickedRef.current = false;
         setShowSessionKickedModal(false);
+
+        applyAppTheme();
 
         await supabase
           .from("profiles")
@@ -479,6 +478,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isKickedRef.current = false;
         setShowSessionKickedModal(false);
 
+        applyAppTheme();
+
         await supabase
           .from("profiles")
           .update({ active_session_id: newSessionToken })
@@ -560,15 +561,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn("Aviso al cerrar sesión:", e);
     }
     // El Login SIEMPRE debe estar en modo blanco: forzar inmediatamente al cerrar sesión
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-      if (metaThemeColor) metaThemeColor.setAttribute("content", "#ffffff");
-      try {
-        localStorage.removeItem("traigo_theme");
-        localStorage.removeItem("traigo_theme_manual");
-      } catch {}
-    }
+    forceLightForAuth();
     try {
       localStorage.removeItem(SESSION_TOKEN_KEY);
       Object.keys(localStorage).forEach((k) => {
