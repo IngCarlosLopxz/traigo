@@ -37,6 +37,9 @@ export interface Profile {
   current_lat?: number;
   current_lng?: number;
   is_available: boolean;
+  active_session_id?: string;
+  session_updated_at?: string;
+  last_device_info?: string;
   created_at?: string;
   updated_at?: string;
 }

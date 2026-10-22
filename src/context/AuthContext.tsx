@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
+import { ShieldAlert } from "lucide-react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
@@ -61,11 +62,83 @@ const AuthContext = createContext<AuthContextType>({
   updateProfile: async () => ({ error: null }),
 });
 
+
+const generateSessionId = (): string => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 15);
+};
+
+const getDeviceInfo = (): string => {
+  if (typeof navigator === "undefined") return "Dispositivo";
+  const ua = navigator.userAgent || "";
+  let os = "Dispositivo";
+  if (/Android/i.test(ua)) os = "Android";
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
+  else if (/Windows/i.test(ua)) os = "Windows PC";
+  else if (/Macintosh|Mac OS X/i.test(ua)) os = "Mac";
+  else if (/Linux/i.test(ua)) os = "Linux";
+
+  let client = "Navegador Web";
+  if ((window as any)?.Capacitor?.isNativePlatform?.()) {
+    client = "App Móvil";
+  } else if (/Chrome/i.test(ua) && !/Edg/i.test(ua)) {
+    client = "Google Chrome";
+  } else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) {
+    client = "Safari";
+  } else if (/Firefox/i.test(ua)) {
+    client = "Firefox";
+  } else if (/Edg/i.test(ua)) {
+    client = "Microsoft Edge";
+  }
+
+  return `${os} · ${client}`;
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [concurrentSessionAlert, setConcurrentSessionAlert] = useState<{
+    open: boolean;
+    otherDevice?: string;
+  } | null>(null);
+
+  const handleConcurrentSession = async (otherDeviceInfo?: string) => {
+    setConcurrentSessionAlert({
+      open: true,
+      otherDevice: otherDeviceInfo || "Otro dispositivo",
+    });
+
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {}
+
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (metaThemeColor) metaThemeColor.setAttribute("content", "#ffffff");
+      try {
+        localStorage.removeItem("traigo_theme");
+        localStorage.removeItem("traigo_theme_manual");
+      } catch {}
+    }
+
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+
+    try {
+      localStorage.removeItem("traigo_device_session_id");
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_")) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch {}
+  };
 
   const fetchProfile = async (userId: string, userMeta?: any) => {
     try {
@@ -87,6 +160,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userMeta?.role === "administrador";
 
       if (data) {
+        // Control de Sesión Concurrente: Solo un dispositivo activo permitido
+        const currentLocalSession = localStorage.getItem("traigo_device_session_id");
+        if (data.active_session_id) {
+          if (currentLocalSession && currentLocalSession !== data.active_session_id) {
+            console.warn("Sesión inválida: Se detectó un inicio de sesión en otro dispositivo.");
+            handleConcurrentSession(data.last_device_info);
+            return;
+          } else if (!currentLocalSession) {
+            localStorage.setItem("traigo_device_session_id", data.active_session_id);
+          }
+        } else {
+          // Si no tiene active_session_id registrado, registrar este dispositivo
+          const newSessionId = currentLocalSession || generateSessionId();
+          localStorage.setItem("traigo_device_session_id", newSessionId);
+          await supabase.rpc("register_active_session", {
+            p_user_id: userId,
+            p_session_id: newSessionId,
+            p_device_info: getDeviceInfo(),
+          });
+        }
+
         const resolvedRole: UserRole =
           isKnownAdmin || data.role === "administrador"
             ? "administrador"
@@ -139,12 +233,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // 2. Escuchar cambios de autenticación en tiempo real
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
       setSession(newSession);
       const currentUser = newSession?.user ?? null;
       setUser(currentUser);
 
       if (currentUser) {
+        if (event === "SIGNED_IN") {
+          let currentLocalSession = localStorage.getItem("traigo_device_session_id");
+          if (!currentLocalSession) {
+            currentLocalSession = generateSessionId();
+            localStorage.setItem("traigo_device_session_id", currentLocalSession);
+          }
+          try {
+            await supabase.rpc("register_active_session", {
+              p_user_id: currentUser.id,
+              p_session_id: currentLocalSession,
+              p_device_info: getDeviceInfo(),
+            });
+          } catch (e) {
+            console.warn("Aviso al registrar sesión activa en onAuthStateChange:", e);
+          }
+        }
         await fetchProfile(currentUser.id, currentUser.user_metadata);
       } else {
         setProfile(null);
@@ -156,6 +266,77 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       subscription.unsubscribe();
     };
   }, []);
+
+  // 3. Listener en Tiempo Real y Comprobación Periódica de Sesión Única (Auditoría Anti-Concurrencia)
+  useEffect(() => {
+    if (!user) return;
+
+    // A. Canal Realtime para invalidación instantánea (evento UPDATE en tabla profiles)
+    const channel = supabase
+      .channel(`profile-concurrency-watch-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+          filter: `id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const newSessionId = payload.new?.active_session_id;
+          const mySessionId = localStorage.getItem("traigo_device_session_id");
+
+          // Si la sesión activa en Supabase cambió y no coincide con la de este dispositivo
+          if (newSessionId && mySessionId && newSessionId !== mySessionId) {
+            console.warn("Detección en tiempo real: Se inició sesión en otro dispositivo.");
+            handleConcurrentSession(payload.new?.last_device_info);
+          }
+        }
+      )
+      .subscribe();
+
+    // B. Verificación activa (ante cambio de visibilidad, foco o intervalo de seguridad)
+    const verifySession = async () => {
+      try {
+        const mySessionId = localStorage.getItem("traigo_device_session_id");
+        if (!mySessionId || !user) return;
+
+        const { data } = await supabase
+          .from("profiles")
+          .select("active_session_id, last_device_info")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (data?.active_session_id && data.active_session_id !== mySessionId) {
+          console.warn("Auditoría de seguridad: Sesión activa no coincide con este equipo.");
+          handleConcurrentSession(data.last_device_info);
+        }
+      } catch (err) {
+        console.warn("Aviso en verificación periódica de sesión:", err);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        verifySession();
+      }
+    };
+    const onWindowFocus = () => {
+      verifySession();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onWindowFocus);
+    const intervalId = setInterval(verifySession, 12000);
+
+    return () => {
+      channel.unsubscribe();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onWindowFocus);
+      clearInterval(intervalId);
+    };
+  }, [user?.id]);
+
 
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
     const cleanEmail = email.trim().toLowerCase();
@@ -183,6 +364,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (data.user) {
+        const newDeviceSession = generateSessionId();
+        localStorage.setItem("traigo_device_session_id", newDeviceSession);
+        try {
+          await supabase.rpc("register_active_session", {
+            p_user_id: data.user.id,
+            p_session_id: newDeviceSession,
+            p_device_info: getDeviceInfo(),
+          });
+        } catch (e) {
+          console.warn("Aviso al registrar sesión activa en signIn:", e);
+        }
         await fetchProfile(data.user.id, data.user.user_metadata);
       }
       return { error: null };
@@ -356,6 +548,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (authData.user) {
+        const newDeviceSession = generateSessionId();
+        localStorage.setItem("traigo_device_session_id", newDeviceSession);
+        try {
+          await supabase.rpc("register_active_session", {
+            p_user_id: authData.user.id,
+            p_session_id: newDeviceSession,
+            p_device_info: getDeviceInfo(),
+          });
+        } catch (e) {
+          console.warn("Aviso al registrar sesión activa en signUp:", e);
+        }
+
         // Marcar que el usuario ya seleccionó su rol y completó sus datos
         try {
           localStorage.setItem(`traigo_role_selected_${authData.user.id}`, "true");
@@ -422,10 +626,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     try {
+      if (user) {
+        await supabase.rpc("register_active_session", {
+          p_user_id: user.id,
+          p_session_id: null,
+          p_device_info: null,
+        });
+      }
       await supabase.auth.signOut({ scope: "local" });
     } catch (e) {
       console.warn("Aviso al cerrar sesión:", e);
     }
+    try {
+      localStorage.removeItem("traigo_device_session_id");
+    } catch {}
     // El Login SIEMPRE debe estar en modo blanco: forzar inmediatamente al cerrar sesión
     if (typeof document !== "undefined") {
       document.documentElement.classList.remove("dark");
@@ -530,7 +744,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           current_lng: updates.current_lng ?? profile?.current_lng,
           updated_at: new Date().toISOString(),
         };
-        const res = await supabase.from("profiles").upsert(fullPayload);
+        const res = await supabase.from("profiles").update(fullPayload).eq("id", user.id);
         dbError = res.error;
       } catch (e: any) {
         dbError = e;
@@ -547,7 +761,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           is_available: profile?.is_available ?? true,
           updated_at: new Date().toISOString(),
         };
-        const resRetry = await supabase.from("profiles").upsert(basePayload);
+        const resRetry = await supabase.from("profiles").update(basePayload).eq("id", user.id);
         if (resRetry.error) {
           console.warn("Aviso profiles upsert base:", resRetry.error.message);
         }
@@ -601,6 +815,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
+
+      {/* MODAL DE SEGURIDAD: SESIÓN INICIADA EN OTRO DISPOSITIVO */}
+      {concurrentSessionAlert?.open && (
+        <div className="fixed inset-0 z-[999999] bg-slate-950/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-sm bg-white rounded-t-[32px] sm:rounded-3xl p-6 sm:p-7 text-center space-y-4 shadow-2xl border border-slate-100">
+            <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
+            <div className="w-16 h-16 rounded-3xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-sm">
+              <ShieldAlert className="w-8 h-8 stroke-[2.2]" />
+            </div>
+            <div className="space-y-2">
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-700">
+                Aviso de Seguridad
+              </span>
+              <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug">
+                Sesión iniciada en otro dispositivo
+              </h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Se registró un nuevo inicio de sesión en tu cuenta
+                {concurrentSessionAlert.otherDevice && (
+                  <span className="font-bold text-slate-800 block mt-1">
+                    ({concurrentSessionAlert.otherDevice})
+                  </span>
+                )}
+                . Por tu seguridad y la de tus datos, solo se permite un dispositivo activo a la vez y tu sesión en este dispositivo ha sido cerrada automáticamente.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConcurrentSessionAlert(null)}
+              className="w-full py-3.5 bg-slate-900 hover:bg-black text-white font-black text-xs rounded-2xl shadow-lg transition-colors cursor-pointer"
+            >
+              Entendido / Iniciar Sesión
+            </button>
+          </div>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };
