@@ -1,7 +1,17 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { Smartphone } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
+
+const SESSION_TOKEN_KEY = "traigo_active_session_token";
+
+const generateSessionToken = (): string => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+};
 
 interface SignUpData {
   email: string;
@@ -66,6 +76,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [showSessionKickedModal, setShowSessionKickedModal] = useState<boolean>(false);
+
+  const currentSessionTokenRef = useRef<string | null>(
+    typeof window !== "undefined" ? localStorage.getItem(SESSION_TOKEN_KEY) : null
+  );
+  const isKickedRef = useRef<boolean>(false);
+
+  const triggerSessionKicked = async () => {
+    if (isKickedRef.current) return;
+    isKickedRef.current = true;
+
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch (e) {
+      console.warn("Aviso al cerrar sesión local por concurrencia:", e);
+    }
+
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      if (metaThemeColor) metaThemeColor.setAttribute("content", "#ffffff");
+      try {
+        localStorage.removeItem("traigo_theme");
+        localStorage.removeItem("traigo_theme_manual");
+      } catch {}
+    }
+
+    try {
+      localStorage.removeItem(SESSION_TOKEN_KEY);
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_") || k.startsWith("traigo_device_session_")) {
+          localStorage.removeItem(k);
+        }
+      });
+      sessionStorage.removeItem("traigo_tab_session_id");
+    } catch {}
+
+    currentSessionTokenRef.current = null;
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+    setShowSessionKickedModal(true);
+  };
 
   const fetchProfile = async (userId: string, userMeta?: any) => {
     try {
@@ -87,6 +140,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userMeta?.role === "administrador";
 
       if (data) {
+        // Control de sesión única (estilo Roblox)
+        const dbSessionId = (data as any)?.active_session_id;
+        let localToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+
+        if (!dbSessionId) {
+          if (!localToken) {
+            localToken = generateSessionToken();
+            localStorage.setItem(SESSION_TOKEN_KEY, localToken);
+          }
+          currentSessionTokenRef.current = localToken;
+          supabase.from("profiles").update({ active_session_id: localToken }).eq("id", userId).then();
+        } else {
+          if (localToken && localToken !== dbSessionId) {
+            console.warn("[Auth] Sesión activa en otro dispositivo detectada al sincronizar perfil.");
+            triggerSessionKicked();
+            return;
+          } else if (!localToken) {
+            localStorage.setItem(SESSION_TOKEN_KEY, dbSessionId);
+            currentSessionTokenRef.current = dbSessionId;
+          }
+        }
+
         const resolvedRole: UserRole =
           isKnownAdmin || data.role === "administrador"
             ? "administrador"
@@ -157,6 +232,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  // 3. Listener Realtime de Concurrencia de Sesión única (estilo Roblox)
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const channel = supabase
+      .channel(`active_session_guard_${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+          filter: `id=eq.${user.id}`,
+        },
+        (payload) => {
+          const newActiveSessionId = (payload.new as any)?.active_session_id;
+          const currentToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+
+          if (newActiveSessionId && currentToken && newActiveSessionId !== currentToken) {
+            console.warn("[Auth] Sesión tomada por otro dispositivo. Cerrando sesión local (estilo Roblox)...");
+            triggerSessionKicked();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
     const cleanEmail = email.trim().toLowerCase();
 
@@ -183,6 +289,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (data.user) {
+        // Generar y registrar nuevo ID de sesión único
+        const newSessionToken = generateSessionToken();
+        localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
+        currentSessionTokenRef.current = newSessionToken;
+        isKickedRef.current = false;
+        setShowSessionKickedModal(false);
+
+        await supabase
+          .from("profiles")
+          .update({ active_session_id: newSessionToken })
+          .eq("id", data.user.id);
+
         await fetchProfile(data.user.id, data.user.user_metadata);
       }
       return { error: null };
@@ -355,6 +473,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (authData.user) {
+        const newSessionToken = generateSessionToken();
+        localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
+        currentSessionTokenRef.current = newSessionToken;
+        isKickedRef.current = false;
+        setShowSessionKickedModal(false);
+
+        await supabase
+          .from("profiles")
+          .update({ active_session_id: newSessionToken })
+          .eq("id", authData.user.id);
+
         // Marcar que el usuario ya seleccionó su rol y completó sus datos
         try {
           localStorage.setItem(`traigo_role_selected_${authData.user.id}`, "true");
@@ -420,6 +549,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     try {
+      if (user?.id) {
+        await supabase
+          .from("profiles")
+          .update({ active_session_id: null })
+          .eq("id", user.id);
+      }
       await supabase.auth.signOut({ scope: "local" });
     } catch (e) {
       console.warn("Aviso al cerrar sesión:", e);
@@ -434,11 +569,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem("traigo_theme_manual");
       } catch {}
     }
-    setUser(null);
-    setSession(null);
-    setProfile(null);
-    // Limpieza de caché local para evitar re-inicios automáticos
     try {
+      localStorage.removeItem(SESSION_TOKEN_KEY);
       Object.keys(localStorage).forEach((k) => {
         if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_") || k.startsWith("traigo_device_session_")) {
           localStorage.removeItem(k);
@@ -446,6 +578,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       sessionStorage.removeItem("traigo_tab_session_id");
     } catch {}
+    currentSessionTokenRef.current = null;
+    isKickedRef.current = false;
+    setShowSessionKickedModal(false);
+    setUser(null);
+    setSession(null);
+    setProfile(null);
   };
 
   const updateProfile = async (updates: {
@@ -598,6 +736,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
+
+      {/* Modal estilo Roblox: Sesión iniciada en otro dispositivo */}
+      {showSessionKickedModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center flex flex-col items-center">
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-sm">
+              <Smartphone className="w-8 h-8" />
+            </div>
+            <h3 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">
+              Sesión cerrada
+            </h3>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6 leading-relaxed">
+              Tu sesión se ha cerrado porque iniciaste sesión en otro dispositivo. En Traigo solo se permite una sesión activa a la vez.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowSessionKickedModal(false);
+                isKickedRef.current = false;
+              }}
+              className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };

@@ -36,6 +36,7 @@ export interface Profile {
   soat_doc_url?: string;
   current_lat?: number;
   current_lng?: number;
+  active_session_id?: string;
   is_available: boolean;
   created_at?: string;
   updated_at?: string;
