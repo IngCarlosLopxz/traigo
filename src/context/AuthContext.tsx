@@ -106,7 +106,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     otherDevice?: string;
   } | null>(null);
 
+  // Identificador de sesión exclusivo en memoria de esta instancia
+  const currentSessionIdRef = useRef<string>("");
+  // Bandera de guardia para evitar auto-invalidación del dispositivo que acaba de iniciar sesión
+  const isLoggingInRef = useRef<boolean>(false);
+
+  const getMySessionId = (): string => {
+    if (currentSessionIdRef.current) return currentSessionIdRef.current;
+    try {
+      const tabSession = sessionStorage.getItem("traigo_tab_session_id");
+      if (tabSession) {
+        currentSessionIdRef.current = tabSession;
+        return tabSession;
+      }
+    } catch {}
+    const localSession = localStorage.getItem("traigo_device_session_id") || "";
+    if (localSession) {
+      currentSessionIdRef.current = localSession;
+    }
+    return localSession;
+  };
+
+  const setMySessionId = (newId: string) => {
+    currentSessionIdRef.current = newId;
+    try {
+      localStorage.setItem("traigo_device_session_id", newId);
+    } catch {}
+    try {
+      sessionStorage.setItem("traigo_tab_session_id", newId);
+    } catch {}
+  };
+
   const handleConcurrentSession = async (otherDeviceInfo?: string) => {
+    if (isLoggingInRef.current) return;
+
     setConcurrentSessionAlert({
       open: true,
       otherDevice: otherDeviceInfo || "Otro dispositivo",
@@ -126,12 +159,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {}
     }
 
+    currentSessionIdRef.current = "";
+    try {
+      sessionStorage.removeItem("traigo_tab_session_id");
+    } catch {}
+
     setUser(null);
     setSession(null);
     setProfile(null);
 
     try {
-      localStorage.removeItem("traigo_device_session_id");
       Object.keys(localStorage).forEach((k) => {
         if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_")) {
           localStorage.removeItem(k);
@@ -161,24 +198,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (data) {
         // Control de Sesión Concurrente: Solo un dispositivo activo permitido
-        const currentLocalSession = localStorage.getItem("traigo_device_session_id");
-        if (data.active_session_id) {
-          if (currentLocalSession && currentLocalSession !== data.active_session_id) {
-            console.warn("Sesión inválida: Se detectó un inicio de sesión en otro dispositivo.");
-            handleConcurrentSession(data.last_device_info);
-            return;
-          } else if (!currentLocalSession) {
-            localStorage.setItem("traigo_device_session_id", data.active_session_id);
+        if (!isLoggingInRef.current) {
+          const mySession = getMySessionId();
+          if (data.active_session_id) {
+            if (mySession && data.active_session_id !== mySession) {
+              console.warn("Sesión previa obsoleta: Se detectó otro inicio de sesión activo.");
+              handleConcurrentSession(data.last_device_info);
+              return;
+            } else if (!mySession) {
+              setMySessionId(data.active_session_id);
+            }
+          } else {
+            const sid = mySession || generateSessionId();
+            setMySessionId(sid);
+            await supabase.rpc("register_active_session", {
+              p_user_id: userId,
+              p_session_id: sid,
+              p_device_info: getDeviceInfo(),
+            });
           }
-        } else {
-          // Si no tiene active_session_id registrado, registrar este dispositivo
-          const newSessionId = currentLocalSession || generateSessionId();
-          localStorage.setItem("traigo_device_session_id", newSessionId);
-          await supabase.rpc("register_active_session", {
-            p_user_id: userId,
-            p_session_id: newSessionId,
-            p_device_info: getDeviceInfo(),
-          });
         }
 
         const resolvedRole: UserRole =
@@ -239,16 +277,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(currentUser);
 
       if (currentUser) {
-        if (event === "SIGNED_IN") {
-          let currentLocalSession = localStorage.getItem("traigo_device_session_id");
-          if (!currentLocalSession) {
-            currentLocalSession = generateSessionId();
-            localStorage.setItem("traigo_device_session_id", currentLocalSession);
+        if (event === "SIGNED_IN" && !isLoggingInRef.current) {
+          let mySession = getMySessionId();
+          if (!mySession) {
+            mySession = generateSessionId();
+            setMySessionId(mySession);
           }
           try {
             await supabase.rpc("register_active_session", {
               p_user_id: currentUser.id,
-              p_session_id: currentLocalSession,
+              p_session_id: mySession,
               p_device_info: getDeviceInfo(),
             });
           } catch (e) {
@@ -283,10 +321,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           filter: `id=eq.${user.id}`,
         },
         (payload: any) => {
-          const newSessionId = payload.new?.active_session_id;
-          const mySessionId = localStorage.getItem("traigo_device_session_id");
+          if (isLoggingInRef.current) return;
 
-          // Si la sesión activa en Supabase cambió y no coincide con la de este dispositivo
+          const newSessionId = payload.new?.active_session_id;
+          const mySessionId = getMySessionId();
+
+          // Solo si la sesión activa de Supabase cambió a otro token diferente de esta instancia
           if (newSessionId && mySessionId && newSessionId !== mySessionId) {
             console.warn("Detección en tiempo real: Se inició sesión en otro dispositivo.");
             handleConcurrentSession(payload.new?.last_device_info);
@@ -297,8 +337,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // B. Verificación activa (ante cambio de visibilidad, foco o intervalo de seguridad)
     const verifySession = async () => {
+      if (isLoggingInRef.current) return;
       try {
-        const mySessionId = localStorage.getItem("traigo_device_session_id");
+        const mySessionId = getMySessionId();
         if (!mySessionId || !user) return;
 
         const { data } = await supabase
@@ -341,6 +382,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
     const cleanEmail = email.trim().toLowerCase();
 
+    // Proteger a esta instancia que se está autenticando
+    isLoggingInRef.current = true;
+    const newDeviceSession = generateSessionId();
+    setMySessionId(newDeviceSession);
+
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
@@ -348,6 +394,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       if (error) {
+        isLoggingInRef.current = false;
         try {
           const { data: userExists } = await supabase.rpc("check_user_exists", {
             target_email: cleanEmail,
@@ -364,8 +411,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (data.user) {
-        const newDeviceSession = generateSessionId();
-        localStorage.setItem("traigo_device_session_id", newDeviceSession);
         try {
           await supabase.rpc("register_active_session", {
             p_user_id: data.user.id,
@@ -377,9 +422,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         await fetchProfile(data.user.id, data.user.user_metadata);
       }
+      setTimeout(() => { isLoggingInRef.current = false; }, 1500);
       return { error: null };
     } catch (err: any) {
+      isLoggingInRef.current = false;
       return { error: err.message || "Error al iniciar sesión" };
+    } finally {
+      setTimeout(() => {
+        isLoggingInRef.current = false;
+      }, 1500);
     }
   };
 
@@ -548,8 +599,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (authData.user) {
+        isLoggingInRef.current = true;
         const newDeviceSession = generateSessionId();
-        localStorage.setItem("traigo_device_session_id", newDeviceSession);
+        setMySessionId(newDeviceSession);
         try {
           await supabase.rpc("register_active_session", {
             p_user_id: authData.user.id,
