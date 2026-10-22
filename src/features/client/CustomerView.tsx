@@ -1998,7 +1998,7 @@ export function CustomerView() {
                         }}
                         animate={{
                           opacity: 1,
-                          maxHeight: 360,
+                          maxHeight: 280,
                           transition: {
                             maxHeight: {
                               delay: 0.07,
@@ -2114,34 +2114,6 @@ export function CustomerView() {
                                 title="Cerrar"
                               >
                                 <X className="h-4 w-4 text-white" />
-                              </button>
-                            </div>
-
-                            {/* Selector rápido entre Moto Carro y Moto */}
-                            <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setRideVehicle("carro")}
-                                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  rideVehicle === "carro"
-                                    ? "bg-emerald-500 text-slate-950 shadow-sm"
-                                    : "text-slate-400 hover:text-white"
-                                }`}
-                              >
-                                <CarFront className="h-3.5 w-3.5" />
-                                <span>Moto Carro</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setRideVehicle("moto")}
-                                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  rideVehicle === "moto"
-                                    ? "bg-emerald-500 text-slate-950 shadow-sm"
-                                    : "text-slate-400 hover:text-white"
-                                }`}
-                              >
-                                <Bike className="h-3.5 w-3.5" />
-                                <span>Moto</span>
                               </button>
                             </div>
 
