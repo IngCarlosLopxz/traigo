@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, X, Calendar, Award } from 'lucide-react';
+import { X, Calendar, Award } from 'lucide-react';
+import { DuolingoFlameSvg } from './DuolingoFlameSvg';
 import {
   type StreakState,
   getSavedStreak,
@@ -118,7 +119,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
 
   return (
     <>
-      {/* BOTÓN REDONDO FLOTANTE Y MOVIBLE (ACELERADO POR GPU) */}
+      {/* BOTÓN FLOTANTE Y MOVIBLE ESTILO DUOLINGO (ACELERADO POR GPU) */}
       <motion.div
         drag
         dragMomentum={false}
@@ -209,7 +210,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
             )}
           </AnimatePresence>
 
-          {/* BOTÓN COMPLETAMENTE REDONDO */}
+          {/* BOTÓN REDONDO CON LLAMA Y NÚMERO SUPERPUESTO ESTILO DUOLINGO */}
           <motion.button
             type="button"
             onClick={handleBadgeClick}
@@ -223,12 +224,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                   }
                 : streak.isLitToday
                 ? {
-                    scale: [1, 1.04, 1],
-                    boxShadow: [
-                      '0 0 10px rgba(249,115,22,0.45)',
-                      '0 0 20px rgba(239,68,68,0.7)',
-                      '0 0 10px rgba(249,115,22,0.45)',
-                    ],
+                    scale: [1, 1.03, 1],
                   }
                 : {}
             }
@@ -245,12 +241,12 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
               WebkitBackfaceVisibility: 'hidden',
               backfaceVisibility: 'hidden',
             }}
-            className={`tap group w-13 h-13 rounded-full flex flex-col items-center justify-center p-1 border shadow-xl backdrop-blur-md cursor-pointer transition-colors duration-300 transform-gpu ${
+            className={`tap group w-14 h-14 rounded-full flex items-center justify-center p-1 border shadow-xl backdrop-blur-md cursor-pointer transition-colors duration-300 transform-gpu ${
               streak.isLitToday
-                ? 'bg-gradient-to-tr from-amber-500 via-orange-500 to-red-600 border-amber-300/70 text-white font-black'
+                ? 'bg-slate-950/80 border-amber-500/50 shadow-[0_0_20px_rgba(249,115,22,0.45)]'
                 : isDarkMode
-                ? 'bg-slate-900/90 border-slate-700/80 text-slate-400 hover:text-slate-200 shadow-black/50'
-                : 'bg-white/90 border-slate-200/90 text-slate-500 hover:text-slate-800 shadow-black/10'
+                ? 'bg-slate-950/85 border-slate-700/80 shadow-black/50'
+                : 'bg-white/90 border-slate-200/90 shadow-black/10'
             }`}
             title={
               streak.isLitToday
@@ -258,30 +254,43 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                 : '💤 Racha apagada. Pide hoy para encenderla.'
             }
           >
-            {/* Ícono de fuego con el número en blanco, más pequeño y centrado en la parte de abajo */}
-            <div className="relative flex items-center justify-center leading-none">
+            {/* Ícono de fuego Duolingo con número blanco sobre el borde inferior */}
+            <div className="relative flex items-center justify-center w-full h-full leading-none">
               {streak.isLitToday ? (
                 <motion.div
                   animate={{
-                    scale: [1, 1.08, 1],
-                    rotate: [-2, 2, -2],
+                    scale: [1, 1.05, 1],
+                    rotate: [-1.5, 1.5, -1.5],
                   }}
                   transition={{
-                    duration: 1.1,
+                    duration: 1.2,
                     repeat: Infinity,
                     ease: 'easeInOut',
                   }}
                   className="relative flex items-center justify-center"
                 >
-                  <Flame className="w-8 h-8 text-amber-100 fill-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.95)]" />
-                  <span className="absolute bottom-1 inset-x-0 flex items-center justify-center text-[10px] font-black font-mono leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none">
+                  <DuolingoFlameSvg isLit={true} className="w-10 h-11 drop-shadow-md" />
+                  {/* Número blanco en la parte de abajo con borde oscuro tipo sticker */}
+                  <span
+                    style={{
+                      WebkitTextStroke: '3px #18202c',
+                      paintOrder: 'stroke fill',
+                    }}
+                    className="absolute -bottom-1.5 inset-x-0 flex items-center justify-center text-[15px] font-black font-sans leading-none text-white select-none pointer-events-none drop-shadow-sm tracking-tight"
+                  >
                     {streak.count}
                   </span>
                 </motion.div>
               ) : (
                 <div className="relative flex items-center justify-center">
-                  <Flame className="w-8 h-8 text-slate-500 fill-slate-700/60 stroke-[1.8]" />
-                  <span className="absolute bottom-1 inset-x-0 flex items-center justify-center text-[10px] font-black font-mono leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none">
+                  <DuolingoFlameSvg isLit={false} className="w-10 h-11 opacity-60" />
+                  <span
+                    style={{
+                      WebkitTextStroke: '3px #18202c',
+                      paintOrder: 'stroke fill',
+                    }}
+                    className="absolute -bottom-1.5 inset-x-0 flex items-center justify-center text-[15px] font-black font-sans leading-none text-white select-none pointer-events-none drop-shadow-sm tracking-tight"
+                  >
                     {streak.count}
                   </span>
                 </div>
@@ -362,7 +371,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     animate={
                       streak.isLitToday
                         ? {
-                            scale: [1, 1.1, 1],
+                            scale: [1, 1.08, 1],
                             rotate: [-2, 2, -2],
                           }
                         : {}
@@ -372,24 +381,22 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                       repeat: Infinity,
                       ease: 'easeInOut',
                     }}
-                    className={`w-22 h-22 rounded-3xl flex items-center justify-center shadow-inner transition-transform group-hover:scale-105 active:scale-95 ${
+                    className={`w-24 h-24 rounded-3xl flex items-center justify-center shadow-inner transition-transform group-hover:scale-105 active:scale-95 ${
                       streak.isLitToday
-                        ? 'bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 shadow-orange-500/50'
+                        ? 'bg-slate-950/80 border border-amber-500/40 shadow-orange-500/30'
                         : isDarkMode
                         ? 'bg-slate-800/80 border border-slate-700/80'
                         : 'bg-slate-100 border border-slate-200'
                     }`}
                   >
                     <div className="relative flex items-center justify-center">
-                      <Flame
-                        className={`w-14 h-14 transition-all ${
-                          streak.isLitToday
-                            ? 'text-white fill-amber-200 drop-shadow-[0_4px_14px_rgba(251,146,60,0.9)]'
-                            : 'text-slate-400 fill-slate-700/50 stroke-[1.8]'
-                        }`}
-                      />
+                      <DuolingoFlameSvg isLit={streak.isLitToday} className="w-16 h-18 drop-shadow-lg" />
                       <span
-                        className="absolute bottom-1.5 inset-x-0 flex items-center justify-center text-sm font-black font-mono leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] select-none"
+                        style={{
+                          WebkitTextStroke: '4px #18202c',
+                          paintOrder: 'stroke fill',
+                        }}
+                        className="absolute -bottom-2 inset-x-0 flex items-center justify-center text-2xl font-black font-sans leading-none text-white drop-shadow-md select-none tracking-tight"
                       >
                         {streak.count}
                       </span>
@@ -468,7 +475,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     >
                       <span className="text-[10px] font-bold uppercase mb-1">{d.label}</span>
                       {d.isDone ? (
-                        <Flame className="w-4 h-4 fill-white text-white" />
+                        <DuolingoFlameSvg isLit={true} className="w-4 h-4.5" />
                       ) : (
                         <span className="text-xs font-extrabold">{d.dayNum}</span>
                       )}
