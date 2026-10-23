@@ -24,6 +24,8 @@ import { EntregasView } from "../../components/EntregasView";
 import { CustomerMessagesModal } from "../../components/CustomerMessagesModal";
 import { OrderDetailsModal } from "../../components/OrderDetailsModal";
 import { TukTukIcon } from "../../components/TukTukIcon";
+import { FloatingStreakBadge } from "../../components/FloatingStreakBadge";
+import { recordTodayOrder, syncStreakFromOrders } from "../../lib/streakService";
 import { getSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
 
 import {
@@ -379,6 +381,7 @@ export function CustomerView() {
         .order("created_at", { ascending: false })
         .limit(20);
       if (!error && data) {
+        syncStreakFromOrders(data);
         const normalized = data.map((o: any) => ({
           ...o,
           origin_name: o.origin_name || o.pickup_address,
@@ -394,6 +397,13 @@ export function CustomerView() {
       setOrdersLoading(false);
     }
   };
+
+  // Sincronizar pedidos y racha al cargar
+  useEffect(() => {
+    if (user) {
+      fetchOrders();
+    }
+  }, [user]);
 
   useEffect(() => {
     if (drawerOpen && (activeDrawerView === "Mis viajes" || activeDrawerView === "Mis pedidos" || activeDrawerView === "Puntos Go")) {
@@ -1620,6 +1630,7 @@ export function CustomerView() {
           .single();
 
         if (!error && newOrder) {
+          recordTodayOrder();
           setActiveRideOrder(newOrder as unknown as Order);
           fetchOrders();
         }
@@ -1763,6 +1774,7 @@ export function CustomerView() {
           amount: cartTotal,
           payment_method: "efectivo",
         });
+        recordTodayOrder();
         fetchOrders();
       } catch (err: any) {
         console.warn("Aviso al guardar orden:", err?.message);
@@ -5106,6 +5118,14 @@ export function CustomerView() {
             hasActiveRide={confirmState === "done"}
             hasActiveDelivery={!!activeFoodOrder}
             isDarkMode={isDarkMode}
+          />
+        )}
+
+        {/* BOTÓN FLOTANTE Y MOVIBLE DE RACHA DIARIA (FUEGO / STREAK) */}
+        {!viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
+          <FloatingStreakBadge
+            isDarkMode={isDarkMode}
+            onIgnited={() => showToast("🔥 ¡Racha de pedidos encendida! +1 día consecutivo")}
           />
         )}
 
