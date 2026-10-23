@@ -1,12 +1,12 @@
 /**
- * Componente de Llama estilo Duolingo
- * Fiel a la silueta de 2 crestas (pico alto a la derecha, joroba a la izquierda) y núcleo interno
+ * Llama oficial estilo Duolingo con silueta exacta de 2 crestas (pico alto a la derecha, cresta redondeada a la izquierda)
+ * y núcleo interior brillante.
  */
 import React from 'react';
 
 export function DuolingoFlameSvg({
   isLit = true,
-  className = "w-10 h-10",
+  className = "w-12 h-14",
 }: {
   isLit?: boolean;
   className?: string;
@@ -18,32 +18,51 @@ export function DuolingoFlameSvg({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      {/* Llama exterior principal */}
+      {/* 1. Llama exterior con curvatura exacta */}
       <path
-        d="M32 30C32 20 40 14 42 12C45 22 56 12 68 4C78 12 88 28 84 52C88 62 86 78 78 92C68 106 50 110 36 106C20 102 12 86 14 68C16 52 24 44 28 36C30 32 32 32 32 30Z"
-        fill={isLit ? "url(#duoFlameOuter)" : "#475569"}
+        d="M0 68C2 46 8 24 16 14C20 9 26 10 32 18C38 12 44 2 50 0C56 3 66 12 76 22C86 34 96 50 99 68C102 86 92 104 76 112C60 118 40 118 24 112C8 104 -2 88 0 68Z"
+        fill={isLit ? "url(#duoFlameOuterGlow)" : "#475569"}
       />
-      {/* Núcleo interno amarillo/dorado */}
+
+      {/* 2. Núcleo interior amarillo brillante */}
       <path
-        d="M40 52C42 42 48 38 52 34C55 42 62 36 68 44C72 50 72 64 68 76C64 88 54 94 46 92C38 90 34 82 36 72C38 64 40 58 40 52Z"
-        fill={isLit ? "#FFC800" : "#64748B"}
+        d="M26 76C26 62 36 48 46 36C48 34 52 34 54 36C64 48 74 62 74 76C74 92 62 102 50 102C38 102 26 92 26 76Z"
+        fill={isLit ? "url(#duoFlameInnerGlow)" : "#334155"}
       />
+
       {isLit && (
         <defs>
+          {/* Degradado exterior naranja vivo a rojo fuego */}
           <linearGradient
-            id="duoFlameOuter"
+            id="duoFlameOuterGlow"
             x1="50"
-            y1="4"
+            y1="0"
             x2="50"
-            y2="110"
+            y2="115"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#FFA100" />
-            <stop offset="60%" stopColor="#FF7A00" />
-            <stop offset="100%" stopColor="#E63E00" />
+            <stop offset="0%" stopColor="#FFA600" />
+            <stop offset="45%" stopColor="#FF7A00" />
+            <stop offset="100%" stopColor="#E63500" />
+          </linearGradient>
+
+          {/* Degradado interior amarillo brillante a ámbar */}
+          <linearGradient
+            id="duoFlameInnerGlow"
+            x1="50"
+            y1="34"
+            x2="50"
+            y2="102"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#FFF24D" />
+            <stop offset="60%" stopColor="#FFC800" />
+            <stop offset="100%" stopColor="#FF9000" />
           </linearGradient>
         </defs>
       )}
     </svg>
   );
 }
+
+export default DuolingoFlameSvg;
