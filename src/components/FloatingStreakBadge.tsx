@@ -258,35 +258,35 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                 : '💤 Racha apagada. Pide hoy para encenderla.'
             }
           >
-            {/* Ícono de fuego central */}
+            {/* Ícono de fuego con el número DENTRO del fuego (estilo Duolingo) */}
             <div className="relative flex items-center justify-center leading-none">
               {streak.isLitToday ? (
                 <motion.div
                   animate={{
-                    scale: [1, 1.15, 1],
-                    rotate: [-3, 3, -3],
+                    scale: [1, 1.08, 1],
+                    rotate: [-2, 2, -2],
                   }}
                   transition={{
                     duration: 1.1,
                     repeat: Infinity,
                     ease: 'easeInOut',
                   }}
+                  className="relative flex items-center justify-center"
                 >
-                  <Flame className="w-5 h-5 text-amber-100 fill-amber-300 drop-shadow-[0_2px_8px_rgba(245,158,11,0.9)]" />
+                  <Flame className="w-8 h-8 text-amber-100 fill-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.95)]" />
+                  <span className="absolute inset-0 flex items-center justify-center pt-1.5 text-[11px] font-black font-mono leading-none text-orange-950 select-none">
+                    {streak.count}
+                  </span>
                 </motion.div>
               ) : (
-                <Flame className="w-5 h-5 text-slate-500/80 stroke-[1.8]" />
+                <div className="relative flex items-center justify-center">
+                  <Flame className="w-8 h-8 text-slate-500 fill-slate-700/60 stroke-[1.8]" />
+                  <span className="absolute inset-0 flex items-center justify-center pt-1.5 text-[11px] font-black font-mono leading-none text-slate-200 select-none">
+                    {streak.count}
+                  </span>
+                </div>
               )}
             </div>
-
-            {/* Número de racha centrado y limpio */}
-            <span
-              className={`text-[11px] font-black font-mono leading-none mt-0.5 tracking-tight ${
-                streak.isLitToday ? 'text-white' : 'text-slate-400'
-              }`}
-            >
-              {streak.count}
-            </span>
           </motion.button>
         </div>
       </motion.div>
@@ -380,13 +380,22 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                         : 'bg-slate-100 border border-slate-200'
                     }`}
                   >
-                    <Flame
-                      className={`w-13 h-13 transition-all ${
-                        streak.isLitToday
-                          ? 'text-white fill-amber-200 drop-shadow-[0_4px_14px_rgba(251,146,60,0.9)]'
-                          : 'text-slate-400 stroke-[1.8]'
-                      }`}
-                    />
+                    <div className="relative flex items-center justify-center">
+                      <Flame
+                        className={`w-14 h-14 transition-all ${
+                          streak.isLitToday
+                            ? 'text-white fill-amber-200 drop-shadow-[0_4px_14px_rgba(251,146,60,0.9)]'
+                            : 'text-slate-400 fill-slate-700/50 stroke-[1.8]'
+                        }`}
+                      />
+                      <span
+                        className={`absolute inset-0 flex items-center justify-center pt-2.5 text-lg font-black font-mono leading-none drop-shadow-sm select-none ${
+                          streak.isLitToday ? 'text-orange-950' : 'text-slate-100'
+                        }`}
+                      >
+                        {streak.count}
+                      </span>
+                    </div>
                   </motion.div>
 
                   {/* Badge de estado en el ícono */}
