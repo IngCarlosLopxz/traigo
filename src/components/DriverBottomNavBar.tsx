@@ -86,7 +86,13 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
     <nav
       role="tablist"
       aria-label="Navegación del conductor"
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 select-none pointer-events-auto"
+      style={{
+        transform: 'translate3d(-50%, 0, 0)',
+        willChange: 'transform',
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+      }}
+      className="fixed bottom-6 left-1/2 z-50 select-none pointer-events-auto transform-gpu"
     >
       {/* Contenedor flotante tipo cápsula con soporte completo para modo claro y oscuro */}
       <div
@@ -110,7 +116,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
               aria-label={item.label}
               title={item.label}
               onClick={() => onTabChange(item.id)}
-              className={`group relative flex-1 h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95 ${
+              className={`group relative transform-gpu flex-1 h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95 ${
                 item.isActive
                   ? (isDark ? 'text-slate-950 font-bold' : 'text-white font-bold')
                   : (isDark ? 'text-slate-400 hover:text-white' : 'text-gray-500 hover:text-black')
@@ -121,7 +127,13 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
                 <motion.div
                   layoutId="driver-active-pill"
                   layout="position"
-                  className={`absolute inset-0 rounded-full pointer-events-none shadow-sm ${
+                  style={{
+                    transform: 'translateZ(0)',
+                    willChange: 'transform',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
+                  }}
+                  className={`absolute inset-0 rounded-full pointer-events-none shadow-sm transform-gpu ${
                     isDark ? 'bg-white' : 'bg-black'
                   }`}
                   transition={{
