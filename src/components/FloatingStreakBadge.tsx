@@ -254,21 +254,21 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                 : '💤 Racha apagada. Pide hoy para encenderla.'
             }
           >
-            {/* Llama más pequeña y elegante con número DENTRO de la llama */}
+            {/* Llama más grande y ancha con número DENTRO de la llama */}
             <div className="relative flex items-center justify-center leading-none">
               <DuolingoFlameSvg
                 isLit={streak.isLitToday}
-                className="w-9 h-11 transition-all duration-300"
+                className="w-13 h-15 transition-all duration-300"
               />
 
-              {/* Número en blanco con borde oscuro, centrado y DENTRO de la llama */}
+              {/* Número en blanco con borde oscuro, centrado y DENTRO de la llama ancha */}
               <span
                 style={{
-                  WebkitTextStroke: '2.5px #18202c',
+                  WebkitTextStroke: '3.5px #18202c',
                   paintOrder: 'stroke fill',
                   fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 }}
-                className="absolute bottom-1.5 inset-x-0 flex items-center justify-center text-[11px] font-black text-white select-none pointer-events-none tracking-tight leading-none"
+                className="absolute bottom-2 inset-x-0 flex items-center justify-center text-[15px] font-black text-white select-none pointer-events-none tracking-tight leading-none"
               >
                 {streak.count}
               </span>
@@ -366,14 +366,14 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     }}
                     className="relative flex items-center justify-center p-2"
                   >
-                    <DuolingoFlameSvg isLit={streak.isLitToday} className="w-20 h-24" />
+                    <DuolingoFlameSvg isLit={streak.isLitToday} className="w-24 h-28" />
                     <span
                       style={{
-                        WebkitTextStroke: '4px #18202c',
+                        WebkitTextStroke: '4.5px #18202c',
                         paintOrder: 'stroke fill',
                         fontFamily: 'system-ui, -apple-system, sans-serif',
                       }}
-                      className="absolute bottom-2 inset-x-0 flex items-center justify-center text-2xl font-black text-white select-none pointer-events-none tracking-tight leading-none"
+                      className="absolute bottom-3 inset-x-0 flex items-center justify-center text-3xl font-black text-white select-none pointer-events-none tracking-tight leading-none"
                     >
                       {streak.count}
                     </span>

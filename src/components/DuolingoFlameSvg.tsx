@@ -2,11 +2,11 @@ import React from 'react';
 
 /**
  * Llama estilo Apple / iOS Fire Emoji 🔥
- * Fiel a la silueta con punta alargada hacia arriba, cresta izquierda con muesca, y gota amarilla interior
+ * Con silueta más ancha, robusta y grande (belly ancho y presencia viva)
  */
 export function DuolingoFlameSvg({
   isLit = true,
-  className = "w-9 h-11",
+  className = "w-12 h-14",
 }: {
   isLit?: boolean;
   className?: string;
@@ -18,47 +18,47 @@ export function DuolingoFlameSvg({
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      {/* 1. Llama exterior con degradado rojo base a naranja intenso */}
+      {/* 1. Llama exterior ancha y robusta */}
       <path
-        d="M31 4C31 4 33.5 15 35.5 22C37.5 29 49 32 49 45C49 54.5 41.5 60 32 60C21.5 60 15 53 15 44C15 36 21 30.5 24.5 22.5C25.5 20.5 27.5 26 29.5 30C29.8 28 31 16 31 4Z"
-        fill={isLit ? "url(#appleFlameOuterGrad)" : "#475569"}
+        d="M32 2C32 2 34 14 36.5 22C39 30 57 32 57 45.5C57 56 46 62 32 62C18 62 7 56 7 45.5C7 36 14 29 19 20C20 18 23.5 24 26.5 28.5C27 26 32 15 32 2Z"
+        fill={isLit ? "url(#appleFlameOuterGradWide)" : "#475569"}
       />
 
-      {/* 2. Gota interior amarilla brillante */}
+      {/* 2. Gota interior amarilla brillante y ancha */}
       <path
-        d="M32 31C32 31 23 41 23 48C23 54 27 57.5 32 57.5C37 57.5 41 54 41 48C41 41 32 31 32 31Z"
-        fill={isLit ? "url(#appleFlameInnerGrad)" : "#334155"}
+        d="M32 27C32 27 18 39 18 48C18 55.5 24 59.5 32 59.5C40 59.5 46 55.5 46 48C46 39 32 27 32 27Z"
+        fill={isLit ? "url(#appleFlameInnerGradWide)" : "#334155"}
       />
 
       {isLit && (
         <defs>
-          {/* Degradado exterior de fuego: rojo en la base, naranja brillante en el cuerpo y punta */}
+          {/* Degradado exterior de fuego: rojo intenso en la base a naranja brillante */}
           <linearGradient
-            id="appleFlameOuterGrad"
+            id="appleFlameOuterGradWide"
             x1="32"
-            y1="4"
+            y1="2"
             x2="32"
-            y2="60"
+            y2="62"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#FF8500" />
-            <stop offset="35%" stopColor="#FF5500" />
+            <stop offset="0%" stopColor="#FFA600" />
+            <stop offset="30%" stopColor="#FF7300" />
             <stop offset="70%" stopColor="#FF2600" />
-            <stop offset="100%" stopColor="#D91400" />
+            <stop offset="100%" stopColor="#D91200" />
           </linearGradient>
 
-          {/* Degradado interior: amarillo intenso a ámbar */}
+          {/* Degradado interior: amarillo intenso brillante a ámbar */}
           <linearGradient
-            id="appleFlameInnerGrad"
+            id="appleFlameInnerGradWide"
             x1="32"
-            y1="31"
+            y1="27"
             x2="32"
-            y2="57.5"
+            y2="59.5"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#FFF24D" />
-            <stop offset="60%" stopColor="#FFC800" />
-            <stop offset="100%" stopColor="#FFA000" />
+            <stop offset="0%" stopColor="#FFF45A" />
+            <stop offset="55%" stopColor="#FFC800" />
+            <stop offset="100%" stopColor="#FF9500" />
           </linearGradient>
         </defs>
       )}
