@@ -2025,7 +2025,10 @@ export function CustomerView() {
                           },
                         }}
                         style={{
-                          willChange: "opacity, max-height",
+                          willChange: "transform, opacity, max-height",
+                          transform: "translateZ(0)",
+                          WebkitBackfaceVisibility: "hidden",
+                          backfaceVisibility: "hidden",
                         }}
                         className="w-full p-4 space-y-3 select-none overflow-hidden"
                       >
@@ -2038,7 +2041,13 @@ export function CustomerView() {
                               animate={{ opacity: 1, x: 0 }}
                               exit={{ opacity: 0, x: -16 }}
                               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                              className="space-y-3"
+                              style={{
+                                willChange: "transform, opacity",
+                                transform: "translateZ(0)",
+                                WebkitBackfaceVisibility: "hidden",
+                                backfaceVisibility: "hidden",
+                              }}
+                              className="space-y-3 transform-gpu"
                             >
                               <div className="flex items-center justify-between px-1 h-7 gap-2">
                                 <div className="flex items-center gap-1.5 text-slate-200 min-w-0">
@@ -2065,7 +2074,7 @@ export function CustomerView() {
                                     setRideVehicle("carro");
                                     setDriverSelectStep("prices");
                                   }}
-                                  className="tap group flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                 >
                                   <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
                                     <TukTukIcon className="h-6 w-6" />
@@ -2080,7 +2089,7 @@ export function CustomerView() {
                                     setRideVehicle("moto");
                                     setDriverSelectStep("prices");
                                   }}
-                                  className="tap group flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                 >
                                   <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
                                     <Bike className="h-6 w-6" />
@@ -2097,7 +2106,13 @@ export function CustomerView() {
                               animate={{ opacity: 1, x: 0 }}
                               exit={{ opacity: 0, x: 16 }}
                               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                              className="space-y-3"
+                              style={{
+                                willChange: "transform, opacity",
+                                transform: "translateZ(0)",
+                                WebkitBackfaceVisibility: "hidden",
+                                backfaceVisibility: "hidden",
+                              }}
+                              className="space-y-3 transform-gpu"
                             >
                               <div className="flex items-center justify-between px-1 h-7 gap-2">
                                 <button
@@ -2138,7 +2153,7 @@ export function CustomerView() {
                                       key={opt.id}
                                       type="button"
                                       onClick={() => handleConfirmClick(opt.id)}
-                                      className="tap group flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                      className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                     >
                                       <span className="text-xs sm:text-[13px] font-black text-white leading-tight">{opt.label}</span>
                                       <span className="text-xs sm:text-[13px] font-black text-emerald-400 mt-1.5">
@@ -2152,7 +2167,7 @@ export function CustomerView() {
                                   <button
                                     type="button"
                                     onClick={() => handleConfirmClick("1")}
-                                    className="tap group flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm w-full"
+                                    className="tap group transform-gpu flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm w-full"
                                   >
                                     <div className="flex items-center gap-3.5">
                                       <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform shadow-inner">
