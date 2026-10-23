@@ -258,7 +258,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                 : '💤 Racha apagada. Pide hoy para encenderla.'
             }
           >
-            {/* Ícono de fuego con el número DENTRO del fuego (estilo Duolingo) */}
+            {/* Ícono de fuego con el número en blanco, más pequeño y centrado en la parte de abajo */}
             <div className="relative flex items-center justify-center leading-none">
               {streak.isLitToday ? (
                 <motion.div
@@ -274,14 +274,14 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                   className="relative flex items-center justify-center"
                 >
                   <Flame className="w-8 h-8 text-amber-100 fill-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.95)]" />
-                  <span className="absolute inset-0 flex items-center justify-center pt-1.5 text-[11px] font-black font-mono leading-none text-orange-950 select-none">
+                  <span className="absolute bottom-1 inset-x-0 flex items-center justify-center text-[10px] font-black font-mono leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none">
                     {streak.count}
                   </span>
                 </motion.div>
               ) : (
                 <div className="relative flex items-center justify-center">
                   <Flame className="w-8 h-8 text-slate-500 fill-slate-700/60 stroke-[1.8]" />
-                  <span className="absolute inset-0 flex items-center justify-center pt-1.5 text-[11px] font-black font-mono leading-none text-slate-200 select-none">
+                  <span className="absolute bottom-1 inset-x-0 flex items-center justify-center text-[10px] font-black font-mono leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] select-none">
                     {streak.count}
                   </span>
                 </div>
@@ -389,9 +389,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                         }`}
                       />
                       <span
-                        className={`absolute inset-0 flex items-center justify-center pt-2.5 text-lg font-black font-mono leading-none drop-shadow-sm select-none ${
-                          streak.isLitToday ? 'text-orange-950' : 'text-slate-100'
-                        }`}
+                        className="absolute bottom-1.5 inset-x-0 flex items-center justify-center text-sm font-black font-mono leading-none text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] select-none"
                       >
                         {streak.count}
                       </span>
