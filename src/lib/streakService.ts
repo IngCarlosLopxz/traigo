@@ -69,7 +69,7 @@ export function getSavedStreak(): StreakState {
 }
 
 /**
- * Guarda el estado de la racha
+ * Guarda el estado de la racha y emite el evento global
  */
 export function saveStreak(streak: StreakState): void {
   if (typeof window === 'undefined') return;
@@ -82,21 +82,25 @@ export function saveStreak(streak: StreakState): void {
 }
 
 /**
- * Registra un pedido realizado hoy (enciende la racha si estaba apagada)
+ * Registra un pedido realizado hoy (enciende la racha con animación estilo Duolingo)
  */
 export function recordTodayOrder(): StreakState {
   const current = getSavedStreak();
   const today = getLocalDateString();
   const yesterday = getYesterdayDateString();
 
-  // Si ya estaba encendida hoy, no cambia la cuenta
-  if (current.isLitToday && current.lastOrderDate === today) {
-    return current;
-  }
+  let newCount = current.count;
 
-  let newCount = 1;
-  if (current.lastOrderDate === yesterday) {
-    newCount = current.count + 1;
+  // Si aún no estaba encendida hoy
+  if (!current.isLitToday || current.lastOrderDate !== today) {
+    if (current.lastOrderDate === yesterday) {
+      newCount = (current.count || 0) + 1;
+    } else {
+      newCount = 1;
+    }
+  } else {
+    // Si ya estaba encendida hoy, aseguramos mínimo 1 y disparamos la animación de refuerzo
+    newCount = Math.max(1, current.count);
   }
 
   const newHistory = Array.from(new Set([...current.history, today])).sort();
@@ -158,7 +162,7 @@ export function syncStreakFromOrders(orders: Array<{ created_at?: string; status
 
   const currentLocal = getSavedStreak();
   const finalState: StreakState = {
-    count: Math.max(streak, hasOrderToday ? currentLocal.count : 0),
+    count: Math.max(streak, hasOrderToday ? Math.max(1, currentLocal.count) : 0),
     isLitToday: hasOrderToday || currentLocal.isLitToday,
     lastOrderDate: hasOrderToday ? today : (hasOrderYesterday ? yesterday : currentLocal.lastOrderDate),
     history: Array.from(new Set([...currentLocal.history, ...sortedDates])).sort(),
@@ -166,4 +170,34 @@ export function syncStreakFromOrders(orders: Array<{ created_at?: string; status
 
   saveStreak(finalState);
   return finalState;
+}
+
+/**
+ * Efecto sonoro de fuego / encendido estilo Duolingo generado con Web Audio API nativo
+ */
+export function playFlameIgnitionSound(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+
+    // Oscilador de tono cálido que sube (Whoosh mágico de fuego)
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(260, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(780, ctx.currentTime + 0.35);
+
+    gain.gain.setValueAtTime(0.01, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.6);
+  } catch {}
 }

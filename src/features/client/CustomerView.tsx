@@ -1597,6 +1597,7 @@ export function CustomerView() {
 
     setConfirmState("loading");
     setRideStartTime(Date.now());
+    recordTodayOrder(); // Encender racha estilo Duolingo inmediatamente al pedir viaje
 
     if (mapInstance.current) {
       renderUserMarker(mapInstance.current, true, activeCoords);
@@ -5121,8 +5122,8 @@ export function CustomerView() {
           />
         )}
 
-        {/* BOTÓN FLOTANTE Y MOVIBLE DE RACHA DIARIA (FUEGO / STREAK) */}
-        {!viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
+        {/* BOTÓN REDONDO DE RACHA: SOLO APARECE EN EL MAPA (MODE === "RIDE") */}
+        {mode === "ride" && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
           <FloatingStreakBadge
             isDarkMode={isDarkMode}
             onIgnited={() => showToast("🔥 ¡Racha de pedidos encendida! +1 día consecutivo")}

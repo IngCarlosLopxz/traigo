@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, X, Calendar, Award, Sparkles } from 'lucide-react';
+import { Flame, X, Calendar, Award } from 'lucide-react';
 import {
   type StreakState,
   getSavedStreak,
-  saveStreak,
-  recordTodayOrder,
   getLocalDateString,
+  playFlameIgnitionSound,
 } from '../lib/streakService';
 
 interface FloatingStreakBadgeProps {
@@ -22,7 +21,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [isIgniting, setIsIgniting] = useState<boolean>(false);
 
-  // Posición guardada para que el usuario pueda moverlo libremente por la pantalla
+  // Posición guardada para que el usuario pueda mover el botón redondo libremente por el mapa
   const [position, setPosition] = useState<{ x: number; y: number }>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -42,7 +41,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
       if (custom.detail) {
         setStreak(custom.detail);
         if (custom.detail.justIgnited) {
-          triggerIgnitionEffect();
+          triggerDuolingoIgnition();
         }
       }
     };
@@ -51,48 +50,33 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
     return () => window.removeEventListener('traigo_streak_updated', handleUpdate);
   }, []);
 
-  // Función que dispara la animación visual de encendido
-  const triggerIgnitionEffect = () => {
+  // Animación espectacular de encendido estilo Duolingo
+  const triggerDuolingoIgnition = () => {
     setIsIgniting(true);
+    playFlameIgnitionSound();
+
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       try {
-        navigator.vibrate([60, 40, 100]);
+        navigator.vibrate([70, 40, 110]);
       } catch {}
     }
+
     onIgnited?.();
+
     setTimeout(() => {
       setIsIgniting(false);
-    }, 2200);
-  };
-
-  // Simular encendido o acción manual para pruebas
-  const handleToggleStreakForTesting = () => {
-    if (streak.isLitToday) {
-      // Apagar para probar
-      const newState: StreakState = {
-        ...streak,
-        isLitToday: false,
-        lastOrderDate: null,
-      };
-      saveStreak(newState);
-      setStreak(newState);
-    } else {
-      // Encender con animación
-      const newState = recordTodayOrder();
-      setStreak(newState);
-      triggerIgnitionEffect();
-    }
+    }, 2400);
   };
 
   // Guardar posición al soltar el drag
   const handleDragEnd = (_: any, info: any) => {
     setTimeout(() => {
       isDraggingRef.current = false;
-    }, 100);
+    }, 120);
 
     const newPos = {
-      x: Math.max(8, Math.min(window.innerWidth - 120, position.x + info.offset.x)),
-      y: Math.max(50, Math.min(window.innerHeight - 120, position.y + info.offset.y)),
+      x: Math.max(10, Math.min(window.innerWidth - 65, position.x + info.offset.x)),
+      y: Math.max(50, Math.min(window.innerHeight - 130, position.y + info.offset.y)),
     };
     setPosition(newPos);
     try {
@@ -109,7 +93,6 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
   const weekDays = useMemo(() => {
     const days = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
     const now = new Date();
-    // lunes como día 1
     const dayOfWeek = (now.getDay() + 6) % 7;
     const monday = new Date(now);
     monday.setDate(now.getDate() - dayOfWeek);
@@ -135,11 +118,11 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
 
   return (
     <>
-      {/* BOTÓN FLOTANTE Y MOVIBLE POR TODA LA PANTALLA */}
+      {/* BOTÓN REDONDO FLOTANTE Y MOVIBLE (ACELERADO POR GPU) */}
       <motion.div
         drag
         dragMomentum={false}
-        dragElastic={0.1}
+        dragElastic={0.12}
         onDragStart={() => {
           isDraggingRef.current = true;
         }}
@@ -148,105 +131,135 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
           x: position.x,
           y: position.y,
         }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
         style={{
           position: 'fixed',
           top: 0,
           left: 0,
           zIndex: 45,
           touchAction: 'none',
+          willChange: 'transform',
+          transform: 'translateZ(0)',
+          WebkitBackfaceVisibility: 'hidden',
+          backfaceVisibility: 'hidden',
         }}
-        className="select-none cursor-grab active:cursor-grabbing"
+        className="select-none cursor-grab active:cursor-grabbing transform-gpu"
       >
         <div className="relative">
-          {/* ONDA DE CHOQUE / RESPLANDOR EXPANSIVO AL ENCENDERSE */}
+          {/* ONDA DE CHOQUE Y CHISPAS ESTILO DUOLINGO AL ENCENDERSE */}
           <AnimatePresence>
             {isIgniting && (
               <>
+                {/* 1. Anillo de fuego expansivo exterior */}
                 <motion.div
-                  initial={{ scale: 0.8, opacity: 0.9 }}
-                  animate={{ scale: 2.4, opacity: 0 }}
+                  initial={{ scale: 0.8, opacity: 0.95 }}
+                  animate={{ scale: 2.8, opacity: 0 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 1.2, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 -z-10 blur-md pointer-events-none"
+                  transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+                  style={{
+                    willChange: 'transform, opacity',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-400 via-orange-500 to-red-500 blur-md pointer-events-none -z-10"
                 />
+
+                {/* 2. Anillo nítido de choque */}
                 <motion.div
                   initial={{ scale: 0.9, opacity: 1 }}
-                  animate={{ scale: 1.8, opacity: 0 }}
+                  animate={{ scale: 2.2, opacity: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.8, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-full border-2 border-amber-300 -z-10 pointer-events-none"
+                  style={{
+                    willChange: 'transform, opacity',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="absolute inset-0 rounded-full border-2 border-amber-300 pointer-events-none -z-10"
                 />
-                {/* Chispas de fuego que flotan hacia arriba */}
-                {[...Array(6)].map((_, i) => (
-                  <motion.span
-                    key={`spark-${i}`}
-                    initial={{
-                      x: 0,
-                      y: 0,
-                      opacity: 1,
-                      scale: Math.random() * 0.8 + 0.6,
-                    }}
-                    animate={{
-                      x: (Math.random() - 0.5) * 50,
-                      y: -Math.random() * 45 - 20,
-                      opacity: 0,
-                      scale: 0.2,
-                    }}
-                    transition={{ duration: 0.9 + Math.random() * 0.5, ease: 'easeOut' }}
-                    className="absolute top-1/2 left-1/2 w-2 h-2 rounded-full bg-amber-300 pointer-events-none shadow-[0_0_8px_#f59e0b]"
-                  />
-                ))}
+
+                {/* 3. Chispas que explotan hacia afuera en 360 grados */}
+                {[...Array(8)].map((_, i) => {
+                  const angle = (i * 360) / 8;
+                  const rad = (angle * Math.PI) / 180;
+                  const dist = 32 + (i % 3) * 10;
+                  return (
+                    <motion.span
+                      key={`spark-${i}`}
+                      initial={{
+                        x: 0,
+                        y: 0,
+                        scale: 1,
+                        opacity: 1,
+                      }}
+                      animate={{
+                        x: Math.cos(rad) * dist,
+                        y: Math.sin(rad) * dist - 16,
+                        scale: 0,
+                        opacity: 0,
+                      }}
+                      transition={{ duration: 0.85 + (i % 2) * 0.2, ease: 'easeOut' }}
+                      style={{
+                        willChange: 'transform, opacity',
+                        transform: 'translateZ(0)',
+                      }}
+                      className="absolute top-1/2 left-1/2 w-2 h-2 -mt-1 -ml-1 rounded-full bg-amber-300 pointer-events-none shadow-[0_0_8px_#f59e0b]"
+                    />
+                  );
+                })}
               </>
             )}
           </AnimatePresence>
 
-          {/* BOTÓN PÍLDORA */}
+          {/* BOTÓN COMPLETAMENTE REDONDO */}
           <motion.button
             type="button"
             onClick={handleBadgeClick}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.92 }}
             animate={
               isIgniting
                 ? {
-                    scale: [1, 1.28, 0.95, 1.12, 1],
-                    rotate: [0, -5, 5, -3, 0],
+                    scale: [1, 1.48, 0.9, 1.18, 0.98, 1],
+                    rotate: [0, -8, 8, -4, 0],
                   }
                 : streak.isLitToday
                 ? {
+                    scale: [1, 1.04, 1],
                     boxShadow: [
-                      '0 0 12px rgba(249,115,22,0.4)',
-                      '0 0 20px rgba(239,68,68,0.6)',
-                      '0 0 12px rgba(249,115,22,0.4)',
+                      '0 0 10px rgba(249,115,22,0.45)',
+                      '0 0 20px rgba(239,68,68,0.7)',
+                      '0 0 10px rgba(249,115,22,0.45)',
                     ],
                   }
                 : {}
             }
             transition={
-              streak.isLitToday && !isIgniting
-                ? { duration: 2.5, repeat: Infinity, ease: 'easeInOut' }
-                : { duration: 0.3 }
+              isIgniting
+                ? { duration: 1.6, ease: [0.16, 1, 0.3, 1] }
+                : streak.isLitToday
+                ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+                : { duration: 0.2 }
             }
             style={{
               willChange: 'transform, box-shadow',
               transform: 'translateZ(0)',
+              WebkitBackfaceVisibility: 'hidden',
+              backfaceVisibility: 'hidden',
             }}
-            className={`tap group flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-xl backdrop-blur-md transition-all duration-300 cursor-pointer ${
+            className={`tap group w-13 h-13 rounded-full flex flex-col items-center justify-center p-1 border shadow-xl backdrop-blur-md cursor-pointer transition-colors duration-300 transform-gpu ${
               streak.isLitToday
-                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 border-amber-300/60 text-white font-black'
+                ? 'bg-gradient-to-tr from-amber-500 via-orange-500 to-red-600 border-amber-300/70 text-white font-black'
                 : isDarkMode
-                ? 'bg-slate-900/90 border-slate-700/70 text-slate-400 hover:text-slate-200'
-                : 'bg-white/90 border-slate-200/90 text-slate-500 hover:text-slate-800'
+                ? 'bg-slate-900/90 border-slate-700/80 text-slate-400 hover:text-slate-200 shadow-black/50'
+                : 'bg-white/90 border-slate-200/90 text-slate-500 hover:text-slate-800 shadow-black/10'
             }`}
             title={
               streak.isLitToday
-                ? `¡Racha encendida! ${streak.count} ${streak.count === 1 ? 'día' : 'días'} seguidos`
-                : 'Racha apagada hoy. ¡Haz un pedido para encenderla!'
+                ? `🔥 Racha encendida: ${streak.count} ${streak.count === 1 ? 'día' : 'días'}`
+                : '💤 Racha apagada. Pide hoy para encenderla.'
             }
           >
-            {/* Ícono de llama animada / apagada */}
-            <div className="relative flex items-center justify-center">
+            {/* Ícono de fuego central */}
+            <div className="relative flex items-center justify-center leading-none">
               {streak.isLitToday ? (
                 <motion.div
                   animate={{
@@ -254,55 +267,57 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     rotate: [-3, 3, -3],
                   }}
                   transition={{
-                    duration: 1.2,
+                    duration: 1.1,
                     repeat: Infinity,
                     ease: 'easeInOut',
                   }}
                 >
-                  <Flame className="w-4.5 h-4.5 text-amber-200 fill-amber-300 drop-shadow-[0_2px_6px_rgba(245,158,11,0.8)]" />
+                  <Flame className="w-5 h-5 text-amber-100 fill-amber-300 drop-shadow-[0_2px_8px_rgba(245,158,11,0.9)]" />
                 </motion.div>
               ) : (
-                <Flame className="w-4.5 h-4.5 text-slate-400/70 stroke-[1.8]" />
+                <Flame className="w-5 h-5 text-slate-500/80 stroke-[1.8]" />
               )}
             </div>
 
-            {/* Número de racha y estado */}
-            <span className="text-xs font-black tracking-tight font-mono">
+            {/* Número de racha centrado y limpio */}
+            <span
+              className={`text-[11px] font-black font-mono leading-none mt-0.5 tracking-tight ${
+                streak.isLitToday ? 'text-white' : 'text-slate-400'
+              }`}
+            >
               {streak.count}
             </span>
-
-            {/* Pequeño texto o punto de estado */}
-            {streak.isLitToday ? (
-              <span className="text-[10px] uppercase tracking-wider font-extrabold text-amber-100 hidden sm:inline">
-                Racha
-              </span>
-            ) : (
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-400/60 shrink-0" />
-            )}
           </motion.button>
         </div>
       </motion.div>
 
-      {/* MODAL DETALLADO DE RACHA DE PEDIDOS */}
+      {/* MODAL DETALLADO DE RACHA DE PEDIDOS (CON ENTRADA ANIMADA ELEGANTE) */}
       <AnimatePresence>
         {modalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop con desenfoque suave */}
+            {/* Backdrop con animación suave y blur */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               onClick={() => setModalOpen(false)}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/60 backdrop-blur-md"
             />
 
-            {/* Contenedor del Modal */}
+            {/* Diálogo con entrada elástica de Framer Motion y aceleración por GPU */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 16 }}
+              initial={{ opacity: 0, scale: 0.76, y: 35 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 16 }}
-              transition={{ type: 'spring', damping: 28, stiffness: 360 }}
-              className={`relative z-10 w-full max-w-sm rounded-3xl p-6 shadow-2xl border select-none overflow-hidden ${
+              exit={{ opacity: 0, scale: 0.8, y: 25, transition: { duration: 0.15 } }}
+              transition={{ type: 'spring', damping: 25, stiffness: 360, mass: 0.9 }}
+              style={{
+                willChange: 'transform, opacity',
+                transform: 'translateZ(0)',
+                WebkitBackfaceVisibility: 'hidden',
+                backfaceVisibility: 'hidden',
+              }}
+              className={`relative z-10 w-full max-w-sm rounded-3xl p-6 shadow-2xl border select-none overflow-hidden transform-gpu ${
                 isDarkMode
                   ? 'bg-slate-900 border-slate-800 text-white'
                   : 'bg-white border-slate-100 text-slate-900'
@@ -310,7 +325,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
             >
               {/* Resplandor decorativo de fondo */}
               <div
-                className={`absolute -top-20 -right-20 w-44 h-44 rounded-full blur-3xl pointer-events-none opacity-40 ${
+                className={`absolute -top-24 -right-24 w-52 h-52 rounded-full blur-3xl pointer-events-none opacity-45 ${
                   streak.isLitToday
                     ? 'bg-orange-500'
                     : isDarkMode
@@ -319,7 +334,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                 }`}
               />
 
-              {/* Botón cerrar */}
+              {/* Botón cerrar X en la esquina */}
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -328,13 +343,21 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     ? 'text-slate-400 hover:text-white hover:bg-slate-800'
                     : 'text-slate-500 hover:text-black hover:bg-slate-100'
                 }`}
+                title="Cerrar"
               >
                 <X className="w-5 h-5" />
               </button>
 
-              {/* Fuego visual central grande */}
+              {/* Llama gigante central con animación al abrir el modal */}
               <div className="flex flex-col items-center text-center mt-2 mb-4">
-                <div className="relative mb-3">
+                <motion.div
+                  initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  transition={{ type: 'spring', damping: 18, stiffness: 320, delay: 0.08 }}
+                  onClick={triggerDuolingoIgnition}
+                  className="relative mb-3 cursor-pointer group"
+                  title="Toca para revivir el fuego 🔥"
+                >
                   <motion.div
                     animate={
                       streak.isLitToday
@@ -345,11 +368,11 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                         : {}
                     }
                     transition={{
-                      duration: 1.8,
+                      duration: 1.6,
                       repeat: Infinity,
                       ease: 'easeInOut',
                     }}
-                    className={`w-20 h-20 rounded-3xl flex items-center justify-center shadow-inner ${
+                    className={`w-22 h-22 rounded-3xl flex items-center justify-center shadow-inner transition-transform group-hover:scale-105 active:scale-95 ${
                       streak.isLitToday
                         ? 'bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 shadow-orange-500/50'
                         : isDarkMode
@@ -358,9 +381,9 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     }`}
                   >
                     <Flame
-                      className={`w-12 h-12 transition-all ${
+                      className={`w-13 h-13 transition-all ${
                         streak.isLitToday
-                          ? 'text-white fill-amber-200 drop-shadow-[0_4px_12px_rgba(251,146,60,0.9)]'
+                          ? 'text-white fill-amber-200 drop-shadow-[0_4px_14px_rgba(251,146,60,0.9)]'
                           : 'text-slate-400 stroke-[1.8]'
                       }`}
                     />
@@ -368,7 +391,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
 
                   {/* Badge de estado en el ícono */}
                   <span
-                    className={`absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm ${
+                    className={`absolute -bottom-1 -right-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm ${
                       streak.isLitToday
                         ? 'bg-emerald-500 text-white'
                         : 'bg-slate-600 text-slate-200'
@@ -376,7 +399,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                   >
                     {streak.isLitToday ? 'Encendida' : 'Apagada'}
                   </span>
-                </div>
+                </motion.div>
 
                 <h3 className="text-xl font-black tracking-tight">
                   {streak.count === 0
@@ -385,17 +408,17 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                 </h3>
 
                 <p
-                  className={`text-xs mt-1 max-w-[260px] leading-relaxed ${
+                  className={`text-xs mt-1.5 max-w-[260px] leading-relaxed ${
                     isDarkMode ? 'text-slate-400' : 'text-slate-600'
                   }`}
                 >
                   {streak.isLitToday
-                    ? '¡Felicidades! Has completado tu racha de hoy. Vuelve mañana para que no se apague tu fuego.'
-                    : 'Tu racha está apagada. Realiza cualquier pedido (moto, motocarro, comida o encomienda) hoy para encenderla.'}
+                    ? '¡Felicidades! Has completado tu racha de hoy. Pide mañana para que no se apague tu fuego.'
+                    : 'Tu racha está apagada hoy. Pide una moto, motocarro o domicilio para encenderla.'}
                 </p>
               </div>
 
-              {/* RASTREADOR SEMANAL (LUN A DOM) */}
+              {/* RASTREADOR SEMANAL (LUN A DOM) CON ENTRADA ESCALONADA */}
               <div
                 className={`p-3.5 rounded-2xl mb-4 border ${
                   isDarkMode
@@ -419,8 +442,11 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
 
                 <div className="grid grid-cols-7 gap-1.5">
                   {weekDays.map((d, i) => (
-                    <div
+                    <motion.div
                       key={`day-${i}`}
+                      initial={{ scale: 0.7, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ delay: 0.12 + i * 0.04, type: 'spring', damping: 20 }}
                       className={`flex flex-col items-center py-2 px-1 rounded-xl transition-all ${
                         d.isDone
                           ? 'bg-gradient-to-b from-orange-500 to-amber-500 text-white shadow-xs'
@@ -439,14 +465,14 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                       ) : (
                         <span className="text-xs font-extrabold">{d.dayNum}</span>
                       )}
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               </div>
 
               {/* BENEFICIOS DE LA RACHA */}
               <div
-                className={`p-3 rounded-2xl mb-4 text-xs space-y-1.5 ${
+                className={`p-3 rounded-2xl text-xs space-y-1.5 ${
                   isDarkMode ? 'bg-slate-800/30' : 'bg-slate-100/60'
                 }`}
               >
@@ -455,37 +481,11 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                   <span>Beneficios por mantener tu racha</span>
                 </div>
                 <p className={`text-[11px] leading-relaxed ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
-                  • Cada día que pidas acumulas Puntos Go adicionales para canjear por viajes gratis o descuentos.
+                  • Cada día consecutivo acumulas Puntos Go adicionales para canjear en viajes y domicilios.
                 </p>
                 <p className={`text-[11px] leading-relaxed ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
-                  • Puedes arrastrar el botón flotante con el dedo para ubicarlo donde no te moleste en pantalla.
+                  • Puedes arrastrar libremente el botón redondo con el dedo a cualquier parte del mapa.
                 </p>
-              </div>
-
-              {/* BOTONES DE ACCIÓN: PROBAR ENCENDIDO MANUAL */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleToggleStreakForTesting}
-                  className="tap flex-1 py-3 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xs shadow-lg shadow-orange-500/30 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>
-                    {streak.isLitToday ? 'Reiniciar prueba (Apagar)' : '¡Probar encendido! 🔥'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className={`tap py-3 px-4 rounded-2xl text-xs font-bold cursor-pointer transition-colors ${
-                    isDarkMode
-                      ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                      : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                  }`}
-                >
-                  Entendido
-                </button>
               </div>
             </motion.div>
           </div>
