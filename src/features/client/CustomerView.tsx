@@ -23,6 +23,7 @@ import { CarrosView } from "../../components/CarrosView";
 import { EntregasView } from "../../components/EntregasView";
 import { CustomerMessagesModal } from "../../components/CustomerMessagesModal";
 import { OrderDetailsModal } from "../../components/OrderDetailsModal";
+import { LocationPermissionModal } from "../../components/LocationPermissionModal";
 import { TukTukIcon } from "../../components/TukTukIcon";
 import { FloatingStreakBadge } from "../../components/FloatingStreakBadge";
 import { recordTodayOrder, syncStreakFromOrders } from "../../lib/streakService";
@@ -564,17 +565,28 @@ export function CustomerView() {
     userCoordsRef.current = userCoords;
   }, [userCoords]);
 
-    // Si no hay ubicación guardada pero el dispositivo tiene GPS disponible, detectarla automáticamente
+    // Si no hay ubicación guardada pero el dispositivo tiene GPS disponible, detectarla automáticamente.
+  // Si no se puede captar la ubicación (permisos denegados o desactivados en el SO), mostrar modal instructivo.
   useEffect(() => {
     if (userCoords) return;
 
     const autoLocate = async () => {
+      let locationAcquired = false;
+
       try {
         if (Capacitor.isNativePlatform()) {
           const perm = await Geolocation.checkPermissions();
           if (perm.location !== "granted") {
-            await Geolocation.requestPermissions();
+            const req = await Geolocation.requestPermissions();
+            if (req.location !== "granted") {
+              // Si el usuario no concedió permisos nativos al iniciar, mostrar modal instructivo
+              setTimeout(() => {
+                setShowLocationPromptModal(true);
+              }, 1200);
+              return;
+            }
           }
+
           const pos = await Geolocation.getCurrentPosition({
             enableHighAccuracy: true,
             timeout: 10000,
@@ -585,6 +597,7 @@ export function CustomerView() {
             userCoordsRef.current = coords;
             setUserCoords(coords);
             localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
+            locationAcquired = true;
           }
           return;
         }
@@ -592,7 +605,7 @@ export function CustomerView() {
         console.warn("Aviso autoLocate nativo:", err);
       }
 
-      if ("geolocation" in navigator) {
+      if (!locationAcquired && "geolocation" in navigator) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const { latitude, longitude } = pos.coords;
@@ -603,9 +616,17 @@ export function CustomerView() {
               localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
             }
           },
-          () => {},
+          (err) => {
+            console.warn("Aviso autoLocate fallback:", err);
+            // Cuando no capte la ubicación al entrar a la app, mostrar el modal de configuraciones
+            setTimeout(() => {
+              setShowLocationPromptModal(true);
+            }, 1200);
+          },
           { enableHighAccuracy: true, timeout: 8000 }
         );
+      } else if (!locationAcquired && !Capacitor.isNativePlatform()) {
+        setShowLocationPromptModal(true);
       }
     };
 
@@ -745,6 +766,7 @@ export function CustomerView() {
   // Subir foto de perfil desde el dispositivo (galeria / camara) y recorte circular estilo WhatsApp
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [showLocationPromptModal, setShowLocationPromptModal] = useState<boolean>(false);
   const [cropImageSrc, setCropImageSrc] = useState<string>("");
   const [cropZoom, setCropZoom] = useState<number>(1);
   const [cropOffset, setCropOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -1597,6 +1619,7 @@ export function CustomerView() {
           if (req.location !== "granted") {
             setLocateState("idle");
             showToast("⚠️ Activa los permisos de ubicación en tu teléfono para fijar tu posición");
+            setShowLocationPromptModal(true);
             return;
           }
         }
@@ -5208,6 +5231,14 @@ export function CustomerView() {
             showToast(`Llamando al domiciliario: ${phone}`);
             window.open(`tel:${phone.replace(/\s+/g, "")}`, "_self");
           }}
+        />
+
+        {/* MODAL: ACTIVA LA UBICACIÓN EN TUS CONFIGURACIONES (ANDROID & IOS) */}
+        <LocationPermissionModal
+          isOpen={showLocationPromptModal}
+          onClose={() => setShowLocationPromptModal(false)}
+          onRetry={handleRecenter}
+          isDarkMode={isDarkMode}
         />
 
       </div>
