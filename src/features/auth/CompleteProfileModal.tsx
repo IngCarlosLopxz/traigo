@@ -8,12 +8,12 @@ import {
   Phone,
   Bike,
   CarFront,
-  Check,
   Loader2,
   AlertCircle,
   ArrowRight,
   ShoppingBag,
   CreditCard,
+  LogOut,
 } from "lucide-react";
 
 export function CompleteProfileModal() {
@@ -138,10 +138,10 @@ export function CompleteProfileModal() {
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-50 text-slate-900 font-sans overflow-y-auto overscroll-contain">
-      <div className="max-w-md w-full mx-auto px-4 py-6 sm:py-10 min-h-full flex flex-col justify-between">
+      <div className="max-w-md w-full mx-auto px-4 pt-10 pb-8 sm:pt-14 sm:pb-12 min-h-full flex flex-col justify-between">
         <div>
-          {/* Logo centrado en la mitad, con buen espaciado */}
-          <div className="flex flex-col items-center justify-center mb-5">
+          {/* Logo centrado en la mitad, con margen superior seguro para evitar el panel de notificaciones */}
+          <div className="flex flex-col items-center justify-center mb-6 pt-2">
             <img
               src={logoImg}
               alt="Traigo"
@@ -171,7 +171,7 @@ export function CompleteProfileModal() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* ========================================================== */}
-              {/* TRES CARTICAS EN LÍNEA HORIZONTAL (VERDE TRAIGO PARA TODAS)*/}
+              {/* TRES CARTICAS EN LÍNEA HORIZONTAL (SIN PALOMITA)           */}
               {/* ========================================================== */}
               <div className="space-y-2">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
@@ -192,21 +192,14 @@ export function CompleteProfileModal() {
                         : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
                     }`}
                   >
-                    <div className="relative">
-                      <div
-                        className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
-                          selectedRole === "cliente"
-                            ? "bg-emerald-500 text-white shadow-sm"
-                            : "bg-white border border-slate-200 text-emerald-600"
-                        }`}
-                      >
-                        <ShoppingBag className="w-5 h-5" />
-                      </div>
-                      {selectedRole === "cliente" && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </div>
-                      )}
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                        selectedRole === "cliente"
+                          ? "bg-emerald-500 text-white shadow-sm"
+                          : "bg-white border border-slate-200 text-emerald-600"
+                      }`}
+                    >
+                      <ShoppingBag className="w-5 h-5" />
                     </div>
                     <div className="mt-2 text-center w-full">
                       <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Cliente</h3>
@@ -229,21 +222,14 @@ export function CompleteProfileModal() {
                         : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
                     }`}
                   >
-                    <div className="relative">
-                      <div
-                        className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
-                          selectedRole === "conductor_motocarro"
-                            ? "bg-emerald-500 text-white shadow-sm"
-                            : "bg-white border border-slate-200 text-emerald-600"
-                        }`}
-                      >
-                        <CarFront className="w-5 h-5" />
-                      </div>
-                      {selectedRole === "conductor_motocarro" && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </div>
-                      )}
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                        selectedRole === "conductor_motocarro"
+                          ? "bg-emerald-500 text-white shadow-sm"
+                          : "bg-white border border-slate-200 text-emerald-600"
+                      }`}
+                    >
+                      <CarFront className="w-5 h-5" />
                     </div>
                     <div className="mt-2 text-center w-full">
                       <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Conductor</h3>
@@ -266,21 +252,14 @@ export function CompleteProfileModal() {
                         : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
                     }`}
                   >
-                    <div className="relative">
-                      <div
-                        className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
-                          selectedRole === "repartidor"
-                            ? "bg-emerald-500 text-white shadow-sm"
-                            : "bg-white border border-slate-200 text-emerald-600"
-                        }`}
-                      >
-                        <Bike className="w-5 h-5" />
-                      </div>
-                      {selectedRole === "repartidor" && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </div>
-                      )}
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
+                        selectedRole === "repartidor"
+                          ? "bg-emerald-500 text-white shadow-sm"
+                          : "bg-white border border-slate-200 text-emerald-600"
+                      }`}
+                    >
+                      <Bike className="w-5 h-5" />
                     </div>
                     <div className="mt-2 text-center w-full">
                       <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Domiciliario</h3>
@@ -399,7 +378,7 @@ export function CompleteProfileModal() {
               </div>
 
               {/* ========================================================== */}
-              {/* BOTÓN FINAL DE GUARDAR Y COMENZAR (SIEMPRE VERDE TRAIGO)   */}
+              {/* BOTÓN FINAL DE COMENZAR (SOLO DICE "COMENZAR")            */}
               {/* ========================================================== */}
               <div className="pt-2">
                 <button
@@ -410,37 +389,36 @@ export function CompleteProfileModal() {
                   {loading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Guardando tu perfil...</span>
+                      <span>Guardando...</span>
                     </>
                   ) : (
                     <>
-                      <span>
-                        {selectedRole === "cliente"
-                          ? "Comenzar como Cliente"
-                          : selectedRole === "conductor_motocarro"
-                          ? "Comenzar como Conductor de Motocarro"
-                          : "Comenzar como Domiciliario"}
-                      </span>
+                      <span>Comenzar</span>
                       <ArrowRight className="w-4 h-4 stroke-[3]" />
                     </>
                   )}
+                </button>
+              </div>
+
+              {/* Botón de Cerrar Sesión claramente visible debajo de Comenzar */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => signOut()}
+                  className="tap w-full h-11 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-colors cursor-pointer shadow-sm"
+                >
+                  <LogOut className="w-4 h-4 text-slate-400" />
+                  <span>Cerrar sesión</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
 
-        {/* Footer y botón de cerrar sesión */}
-        <div className="mt-5 flex flex-col items-center gap-1.5 text-center pb-4">
-          <button
-            type="button"
-            onClick={() => signOut()}
-            className="text-xs text-slate-400 hover:text-rose-600 font-bold transition-colors cursor-pointer py-1 px-3 rounded-lg hover:bg-slate-100"
-          >
-            Cerrar sesión
-          </button>
+        {/* Footer simple */}
+        <div className="mt-5 text-center pb-2">
           <p className="text-[11px] text-slate-400 font-medium">
-            Creado por <strong className="text-slate-500">Leapcol</strong> · © 2026 Todos los derechos reservados
+            Creado por <strong className="text-slate-500">Leapcol</strong>
           </p>
         </div>
       </div>
