@@ -4342,8 +4342,7 @@ export function CustomerView() {
                     <p className={`font-extrabold text-base leading-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                       {profileName || profile?.full_name || "Cliente Traigo"}
                     </p>
-                    <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    <p className="text-xs text-slate-400 mt-0.5">
                       {profilePhone || profile?.phone || "300 000 0000"}
                     </p>
                   </div>
