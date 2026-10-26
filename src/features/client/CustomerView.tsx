@@ -564,11 +564,21 @@ export function CustomerView() {
     userCoordsRef.current = userCoords;
   }, [userCoords]);
 
-  // Si no hay ubicación guardada pero el dispositivo tiene GPS disponible, detectarla automáticamente
+    // Si no hay ubicación guardada pero el dispositivo tiene GPS disponible, detectarla automáticamente
   useEffect(() => {
-    if (!userCoords && "geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
+    if (userCoords) return;
+
+    const autoLocate = async () => {
+      try {
+        if (Capacitor.isNativePlatform()) {
+          const perm = await Geolocation.checkPermissions();
+          if (perm.location !== "granted") {
+            await Geolocation.requestPermissions();
+          }
+          const pos = await Geolocation.getCurrentPosition({
+            enableHighAccuracy: true,
+            timeout: 10000,
+          });
           const { latitude, longitude } = pos.coords;
           if (!isNaN(latitude) && !isNaN(longitude)) {
             const coords: [number, number] = [longitude, latitude];
@@ -576,12 +586,31 @@ export function CustomerView() {
             setUserCoords(coords);
             localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
           }
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
-    }
-  }, []);
+          return;
+        }
+      } catch (err) {
+        console.warn("Aviso autoLocate nativo:", err);
+      }
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            if (!isNaN(latitude) && !isNaN(longitude)) {
+              const coords: [number, number] = [longitude, latitude];
+              userCoordsRef.current = coords;
+              setUserCoords(coords);
+              localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
+            }
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
+    };
+
+    autoLocate();
+  }, [userCoords]);
 
   // Enfocar directamente la cámara del mapa en el punto del usuario cuando las coordenadas estén listas
   useEffect(() => {
@@ -1527,46 +1556,72 @@ export function CustomerView() {
   }, [confirmState, activeFoodOrder?.restaurantName]);
 
   // Botón GPS: Obtiene ubicación en tiempo real del teléfono/navegador y enfoca el mapa de inmediato
-  const handleRecenter = () => {
+  const handleRecenter = async () => {
     if (locateState === "loading") return;
+    setLocateState("loading");
 
-    if ("geolocation" in navigator) {
-      setLocateState("loading");
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude } = pos.coords;
-          if (isNaN(latitude) || isNaN(longitude)) {
+    const applyCoords = (lat: number, lng: number) => {
+      if (isNaN(lat) || isNaN(lng)) {
+        setLocateState("idle");
+        return;
+      }
+      const coords: [number, number] = [lng, lat];
+      userCoordsRef.current = coords;
+      setUserCoords(coords);
+      localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
+
+      if (mapInstance.current) {
+        renderUserMarker(mapInstance.current, confirmState === "loading", coords);
+        updateMapRoutes(mapInstance.current, coords);
+        updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
+        mapInstance.current.flyTo({
+          center: coords,
+          zoom: 16,
+          duration: 900,
+          essential: true,
+        });
+      }
+
+      setLocateState("success");
+      setTimeout(() => {
+        setLocateState("idle");
+      }, 2000);
+    };
+
+    // 1. Si estamos en Capacitor nativo (Android), usar Geolocation nativo prioritariamente
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const permStatus = await Geolocation.checkPermissions();
+        if (permStatus.location !== "granted") {
+          const req = await Geolocation.requestPermissions();
+          if (req.location !== "granted") {
             setLocateState("idle");
+            showToast("⚠️ Activa los permisos de ubicación en tu teléfono para fijar tu posición");
             return;
           }
+        }
 
-          const coords: [number, number] = [longitude, latitude];
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 10000,
+        });
 
-          // Guardar permanentemente en estado y localStorage para futuras sesiones y WebView
-          userCoordsRef.current = coords;
-          setUserCoords(coords);
-          localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
+        applyCoords(pos.coords.latitude, pos.coords.longitude);
+        return;
+      } catch (err: any) {
+        console.warn("Aviso Geolocation nativo:", err);
+        // Si falla por timeout o servicio, intentar fallback de navegador
+      }
+    }
 
-          if (mapInstance.current) {
-            renderUserMarker(mapInstance.current, confirmState === "loading", coords);
-            updateMapRoutes(mapInstance.current, coords);
-            updateMapForMode(mapInstance.current, mode, confirmState, pendingFoodOrder, coords);
-            mapInstance.current.flyTo({
-              center: coords,
-              zoom: 16,
-              duration: 900,
-              essential: true,
-            });
-          }
-
-          // Animación de éxito (palomita de ok)
-          setLocateState("success");
-          setTimeout(() => {
-            setLocateState("idle");
-          }, 2000);
+    // 2. Fallback estándar para Web o en caso de excepción
+    if ("geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          applyCoords(pos.coords.latitude, pos.coords.longitude);
         },
         (err) => {
-          console.warn("Aviso GPS:", err);
+          console.warn("Aviso GPS fallback:", err);
           setLocateState("idle");
           showToast("⚠️ Activa los permisos de ubicación en tu teléfono para fijar tu posición");
         },

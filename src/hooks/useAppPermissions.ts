@@ -1,55 +1,69 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { Geolocation } from '@capacitor/geolocation';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { AlertService } from '../lib/alertService';
 
 /**
  * Hook global de permisos para la aplicación.
- * Se ejecuta al iniciar la aplicación en App.tsx y solicita de forma secuencial
- * y no bloqueante los permisos de:
- * 1. Notificaciones locales (con creación del canal de alta prioridad para Android).
+ * Se ejecuta al iniciar la aplicación en App.tsx y cada vez que la app vuelve al primer plano (resume):
+ * 1. Notificaciones locales (con canal de alta prioridad para llamadas y viajes en Android).
  * 2. Ubicación precisa (Geolocation).
  */
 export function useAppPermissions() {
-  const hasRequestedRef = useRef<boolean>(false);
+  const requestAllPermissions = async () => {
+    // Si estamos en entorno web de escritorio
+    if (!Capacitor.isNativePlatform()) {
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          () => {},
+          (e) => console.log('[useAppPermissions] GPS web listo o denegado:', e.message),
+          { timeout: 5000, maximumAge: 60000 }
+        );
+      }
+      return;
+    }
+
+    try {
+      // 1. Canal nativo y permisos de notificaciones locales
+      await AlertService.initHighPriorityChannel();
+
+      const notifStatus = await LocalNotifications.checkPermissions();
+      if (notifStatus.display !== 'granted') {
+        await LocalNotifications.requestPermissions();
+      }
+
+      // 2. Permisos de Ubicación precisa
+      const geoStatus = await Geolocation.checkPermissions();
+      if (geoStatus.location !== 'granted') {
+        await Geolocation.requestPermissions();
+      }
+    } catch (err) {
+      console.warn('[useAppPermissions] Aviso al inicializar permisos nativos:', err);
+    }
+  };
 
   useEffect(() => {
-    if (hasRequestedRef.current) return;
-    hasRequestedRef.current = true;
+    // 1. Solicitar al montar
+    requestAllPermissions();
 
-    const requestAllPermissions = async () => {
-      // Si estamos en entorno web de escritorio, solo inicializar si el navegador lo soporta
-      if (!Capacitor.isNativePlatform()) {
-        if ('geolocation' in navigator) {
-          navigator.geolocation.getCurrentPosition(
-            () => {},
-            (e) => console.log('[useAppPermissions] GPS web listo o denegado:', e.message),
-            { timeout: 5000, maximumAge: 60000 }
-          );
+    // 2. Re-verificar y solicitar cada vez que la app vuelve al primer plano si el usuario los evadió
+    let resumeHandle: any = null;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('appStateChange', (state) => {
+        if (state.isActive) {
+          requestAllPermissions();
         }
-        return;
-      }
+      }).then((handle) => {
+        resumeHandle = handle;
+      }).catch(() => {});
+    }
 
-      try {
-        // 1. Inicializar canal nativo y solicitar permisos de notificaciones locales
-        await AlertService.initHighPriorityChannel();
-
-        const notifStatus = await LocalNotifications.checkPermissions();
-        if (notifStatus.display !== 'granted') {
-          await LocalNotifications.requestPermissions();
-        }
-
-        // 2. Solicitar permisos de Ubicación precisa
-        const geoStatus = await Geolocation.checkPermissions();
-        if (geoStatus.location !== 'granted') {
-          await Geolocation.requestPermissions();
-        }
-      } catch (err) {
-        console.warn('[useAppPermissions] Aviso al inicializar permisos nativos:', err);
+    return () => {
+      if (resumeHandle) {
+        resumeHandle.remove();
       }
     };
-
-    requestAllPermissions();
   }, []);
 }
