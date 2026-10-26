@@ -244,7 +244,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
               WebkitBackfaceVisibility: 'hidden',
               backfaceVisibility: 'hidden',
               filter: streak.isLitToday
-                ? 'drop-shadow(0 0 10px rgba(255, 160, 0, 0.85)) drop-shadow(0 0 18px rgba(255, 75, 0, 0.65)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))'
+                ? 'drop-shadow(0 0 10px rgba(230, 149, 0, 0.85)) drop-shadow(0 0 18px rgba(248, 194, 0, 0.65)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))'
                 : 'drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))',
             }}
             className="tap group relative flex items-center justify-center p-0 bg-transparent border-0 shadow-none cursor-pointer outline-none focus:outline-none transform-gpu"
@@ -361,7 +361,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     }}
                     style={{
                       filter: streak.isLitToday
-                        ? 'drop-shadow(0 0 14px rgba(255, 160, 0, 0.9)) drop-shadow(0 0 28px rgba(255, 75, 0, 0.7))'
+                        ? 'drop-shadow(0 0 14px rgba(230, 149, 0, 0.9)) drop-shadow(0 0 28px rgba(248, 194, 0, 0.7))'
                         : 'none',
                     }}
                     className="relative flex items-center justify-center p-2"
