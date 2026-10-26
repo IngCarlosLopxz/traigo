@@ -72,6 +72,9 @@ import {
   Award,
   Camera,
   Upload,
+  Mail,
+  CreditCard,
+  Lock,
   ArrowRight,
   Shield,
   ShieldCheck,
@@ -4130,7 +4133,59 @@ export function CustomerView() {
                         </div>
                       </div>
 
-                      {/* Input Nombre */}
+                      {/* Input Correo Electrónico (Solo Lectura) */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className={`block text-[11px] font-bold ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                            Correo Electrónico
+                          </label>
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
+                            <Lock className="h-3 w-3" /> No editable
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type="email"
+                            readOnly
+                            disabled
+                            value={profile?.email || user?.email || "No registrado"}
+                            className={`w-full h-11 pl-9 pr-3.5 rounded-xl text-xs font-semibold border cursor-not-allowed select-none ${
+                              isDarkMode
+                                ? "bg-slate-800/60 border-slate-700 text-slate-400"
+                                : "bg-slate-100/80 border-slate-200 text-slate-500"
+                            }`}
+                          />
+                          <Mail className="absolute left-3 top-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      {/* Input Número de Cédula (Solo Lectura) */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className={`block text-[11px] font-bold ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
+                            Número de Cédula / Documento
+                          </label>
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
+                            <Lock className="h-3 w-3" /> No editable
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            readOnly
+                            disabled
+                            value={profile?.id_number || "No registrado"}
+                            className={`w-full h-11 pl-9 pr-3.5 rounded-xl text-xs font-semibold border cursor-not-allowed select-none ${
+                              isDarkMode
+                                ? "bg-slate-800/60 border-slate-700 text-slate-400"
+                                : "bg-slate-100/80 border-slate-200 text-slate-500"
+                            }`}
+                          />
+                          <CreditCard className="absolute left-3 top-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      {/* Input Nombre (Editable) */}
                       <div>
                         <label className={`block text-[11px] font-bold mb-1 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
                           Nombre Completo
@@ -4148,7 +4203,7 @@ export function CustomerView() {
                         />
                       </div>
 
-                      {/* Input Teléfono */}
+                      {/* Input Teléfono (Editable) */}
                       <div>
                         <label className={`block text-[11px] font-bold mb-1 ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
                           Número de Teléfono

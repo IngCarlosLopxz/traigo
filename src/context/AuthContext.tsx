@@ -183,6 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         setProfile({
           ...(data as Profile),
+          email: data.email || userMeta?.email || user?.email || "",
           role: resolvedRole,
           avatar_url: data.avatar_url || userMeta?.avatar_url || localSaved?.avatar_url || "",
           full_name: data.full_name || localSaved?.full_name || userMeta?.full_name || (isKnownAdmin ? "Administrador Traigo" : "Usuario"),
@@ -193,6 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Fallback mientras se sincroniza el trigger
         setProfile({
           id: userId,
+          email: userMeta?.email || user?.email || "",
           full_name: localSaved?.full_name || userMeta?.full_name || (isKnownAdmin ? "Administrador Traigo" : "Usuario"),
           phone: localSaved?.phone || userMeta?.phone || (isKnownAdmin ? "+573001234567" : ""),
           id_number: localSaved?.id_number || userMeta?.id_number || "",
