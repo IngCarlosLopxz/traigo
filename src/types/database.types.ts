@@ -23,6 +23,7 @@ export interface Profile {
   full_name: string;
   phone: string;
   role: UserRole;
+  id_number?: string;
   avatar_url?: string;
   vehicle_plate?: string;
   vehicle_type?: "motocarro" | "moto" | "bicicleta" | "carro";

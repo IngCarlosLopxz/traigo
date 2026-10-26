@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
+import { TermsAndConditionsModal } from "../../components/TermsAndConditionsModal";
 import type { UserRole } from "../../types/database.types";
 import logoImg from "../../assets/traigo-logo-transparent.png";
 import {
@@ -18,6 +19,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  CreditCard,
 } from "lucide-react";
 
 export const AuthScreen: React.FC = () => {
@@ -41,6 +43,9 @@ export const AuthScreen: React.FC = () => {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<UserRole>("cliente");
+  const [idNumber, setIdNumber] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
 
   // Estados de control
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -164,6 +169,17 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
+    const cleanIdNumber = idNumber.trim().replace(/\D/g, "");
+    if (!cleanIdNumber || cleanIdNumber.length < 5) {
+      setErrorMessage("Por favor ingresa un número de cédula o documento de identidad válido (mínimo 5 dígitos).");
+      return;
+    }
+
+    if (!acceptedTerms) {
+      setErrorMessage("Debes leer y aceptar los Términos y Condiciones y la Política de Privacidad para continuar.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const validation = await validateRegistration(cleanEmail, cleanPhone);
@@ -192,6 +208,7 @@ export const AuthScreen: React.FC = () => {
         fullName,
         phone,
         role,
+        idNumber,
       });
 
       if (error) {
@@ -466,6 +483,30 @@ export const AuthScreen: React.FC = () => {
                 </div>
               </div>
 
+              {/* Número de Cédula / Documento de Identidad */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Cédula o documento de identidad
+                </label>
+                <div className="relative">
+                  <CreditCard className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={12}
+                    required
+                    value={idNumber}
+                    onChange={(e) => {
+                      const onlyNums = e.target.value.replace(/\D/g, "").slice(0, 12);
+                      setIdNumber(onlyNums);
+                    }}
+                    placeholder="Ej. 1102849201"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                  />
+                </div>
+              </div>
+
               {/* Correo Electrónico */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -620,6 +661,33 @@ export const AuthScreen: React.FC = () => {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Checkbox de Términos y Condiciones */}
+              <div className="pt-2 pb-1">
+                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded-md border-slate-300 text-emerald-600 focus:ring-emerald-500/30 accent-emerald-600 cursor-pointer shrink-0"
+                  />
+                  <span className="leading-snug text-[11px]">
+                    He leído y acepto los{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsTermsModalOpen(true);
+                      }}
+                      className="font-extrabold text-emerald-600 hover:text-emerald-700 underline underline-offset-2 cursor-pointer"
+                    >
+                      Términos, Condiciones y Política de Privacidad
+                    </button>{" "}
+                    de Traigo.
+                  </span>
+                </label>
               </div>
 
               {/* Botón Comenzar ahora que avanza al selector de rol */}
@@ -859,6 +927,13 @@ export const AuthScreen: React.FC = () => {
           <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong></span>
         </div>
       </div>
+
+      {/* Modal de Términos, Condiciones y Política de Privacidad */}
+      <TermsAndConditionsModal
+        isOpen={isTermsModalOpen}
+        onClose={() => setIsTermsModalOpen(false)}
+        onAccept={() => setAcceptedTerms(true)}
+      />
     </div>
   );
 };

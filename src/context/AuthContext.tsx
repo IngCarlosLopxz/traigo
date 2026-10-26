@@ -39,6 +39,7 @@ interface SignUpData {
   fullName: string;
   phone: string;
   role: UserRole;
+  idNumber?: string;
 }
 
 interface AuthContextType {
@@ -393,11 +394,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fullName,
     phone,
     role,
+    idNumber,
   }: SignUpData): Promise<{ error: string | null }> => {
     try {
       const cleanEmail = email.trim().toLowerCase();
       const cleanPhone = phone.trim();
       const cleanFullName = fullName.trim();
+      const cleanIdNumber = (idNumber || "").trim();
 
       // Validación de nombre: solo letras y espacios
       const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
@@ -501,7 +504,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         await supabase
           .from("profiles")
-          .update({ active_session_id: newSessionToken })
+          .update({ active_session_id: newSessionToken, ...(cleanIdNumber ? { id_number: cleanIdNumber } : {}) })
           .eq("id", authData.user.id);
 
         // Marcar que el usuario ya seleccionó su rol y completó sus datos
