@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
+import { TermsAndConditionsModal } from "../../components/TermsAndConditionsModal";
 import type { UserRole } from "../../types/database.types";
 import logoImg from "../../assets/traigo-logo-transparent.png";
 import {
@@ -18,6 +19,7 @@ import {
   LogOut,
   ShoppingBag,
   Sparkles,
+  CreditCard,
 } from "lucide-react";
 
 export function CompleteProfileModal() {
@@ -29,9 +31,14 @@ export function CompleteProfileModal() {
       : user?.user_metadata?.full_name || user?.user_metadata?.name || ""
   );
   const [phone, setPhone] = useState(profile?.phone || "");
+  const [idNumber, setIdNumber] = useState(profile?.id_number || "");
   const [selectedRole, setSelectedRole] = useState<UserRole>(
     (profile?.role as UserRole) || "cliente"
   );
+
+  // Términos y Condiciones
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
 
   // Conductor: tipo y placa
   const [vehicleType, setVehicleType] = useState<"motocarro" | "moto" | "bicicleta" | "carro">("motocarro");
@@ -93,6 +100,7 @@ export function CompleteProfileModal() {
 
     const cleanName = fullName.trim();
     const cleanPhone = phone.replace(/\D/g, "");
+    const cleanIdNumber = idNumber.replace(/\D/g, "");
 
     const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
     if (!cleanName || cleanName.length < 3 || !nameRegex.test(cleanName)) {
@@ -107,6 +115,16 @@ export function CompleteProfileModal() {
 
     if (phoneWarning) {
       setError("Por favor corrige el número de teléfono.");
+      return;
+    }
+
+    if (!cleanIdNumber || cleanIdNumber.length < 5) {
+      setError("Por favor ingresa un número de cédula válido (mínimo 5 dígitos).");
+      return;
+    }
+
+    if (!acceptedTerms) {
+      setError("Debes aceptar los Términos y Condiciones para continuar.");
       return;
     }
 
@@ -132,6 +150,7 @@ export function CompleteProfileModal() {
       const { error: updateErr } = await updateProfile({
         full_name: cleanName,
         phone: cleanPhone,
+        id_number: cleanIdNumber,
         role: selectedRole,
         vehicle_plate: selectedRole === "conductor_motocarro" ? vehiclePlate.trim().toUpperCase() : undefined,
         vehicle_type: selectedRole === "conductor_motocarro" ? vehicleType : (selectedRole === "repartidor" ? (vehicleType === "carro" ? "moto" : vehicleType) : undefined),
@@ -317,7 +336,7 @@ export function CompleteProfileModal() {
             </div>
 
             {/* ========================================================== */}
-            {/* DATOS BÁSICOS (NOMBRE Y TELÉFONO)                          */}
+            {/* DATOS BÁSICOS (NOMBRE, TELÉFONO, CÉDULA)                   */}
             {/* ========================================================== */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
               {/* Nombre Completo */}
@@ -376,6 +395,34 @@ export function CompleteProfileModal() {
                     {phoneWarning}
                   </p>
                 )}
+              </div>
+
+              {/* Número de Cédula o Documento de Identidad */}
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                  Número de Cédula o Documento de Identidad
+                </label>
+                <div className="relative flex items-center bg-slate-800/80 border border-slate-700 rounded-2xl px-3.5 py-2.5 focus-within:border-emerald-500 transition-colors">
+                  <CreditCard className="w-4 h-4 text-slate-400 shrink-0 mr-2.5" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={12}
+                    required
+                    value={idNumber}
+                    onChange={(e) => {
+                      const clean = e.target.value.replace(/\D/g, "");
+                      setIdNumber(clean);
+                      setError(null);
+                    }}
+                    placeholder="Ej: 1102839201"
+                    className="w-full bg-transparent font-bold text-xs text-white outline-none placeholder:text-slate-500"
+                  />
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1 pl-1">
+                  Requerido por seguridad y validación de usuarios en Traigo.
+                </p>
               </div>
             </div>
 
@@ -467,6 +514,35 @@ export function CompleteProfileModal() {
               </div>
             )}
 
+            {/* Check de Términos y Condiciones */}
+            <div className="pt-1">
+              <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-800/60 border border-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    setError(null);
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded text-emerald-500 focus:ring-emerald-400 border-slate-600 bg-slate-900 cursor-pointer"
+                />
+                <span className="text-[11px] text-slate-300 leading-snug">
+                  He leído y acepto los{" "}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsTermsModalOpen(true);
+                    }}
+                    className="text-emerald-400 font-bold underline hover:text-emerald-300 cursor-pointer"
+                  >
+                    Términos y Condiciones
+                  </button>{" "}
+                  y la Política de Privacidad de Traigo.
+                </span>
+              </label>
+            </div>
+
             {/* ========================================================== */}
             {/* BOTÓN FINAL DE GUARDAR Y COMENZAR                          */}
             {/* ========================================================== */}
@@ -509,6 +585,16 @@ export function CompleteProfileModal() {
       <footer className="text-center text-[11px] text-slate-500 font-medium py-2">
         <span>Creado por <strong className="text-slate-400">Leapcol</strong> · © 2026 Todos los derechos reservados</span>
       </footer>
+
+      {/* Modal de Términos y Condiciones */}
+      <TermsAndConditionsModal
+        isOpen={isTermsModalOpen}
+        onClose={() => setIsTermsModalOpen(false)}
+        onAccept={() => {
+          setAcceptedTerms(true);
+          setIsTermsModalOpen(false);
+        }}
+      />
     </div>
   );
 }

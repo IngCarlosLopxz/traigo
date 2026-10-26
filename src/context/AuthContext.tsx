@@ -58,6 +58,7 @@ interface AuthContextType {
   updateProfile: (updates: {
     full_name?: string;
     phone?: string;
+    id_number?: string;
     avatar_url?: string;
     role?: UserRole;
     vehicle_plate?: string;
@@ -186,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           avatar_url: data.avatar_url || userMeta?.avatar_url || localSaved?.avatar_url || "",
           full_name: data.full_name || localSaved?.full_name || userMeta?.full_name || (isKnownAdmin ? "Administrador Traigo" : "Usuario"),
           phone: data.phone || localSaved?.phone || userMeta?.phone || (isKnownAdmin ? "+573001234567" : ""),
+          id_number: data.id_number || localSaved?.id_number || userMeta?.id_number || "",
         });
       } else if (userMeta || localSaved || isKnownAdmin) {
         // Fallback mientras se sincroniza el trigger
@@ -193,6 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: userId,
           full_name: localSaved?.full_name || userMeta?.full_name || (isKnownAdmin ? "Administrador Traigo" : "Usuario"),
           phone: localSaved?.phone || userMeta?.phone || (isKnownAdmin ? "+573001234567" : ""),
+          id_number: localSaved?.id_number || userMeta?.id_number || "",
           role: isKnownAdmin ? "administrador" : (localSaved?.role as UserRole) || (userMeta?.role as UserRole) || "cliente",
           avatar_url: localSaved?.avatar_url || userMeta?.avatar_url || "",
           is_available: true,
@@ -637,6 +640,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateProfile = async (updates: {
     full_name?: string;
     phone?: string;
+    id_number?: string;
     avatar_url?: string;
     role?: UserRole;
     vehicle_plate?: string;
@@ -661,6 +665,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         data: {
           ...(updates.full_name !== undefined ? { full_name: updates.full_name } : {}),
           ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+          ...(updates.id_number !== undefined ? { id_number: updates.id_number } : {}),
           ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
           ...(updates.role !== undefined ? { role: updates.role } : {}),
           ...(updates.vehicle_plate !== undefined ? { vehicle_plate: updates.vehicle_plate } : {}),
@@ -678,6 +683,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem(`traigo_profile_${user.id}`, JSON.stringify({
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
           phone: updates.phone ?? profile?.phone ?? "",
+          id_number: updates.id_number ?? profile?.id_number ?? "",
           role: updates.role ?? profile?.role ?? "cliente",
           avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
           vehicle_plate: updates.vehicle_plate ?? profile?.vehicle_plate ?? "",
@@ -697,6 +703,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const fullPayload: any = {
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
           phone: updates.phone ?? profile?.phone ?? "",
+          id_number: updates.id_number ?? profile?.id_number ?? null,
           role: updates.role ?? profile?.role ?? "cliente",
           avatar_url: updates.avatar_url ?? profile?.avatar_url ?? "",
           vehicle_plate: updates.vehicle_plate ?? profile?.vehicle_plate ?? "",
@@ -726,6 +733,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const basePayload: any = {
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
           phone: updates.phone ?? profile?.phone ?? "",
+          id_number: updates.id_number ?? profile?.id_number ?? null,
           role: updates.role ?? profile?.role ?? "cliente",
           is_available: profile?.is_available ?? true,
           updated_at: new Date().toISOString(),
@@ -741,6 +749,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id: user.id,
         full_name: updates.full_name ?? prev?.full_name ?? "Usuario",
         phone: updates.phone ?? prev?.phone ?? "",
+        id_number: updates.id_number ?? prev?.id_number ?? "",
         role: updates.role ?? prev?.role ?? "cliente",
         avatar_url: updates.avatar_url ?? prev?.avatar_url ?? "",
         vehicle_plate: updates.vehicle_plate ?? prev?.vehicle_plate ?? "",

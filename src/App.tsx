@@ -8,7 +8,7 @@ import { applyAppTheme, forceLightForAuth } from "./lib/theme";
 import faviconImg from "./assets/logo-light.png";
 
 // Importación modular por dominios de negocio (Feature-Driven Architecture)
-import { AuthScreen } from "./features/auth";
+import { AuthScreen, CompleteProfileModal } from "./features/auth";
 import { CustomerView } from "./features/client";
 import { RepartidorDashboard, MotocarroDashboard } from "./features/driver";
 import { AdminDashboard } from "./features/admin";
@@ -84,8 +84,30 @@ export default function App() {
     user?.email?.toLowerCase() === "admin@traigo.app" ||
     user?.user_metadata?.role === "administrador";
 
-  if (isAdmin) {
+    if (isAdmin) {
     return <AdminDashboard />;
+  }
+
+  // 4. Si el perfil no está completo (ej. primer inicio con Google donde falta rol, teléfono o cédula)
+  const hasCompletedInDb = Boolean(
+    profile?.phone &&
+    profile.phone.trim().length >= 7 &&
+    profile?.id_number &&
+    profile.id_number.trim().length >= 5
+  );
+
+  const isRoleSelectedLocally = localStorage.getItem(`traigo_role_selected_${user.id}`) === "true";
+
+  if (hasCompletedInDb && !isRoleSelectedLocally) {
+    try {
+      localStorage.setItem(`traigo_role_selected_${user.id}`, "true");
+    } catch {}
+  }
+
+  const isProfileComplete = hasCompletedInDb && (isRoleSelectedLocally || hasCompletedInDb);
+
+  if (!isProfileComplete) {
+    return <CompleteProfileModal />;
   }
 
   // 5. Redirección por roles detectados en la base de datos
