@@ -542,7 +542,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           provider: "google",
           options: {
             style: "bottom", // Ventana emergente nativa con cuentas del dispositivo
-            scopes: ["email", "profile"],
           },
         });
 
