@@ -541,7 +541,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const res = await SocialLogin.login({
           provider: "google",
           options: {
-            style: "bottom", // Ventana emergente nativa con cuentas del dispositivo
+            style: "standard", // Muestra la lista completa con todas las cuentas de Google registradas en el dispositivo
           },
         });
 
