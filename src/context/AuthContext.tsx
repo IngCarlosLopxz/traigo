@@ -742,7 +742,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         const resRetry = await supabase.from("profiles").update(basePayload).eq("id", user.id);
         if (resRetry.error) {
-          console.warn("Aviso profiles update base:", resRetry.error.message);
+          console.error("Error definitivo profiles update base:", resRetry.error.message);
+          return { error: resRetry.error.message };
         }
       }
 
