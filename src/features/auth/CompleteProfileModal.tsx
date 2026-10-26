@@ -171,7 +171,7 @@ export function CompleteProfileModal() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* ========================================================== */}
-              {/* TRES CARTICAS EN LÍNEA HORIZONTAL                          */}
+              {/* TRES CARTICAS EN LÍNEA HORIZONTAL (VERDE TRAIGO PARA TODAS)*/}
               {/* ========================================================== */}
               <div className="space-y-2">
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
@@ -186,7 +186,7 @@ export function CompleteProfileModal() {
                       setSelectedRole("cliente");
                       setError(null);
                     }}
-                    className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[105px] ${
+                    className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[96px] ${
                       selectedRole === "cliente"
                         ? "bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm ring-2 ring-emerald-500/20"
                         : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
@@ -211,7 +211,7 @@ export function CompleteProfileModal() {
                     <div className="mt-2 text-center w-full">
                       <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Cliente</h3>
                       <p className="text-[10px] text-slate-500 mt-0.5 font-medium leading-tight truncate">
-                        Viajes y Comida
+                        Cliente
                       </p>
                     </div>
                   </button>
@@ -223,9 +223,9 @@ export function CompleteProfileModal() {
                       setSelectedRole("conductor_motocarro");
                       setError(null);
                     }}
-                    className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[105px] ${
+                    className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[96px] ${
                       selectedRole === "conductor_motocarro"
-                        ? "bg-amber-50/90 border-2 border-amber-500 text-slate-900 shadow-sm ring-2 ring-amber-500/20"
+                        ? "bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm ring-2 ring-emerald-500/20"
                         : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
                     }`}
                   >
@@ -233,14 +233,14 @@ export function CompleteProfileModal() {
                       <div
                         className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
                           selectedRole === "conductor_motocarro"
-                            ? "bg-amber-500 text-white shadow-sm"
-                            : "bg-white border border-slate-200 text-amber-600"
+                            ? "bg-emerald-500 text-white shadow-sm"
+                            : "bg-white border border-slate-200 text-emerald-600"
                         }`}
                       >
                         <CarFront className="w-5 h-5" />
                       </div>
                       {selectedRole === "conductor_motocarro" && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-600 text-white flex items-center justify-center shadow">
+                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -260,9 +260,9 @@ export function CompleteProfileModal() {
                       setSelectedRole("repartidor");
                       setError(null);
                     }}
-                    className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[105px] ${
+                    className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[96px] ${
                       selectedRole === "repartidor"
-                        ? "bg-blue-50/90 border-2 border-blue-500 text-slate-900 shadow-sm ring-2 ring-blue-500/20"
+                        ? "bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm ring-2 ring-emerald-500/20"
                         : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
                     }`}
                   >
@@ -270,14 +270,14 @@ export function CompleteProfileModal() {
                       <div
                         className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
                           selectedRole === "repartidor"
-                            ? "bg-blue-500 text-white shadow-sm"
-                            : "bg-white border border-slate-200 text-blue-600"
+                            ? "bg-emerald-500 text-white shadow-sm"
+                            : "bg-white border border-slate-200 text-emerald-600"
                         }`}
                       >
                         <Bike className="w-5 h-5" />
                       </div>
                       {selectedRole === "repartidor" && (
-                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center shadow">
+                        <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </div>
                       )}
@@ -399,19 +399,13 @@ export function CompleteProfileModal() {
               </div>
 
               {/* ========================================================== */}
-              {/* BOTÓN FINAL DE GUARDAR Y COMENZAR                          */}
+              {/* BOTÓN FINAL DE GUARDAR Y COMENZAR (SIEMPRE VERDE TRAIGO)   */}
               {/* ========================================================== */}
               <div className="pt-2">
                 <button
                   type="submit"
                   disabled={loading || !!phoneWarning}
-                  className={`tap w-full h-12 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
-                    selectedRole === "cliente"
-                      ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25"
-                      : selectedRole === "conductor_motocarro"
-                      ? "bg-amber-500 hover:bg-amber-400 text-white shadow-amber-500/25"
-                      : "bg-blue-600 hover:bg-blue-500 text-white shadow-blue-600/25"
-                  }`}
+                  className="tap w-full h-12 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25"
                 >
                   {loading ? (
                     <>
