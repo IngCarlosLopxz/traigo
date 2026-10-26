@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Award } from 'lucide-react';
-import { DuolingoFlameSvg } from './DuolingoFlameSvg';
+import { StreakFlame } from './StreakFlame';
 import {
   type StreakState,
   getSavedStreak,
@@ -42,7 +42,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
       if (custom.detail) {
         setStreak(custom.detail);
         if (custom.detail.justIgnited) {
-          triggerDuolingoIgnition();
+          triggerStreakIgnition();
         }
       }
     };
@@ -51,8 +51,8 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
     return () => window.removeEventListener('traigo_streak_updated', handleUpdate);
   }, []);
 
-  // Animación de encendido estilo Duolingo con chispas y resplandor
-  const triggerDuolingoIgnition = () => {
+  // Animación de encendido de racha con chispas y resplandor
+  const triggerStreakIgnition = () => {
     setIsIgniting(true);
     playFlameIgnitionSound();
 
@@ -256,7 +256,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
           >
             {/* Llama más grande y ancha con número DENTRO de la llama */}
             <div className="relative flex items-center justify-center leading-none">
-              <DuolingoFlameSvg
+              <StreakFlame
                 isLit={streak.isLitToday}
                 className="w-13 h-15 transition-all duration-300"
               />
@@ -340,7 +340,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                   initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
                   animate={{ scale: 1, rotate: 0, opacity: 1 }}
                   transition={{ type: 'spring', damping: 18, stiffness: 320, delay: 0.08 }}
-                  onClick={triggerDuolingoIgnition}
+                  onClick={triggerStreakIgnition}
                   className="relative mb-3 cursor-pointer group select-none"
                   title="Toca para revivir el fuego 🔥"
                 >
@@ -366,7 +366,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     }}
                     className="relative flex items-center justify-center p-2"
                   >
-                    <DuolingoFlameSvg isLit={streak.isLitToday} className="w-24 h-28" />
+                    <StreakFlame isLit={streak.isLitToday} className="w-24 h-28" />
                     <span
                       style={{
                         WebkitTextStroke: '4.5px #18202c',
@@ -451,7 +451,7 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
                     >
                       <span className="text-[10px] font-bold uppercase mb-1">{d.label}</span>
                       {d.isDone ? (
-                        <DuolingoFlameSvg isLit={true} className="w-4 h-4.5" />
+                        <StreakFlame isLit={true} className="w-4 h-4.5" />
                       ) : (
                         <span className="text-xs font-extrabold">{d.dayNum}</span>
                       )}

@@ -1,10 +1,10 @@
 import React from 'react';
 
 /**
- * Llama del sistema de rachas Traigo
+ * Llama del sistema de rachas (Streak Flame)
  * Representación vectorial con llama exterior y gota interior
  */
-export function DuolingoFlameSvg({
+export function StreakFlame({
   isLit = true,
   className = "w-12 h-14",
   style,
@@ -36,4 +36,7 @@ export function DuolingoFlameSvg({
   );
 }
 
-export default DuolingoFlameSvg;
+// Alias para compatibilidad
+export const StreakFlameSvg = StreakFlame;
+
+export default StreakFlame;

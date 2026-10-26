@@ -82,7 +82,7 @@ export function saveStreak(streak: StreakState): void {
 }
 
 /**
- * Registra un pedido realizado hoy (enciende la racha con animación estilo Duolingo)
+ * Registra un pedido realizado hoy (enciende la racha con animación de fuego)
  */
 export function recordTodayOrder(): StreakState {
   const current = getSavedStreak();
@@ -173,7 +173,7 @@ export function syncStreakFromOrders(orders: Array<{ created_at?: string; status
 }
 
 /**
- * Efecto sonoro de fuego / encendido estilo Duolingo generado con Web Audio API nativo
+ * Efecto sonoro de fuego / encendido de racha generado con Web Audio API nativo
  */
 export function playFlameIgnitionSound(): void {
   if (typeof window === 'undefined') return;

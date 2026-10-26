@@ -1597,7 +1597,7 @@ export function CustomerView() {
 
     setConfirmState("loading");
     setRideStartTime(Date.now());
-    recordTodayOrder(); // Encender racha estilo Duolingo inmediatamente al pedir viaje
+    recordTodayOrder(); // Encender racha (streak) inmediatamente al pedir viaje
 
     if (mapInstance.current) {
       renderUserMarker(mapInstance.current, true, activeCoords);
