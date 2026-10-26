@@ -1,11 +1,30 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { Smartphone } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
 import { applyAppTheme, forceLightForAuth } from "../lib/theme";
 
 const SESSION_TOKEN_KEY = "traigo_active_session_token";
+const GOOGLE_WEB_CLIENT_ID = "535055951488-qef0uhmbc1p4oqbfsq2liatrchuagg83.apps.googleusercontent.com";
+
+let isSocialLoginInit = false;
+async function initializeSocialLogin() {
+  if (isSocialLoginInit) return;
+  try {
+    await SocialLogin.initialize({
+      google: {
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        mode: "online",
+      },
+    });
+    isSocialLoginInit = true;
+  } catch (err) {
+    console.warn("[SocialLogin] Initialization warning:", err);
+  }
+}
 
 const generateSessionToken = (): string => {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -514,8 +533,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signInWithGoogle = async (): Promise<{ error: string | null }> => {
+    const signInWithGoogle = async (): Promise<{ error: string | null }> => {
     try {
+      // En celular nativo (Android / iOS con Capacitor): abre la ventana nativa con cuentas del dispositivo
+      if (Capacitor.isNativePlatform()) {
+        await initializeSocialLogin();
+        const res = await SocialLogin.login({
+          provider: "google",
+          options: {
+            style: "bottom", // Ventana emergente nativa con cuentas del dispositivo
+            scopes: ["email", "profile"],
+          },
+        });
+
+        const idToken = (res?.result as any)?.idToken;
+        if (!idToken) {
+          return { error: "No se recibió el token de autenticación de Google" };
+        }
+
+        const { error: sbError } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: idToken,
+        });
+
+        if (sbError) return { error: sbError.message };
+        return { error: null };
+      }
+
+      // En navegador Web de escritorio
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -529,6 +574,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error) return { error: error.message };
       return { error: null };
     } catch (err: any) {
+      console.error("[signInWithGoogle] Error:", err);
+      if (
+        err?.code === "USER_CANCELLED" ||
+        err?.message?.toLowerCase().includes("cancel") ||
+        err?.message?.includes("16")
+      ) {
+        return { error: null };
+      }
       return { error: err.message || "Error al conectar con Google" };
     }
   };
