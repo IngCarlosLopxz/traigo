@@ -6,7 +6,7 @@
 -- 1. Habilitar extensión pgcrypto para encriptar contraseñas
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
--- 2. Crear el usuario en auth.users con correo 'admin@traigo.app' y contraseña 'admin123'
+-- 2. Crear el usuario en auth.users con correo 'admin@traigo.app' y contraseña '1'
 DO $$
 DECLARE
   v_user_id UUID;
@@ -28,7 +28,11 @@ BEGIN
       raw_app_meta_data,
       raw_user_meta_data,
       created_at,
-      updated_at
+      updated_at,
+      confirmation_token,
+      recovery_token,
+      email_change_token_new,
+      email_change
     )
     VALUES (
       '00000000-0000-0000-0000-000000000000',
@@ -36,18 +40,22 @@ BEGIN
       'authenticated',
       'authenticated',
       'admin@traigo.app',
-      crypt('admin123', gen_salt('bf')),
+      crypt('1', gen_salt('bf')),
       now(),
       '{"provider":"email","providers":["email"]}',
       '{"full_name":"Administrador Central","phone":"+573001234567","role":"administrador"}',
       now(),
-      now()
+      now(),
+      '',
+      '',
+      '',
+      ''
     );
   ELSE
-    -- Si ya existía, actualizar contraseña y confirmar correo
+    -- Si ya existía, actualizar contraseña a '1' y confirmar correo
     UPDATE auth.users
     SET 
-      encrypted_password = crypt('admin123', gen_salt('bf')),
+      encrypted_password = crypt('1', gen_salt('bf')),
       email_confirmed_at = COALESCE(email_confirmed_at, now()),
       raw_user_meta_data = jsonb_set(COALESCE(raw_user_meta_data, '{}'::jsonb), '{role}', '"administrador"')
     WHERE id = v_user_id;

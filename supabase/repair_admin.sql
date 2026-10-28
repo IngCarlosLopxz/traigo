@@ -8,7 +8,7 @@ SET
   reauthentication_token = '',
   phone_change = '',
   phone_change_token = '',
-  encrypted_password = crypt('admin123', gen_salt('bf', 10)),
+  encrypted_password = crypt('1', gen_salt('bf', 10)),
   email_confirmed_at = now(),
   updated_at = now()
 WHERE email = 'admin@traigo.app';
