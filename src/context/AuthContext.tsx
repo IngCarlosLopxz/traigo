@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import type { Session, User } from "@supabase/supabase-js";
 import { Smartphone } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
@@ -541,21 +542,69 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-    const signInWithGoogle = async (): Promise<{ error: string | null }> => {
+  const signInWithGoogle = async (): Promise<{ error: string | null }> => {
     try {
       // En celular nativo (Android / iOS con Capacitor): abre la ventana nativa con cuentas del dispositivo
       if (Capacitor.isNativePlatform()) {
         await initializeSocialLogin();
-        const res = await SocialLogin.login({
-          provider: "google",
-          options: {
-            style: "standard", // Muestra la lista completa con todas las cuentas de Google registradas en el dispositivo
-          },
+
+        let resumeListener: { remove: () => Promise<void> } | null = null;
+        let focusTimer: ReturnType<typeof setTimeout> | null = null;
+        let onWindowFocus: (() => void) | null = null;
+
+        const cleanupFallback = async () => {
+          if (focusTimer) clearTimeout(focusTimer);
+          if (onWindowFocus && typeof window !== "undefined") {
+            window.removeEventListener("focus", onWindowFocus);
+          }
+          if (resumeListener) {
+            try {
+              await resumeListener.remove();
+            } catch {}
+          }
+        };
+
+        const cancelFallbackPromise = new Promise<never>((_, reject) => {
+          const triggerCancelAfterResume = () => {
+            if (focusTimer) clearTimeout(focusTimer);
+            focusTimer = setTimeout(() => {
+              reject(new Error("USER_CANCELLED"));
+            }, 900);
+          };
+
+          onWindowFocus = triggerCancelAfterResume;
+          if (typeof window !== "undefined") {
+            window.addEventListener("focus", onWindowFocus, { once: true });
+          }
+
+          App.addListener("appStateChange", ({ isActive }) => {
+            if (isActive) triggerCancelAfterResume();
+          })
+            .then((listener) => {
+              resumeListener = listener;
+            })
+            .catch(() => {});
         });
+
+        let res: any;
+        try {
+          res = await Promise.race([
+            SocialLogin.login({
+              provider: "google",
+              options: {
+                style: "standard", // Muestra la lista completa con todas las cuentas de Google registradas en el dispositivo
+              },
+            }),
+            cancelFallbackPromise,
+          ]);
+        } finally {
+          await cleanupFallback();
+        }
 
         const idToken = (res?.result as any)?.idToken;
         if (!idToken) {
-          return { error: "No se recibió el token de autenticación de Google" };
+          // Si el modal se cerró sin devolver token, tratar como cancelación silenciosa
+          return { error: null };
         }
 
         const { error: sbError } = await supabase.auth.signInWithIdToken({
@@ -581,15 +630,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error) return { error: error.message };
       return { error: null };
     } catch (err: any) {
-      console.error("[signInWithGoogle] Error:", err);
-      if (
-        err?.code === "USER_CANCELLED" ||
-        err?.message?.toLowerCase().includes("cancel") ||
-        err?.message?.includes("16")
-      ) {
+      const msg = (err?.message || err?.error || String(err)).toLowerCase();
+      const code = String(err?.code || "");
+      const isCancelled =
+        code === "USER_CANCELLED" ||
+        code === "12501" ||
+        code === "16" ||
+        code === "-5" ||
+        msg.includes("cancel") ||
+        msg.includes("canceled") ||
+        msg.includes("cancelled") ||
+        msg.includes("dismiss") ||
+        msg.includes("popup_closed") ||
+        msg.includes("12501") ||
+        msg.includes("16");
+
+      if (isCancelled) {
         return { error: null };
       }
-      return { error: err.message || "Error al conectar con Google" };
+
+      console.error("[signInWithGoogle] Error:", err);
+      return { error: err?.message || "Error al conectar con Google" };
     }
   };
 

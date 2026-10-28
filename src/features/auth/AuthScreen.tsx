@@ -77,21 +77,33 @@ export const AuthScreen: React.FC = () => {
     passwordCriteria.hasNumber;
 
   const handleGoogleSignIn = async () => {
+    if (isSubmitting || isOAuthSubmitting) return;
     setErrorMessage(null);
     setIsOAuthSubmitting(true);
-    const { error } = await signInWithGoogle();
-    if (error) {
-      setErrorMessage(error);
+    try {
+      const { error } = await signInWithGoogle();
+      if (error) {
+        setErrorMessage(error);
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Error al conectar con Google");
+    } finally {
       setIsOAuthSubmitting(false);
     }
   };
 
   const handleAppleSignIn = async () => {
+    if (isSubmitting || isOAuthSubmitting) return;
     setErrorMessage(null);
     setIsOAuthSubmitting(true);
-    const { error } = await signInWithApple();
-    if (error) {
-      setErrorMessage(error);
+    try {
+      const { error } = await signInWithApple();
+      if (error) {
+        setErrorMessage(error);
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Error al conectar con Apple");
+    } finally {
       setIsOAuthSubmitting(false);
     }
   };
