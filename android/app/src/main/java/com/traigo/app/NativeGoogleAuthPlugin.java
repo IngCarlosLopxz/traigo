@@ -2,6 +2,7 @@ package com.traigo.app;
 
 import android.accounts.AccountManager;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
@@ -17,30 +18,24 @@ public class NativeGoogleAuthPlugin extends Plugin {
     @PluginMethod
     public void pickAccount(PluginCall call) {
         try {
-            Intent intent = new Intent("com.google.android.gms.common.account.CHOOSE_ACCOUNT");
+            // CHOOSE_ACCOUNT_USERTILE abre AccountPickerActivity (la tarjeta flotante moderna de Google
+            // con el logo de Google, avatares circulares y selección en 1 toque), en lugar de
+            // SimpleDialogAccountPickerActivity (el diálogo gris básico con radio buttons).
+            Intent intent = new Intent("com.google.android.gms.common.account.CHOOSE_ACCOUNT_USERTILE");
             intent.setPackage("com.google.android.gms");
+            intent.setComponent(
+                new ComponentName(
+                    "com.google.android.gms",
+                    "com.google.android.gms.common.account.AccountPickerActivity"
+                )
+            );
             intent.putExtra("allowableAccountTypes", new String[] { "com.google" });
             intent.putExtra("alwaysPromptForAccount", true);
-            // Forzar el diseño moderno oficial de Google (Material 2/3 Account Chip Picker con logo de Google,
-            // avatares y selección con un solo toque, sin radio buttons de Cancelar/Aceptar)
             intent.putExtra("overrideTheme", 1);
             intent.putExtra("overrideCustomTheme", 2);
             startActivityForResult(call, intent, "handleAccountPickResult");
         } catch (Exception e) {
-            try {
-                Intent fallbackIntent = AccountManager.newChooseAccountIntent(
-                    null,
-                    null,
-                    new String[] { "com.google" },
-                    null,
-                    null,
-                    null,
-                    null
-                );
-                startActivityForResult(call, fallbackIntent, "handleAccountPickResult");
-            } catch (Exception ex) {
-                call.reject("Error al abrir el selector nativo de cuentas de Google: " + ex.getMessage());
-            }
+            call.reject("Error al abrir el selector de cuentas de Google: " + e.getMessage());
         }
     }
 
