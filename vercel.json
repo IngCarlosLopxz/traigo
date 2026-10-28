@@ -1,0 +1,16 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "native_oauth",
+          "value": "1"
+        }
+      ],
+      "destination": "com.traigo.app://oauth-callback",
+      "permanent": false
+    }
+  ]
+}
