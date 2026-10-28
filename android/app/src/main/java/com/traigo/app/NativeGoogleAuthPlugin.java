@@ -17,18 +17,30 @@ public class NativeGoogleAuthPlugin extends Plugin {
     @PluginMethod
     public void pickAccount(PluginCall call) {
         try {
-            Intent intent = AccountManager.newChooseAccountIntent(
-                null,
-                null,
-                new String[] { "com.google" },
-                null,
-                null,
-                null,
-                null
-            );
+            Intent intent = new Intent("com.google.android.gms.common.account.CHOOSE_ACCOUNT");
+            intent.setPackage("com.google.android.gms");
+            intent.putExtra("allowableAccountTypes", new String[] { "com.google" });
+            intent.putExtra("alwaysPromptForAccount", true);
+            // Forzar el diseño moderno oficial de Google (Material 2/3 Account Chip Picker con logo de Google,
+            // avatares y selección con un solo toque, sin radio buttons de Cancelar/Aceptar)
+            intent.putExtra("overrideTheme", 1);
+            intent.putExtra("overrideCustomTheme", 2);
             startActivityForResult(call, intent, "handleAccountPickResult");
         } catch (Exception e) {
-            call.reject("Error al abrir el selector nativo de cuentas de Google: " + e.getMessage());
+            try {
+                Intent fallbackIntent = AccountManager.newChooseAccountIntent(
+                    null,
+                    null,
+                    new String[] { "com.google" },
+                    null,
+                    null,
+                    null,
+                    null
+                );
+                startActivityForResult(call, fallbackIntent, "handleAccountPickResult");
+            } catch (Exception ex) {
+                call.reject("Error al abrir el selector nativo de cuentas de Google: " + ex.getMessage());
+            }
         }
     }
 

@@ -643,7 +643,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const res = await SocialLogin.login({
             provider: "google",
             options: {
-              style: "standard",
+              style: "bottom",
               filterByAuthorizedAccounts: false,
               autoSelectEnabled: false,
             },
