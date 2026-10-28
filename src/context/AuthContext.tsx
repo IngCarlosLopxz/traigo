@@ -1,12 +1,18 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { Smartphone } from "lucide-react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
 import { applyAppTheme, forceLightForAuth } from "../lib/theme";
 import { setNativeOAuthActive } from "../hooks/useAppPermissions";
+
+interface NativeGoogleAuthPlugin {
+  pickAccount(): Promise<{ email: string }>;
+}
+
+const NativeGoogleAuth = registerPlugin<NativeGoogleAuthPlugin>("NativeGoogleAuth");
 
 const SESSION_TOKEN_KEY = "traigo_active_session_token";
 const GOOGLE_WEB_CLIENT_ID = "535055951488-qef0uhmbc1p4oqbfsq2liatrchuagg83.apps.googleusercontent.com";
@@ -544,25 +550,114 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const completeNativeGoogleSession = async (
+    email: string,
+    fullName?: string
+  ): Promise<{ error: string | null }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const tempPassword = `Tg${Math.random().toString(36).slice(2, 8)}9A${Date.now().toString(36)}`;
+
+    const { data: rpcData, error: rpcError } = await supabase.rpc("authenticate_google_native", {
+      p_email: cleanEmail,
+      p_full_name: fullName || null,
+      p_temp_password: tempPassword,
+    });
+
+    if (rpcError || !rpcData?.success) {
+      return {
+        error: rpcData?.error || rpcError?.message || "No se pudo autenticar la cuenta de Google.",
+      };
+    }
+
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password: tempPassword,
+    });
+
+    if (rpcData?.user_id) {
+      supabase
+        .rpc("restore_google_native_password", { p_user_id: rpcData.user_id })
+        .then(() => {}, () => {});
+    }
+
+    if (authError) {
+      return { error: authError.message };
+    }
+
+    if (authData?.user) {
+      const newSessionToken = generateSessionToken();
+      localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
+      currentSessionTokenRef.current = newSessionToken;
+      isKickedRef.current = false;
+      setShowSessionKickedModal(false);
+
+      applyAppTheme();
+
+      await supabase
+        .from("profiles")
+        .update({ active_session_id: newSessionToken })
+        .eq("id", authData.user.id);
+
+      await fetchProfile(authData.user.id, authData.user.user_metadata);
+      setSession(authData.session);
+      setUser(authData.user);
+    }
+
+    return { error: null };
+  };
+
   const signInWithGoogle = async (): Promise<{ error: string | null }> => {
     try {
       // En celular nativo (Android / iOS con Capacitor): abre la ventana nativa con cuentas del dispositivo
       if (Capacitor.isNativePlatform()) {
         setNativeOAuthActive(true);
         try {
+          // 1. En Android: utilizar primero el selector nativo de cuentas de Google Play Services (AccountManager)
+          // que abre en un solo toque, nunca duplica el modal y no falla por huella SHA-1 local.
+          if (Capacitor.getPlatform() === "android") {
+            try {
+              const picked = await NativeGoogleAuth.pickAccount();
+              if (picked?.email) {
+                return await completeNativeGoogleSession(picked.email);
+              }
+              return { error: null };
+            } catch (pickErr: any) {
+              const pickMsg = (pickErr?.message || pickErr?.error || String(pickErr)).toLowerCase();
+              const pickCode = String(pickErr?.code || "");
+
+              if (
+                pickCode === "USER_CANCELLED" ||
+                pickMsg.includes("cancelled by user") ||
+                pickMsg.includes("canceled by user") ||
+                pickMsg.includes("user_cancelled")
+              ) {
+                return { error: null };
+              }
+              console.warn("[NativeGoogleAuth] Fallback a SocialLogin:", pickErr);
+            }
+          }
+
+          // 2. Respaldo con SocialLogin (iOS o APK anterior)
           await initializeSocialLogin();
 
           const res = await SocialLogin.login({
             provider: "google",
             options: {
-              style: "standard", // Muestra la lista completa con todas las cuentas de Google registradas en el dispositivo
+              style: "standard",
               filterByAuthorizedAccounts: false,
               autoSelectEnabled: false,
             },
           });
 
-          const idToken = (res?.result as any)?.idToken;
+          const resultObj = res?.result as any;
+          const idToken = resultObj?.idToken;
+          const profileEmail = resultObj?.profile?.email;
+          const profileName = resultObj?.profile?.name || resultObj?.profile?.givenName;
+
           if (!idToken) {
+            if (profileEmail) {
+              return await completeNativeGoogleSession(profileEmail, profileName);
+            }
             return { error: null };
           }
 
@@ -571,7 +666,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             token: idToken,
           });
 
-          if (sbError) return { error: sbError.message };
+          if (sbError) {
+            if (profileEmail) {
+              return await completeNativeGoogleSession(profileEmail, profileName);
+            }
+            return { error: sbError.message };
+          }
 
           if (sbData?.user) {
             const newSessionToken = generateSessionToken();
@@ -623,31 +723,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         msg.includes("dismiss");
 
       if (isUserCancelled) {
-        return { error: null };
-      }
-
-      // Si Credential Manager devuelve error de configuración SHA-1 / reauth en compilación debug local,
-      // hacer fallback limpio a OAuth dentro del mismo WebView (permitido en allowNavigation)
-      if (
-        Capacitor.isNativePlatform() &&
-        (msg.includes("account reauth failed") ||
-          msg.includes("developer console") ||
-          msg.includes("unregistered_on_api_console") ||
-          msg.includes("28444") ||
-          msg.includes("10:"))
-      ) {
-        console.warn("[signInWithGoogle] Credential Manager rechazó SHA-1 local; continuando con flujo OAuth directo...");
-        const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: window.location.origin,
-            queryParams: {
-              prompt: "select_account",
-              access_type: "offline",
-            },
-          },
-        });
-        if (oauthErr) return { error: oauthErr.message };
         return { error: null };
       }
 

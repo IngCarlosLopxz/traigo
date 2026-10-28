@@ -9,16 +9,12 @@ const config: CapacitorConfig = {
     url: "https://traigo-app.vercel.app",
     cleartext: true,
     errorPath: "offline.html",
-    // Permite que la app navegue dentro del dominio y flujo de autenticación de Google y Supabase sin abrir navegador externo
     allowNavigation: [
       "traigo-app.vercel.app",
       "traigo-leapcol.vercel.app",
       "delivery-ride-app.vercel.app",
       "*.vercel.app",
       "*.supabase.co",
-      "accounts.google.com",
-      "*.google.com",
-      "*.googleusercontent.com"
     ],
   },
   android: {
