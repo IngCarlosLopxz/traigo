@@ -2,11 +2,11 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import type { Session, User } from "@supabase/supabase-js";
 import { Smartphone } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
-import { App } from "@capacitor/app";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
 import { applyAppTheme, forceLightForAuth } from "../lib/theme";
+import { setNativeOAuthActive } from "../hooks/useAppPermissions";
 
 const SESSION_TOKEN_KEY = "traigo_active_session_token";
 const GOOGLE_WEB_CLIENT_ID = "535055951488-qef0uhmbc1p4oqbfsq2liatrchuagg83.apps.googleusercontent.com";
@@ -236,16 +236,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
-      setSession(newSession);
       const currentUser = newSession?.user ?? null;
-      setUser(currentUser);
 
       if (currentUser) {
         applyAppTheme();
         await fetchProfile(currentUser.id, currentUser.user_metadata);
+        setSession(newSession);
+        setUser(currentUser);
       } else {
         forceLightForAuth();
         setProfile(null);
+        setSession(null);
+        setUser(null);
       }
       setIsLoading(false);
     });
@@ -546,74 +548,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       // En celular nativo (Android / iOS con Capacitor): abre la ventana nativa con cuentas del dispositivo
       if (Capacitor.isNativePlatform()) {
-        await initializeSocialLogin();
-
-        let resumeListener: { remove: () => Promise<void> } | null = null;
-        let focusTimer: ReturnType<typeof setTimeout> | null = null;
-        let onWindowFocus: (() => void) | null = null;
-
-        const cleanupFallback = async () => {
-          if (focusTimer) clearTimeout(focusTimer);
-          if (onWindowFocus && typeof window !== "undefined") {
-            window.removeEventListener("focus", onWindowFocus);
-          }
-          if (resumeListener) {
-            try {
-              await resumeListener.remove();
-            } catch {}
-          }
-        };
-
-        const cancelFallbackPromise = new Promise<never>((_, reject) => {
-          const triggerCancelAfterResume = () => {
-            if (focusTimer) clearTimeout(focusTimer);
-            focusTimer = setTimeout(() => {
-              reject(new Error("USER_CANCELLED"));
-            }, 900);
-          };
-
-          onWindowFocus = triggerCancelAfterResume;
-          if (typeof window !== "undefined") {
-            window.addEventListener("focus", onWindowFocus, { once: true });
-          }
-
-          App.addListener("appStateChange", ({ isActive }) => {
-            if (isActive) triggerCancelAfterResume();
-          })
-            .then((listener) => {
-              resumeListener = listener;
-            })
-            .catch(() => {});
-        });
-
-        let res: any;
+        setNativeOAuthActive(true);
         try {
-          res = await Promise.race([
-            SocialLogin.login({
-              provider: "google",
-              options: {
-                style: "standard", // Muestra la lista completa con todas las cuentas de Google registradas en el dispositivo
-              },
-            }),
-            cancelFallbackPromise,
-          ]);
-        } finally {
-          await cleanupFallback();
-        }
+          await initializeSocialLogin();
 
-        const idToken = (res?.result as any)?.idToken;
-        if (!idToken) {
-          // Si el modal se cerró sin devolver token, tratar como cancelación silenciosa
+          const res = await SocialLogin.login({
+            provider: "google",
+            options: {
+              style: "standard", // Muestra la lista completa con todas las cuentas de Google registradas en el dispositivo
+              filterByAuthorizedAccounts: false,
+              autoSelectEnabled: false,
+            },
+          });
+
+          const idToken = (res?.result as any)?.idToken;
+          if (!idToken) {
+            return { error: null };
+          }
+
+          const { data: sbData, error: sbError } = await supabase.auth.signInWithIdToken({
+            provider: "google",
+            token: idToken,
+          });
+
+          if (sbError) return { error: sbError.message };
+
+          if (sbData?.user) {
+            const newSessionToken = generateSessionToken();
+            localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
+            currentSessionTokenRef.current = newSessionToken;
+            isKickedRef.current = false;
+            setShowSessionKickedModal(false);
+
+            applyAppTheme();
+            await fetchProfile(sbData.user.id, sbData.user.user_metadata);
+            setSession(sbData.session);
+            setUser(sbData.user);
+          }
+
           return { error: null };
+        } finally {
+          setTimeout(() => {
+            setNativeOAuthActive(false);
+          }, 1200);
         }
-
-        const { error: sbError } = await supabase.auth.signInWithIdToken({
-          provider: "google",
-          token: idToken,
-        });
-
-        if (sbError) return { error: sbError.message };
-        return { error: null };
       }
 
       // En navegador Web de escritorio
@@ -632,20 +610,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: any) {
       const msg = (err?.message || err?.error || String(err)).toLowerCase();
       const code = String(err?.code || "");
-      const isCancelled =
+
+      // Si el usuario cerró voluntariamente el selector de cuentas
+      const isUserCancelled =
         code === "USER_CANCELLED" ||
         code === "12501" ||
-        code === "16" ||
         code === "-5" ||
-        msg.includes("cancel") ||
-        msg.includes("canceled") ||
-        msg.includes("cancelled") ||
-        msg.includes("dismiss") ||
+        msg.includes("cancelled by user") ||
+        msg.includes("canceled by user") ||
+        msg.includes("user_cancelled") ||
         msg.includes("popup_closed") ||
-        msg.includes("12501") ||
-        msg.includes("16");
+        msg.includes("dismiss");
 
-      if (isCancelled) {
+      if (isUserCancelled) {
+        return { error: null };
+      }
+
+      // Si Credential Manager devuelve error de configuración SHA-1 / reauth en compilación debug local,
+      // hacer fallback limpio a OAuth dentro del mismo WebView (permitido en allowNavigation)
+      if (
+        Capacitor.isNativePlatform() &&
+        (msg.includes("account reauth failed") ||
+          msg.includes("developer console") ||
+          msg.includes("unregistered_on_api_console") ||
+          msg.includes("28444") ||
+          msg.includes("10:"))
+      ) {
+        console.warn("[signInWithGoogle] Credential Manager rechazó SHA-1 local; continuando con flujo OAuth directo...");
+        const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: window.location.origin,
+            queryParams: {
+              prompt: "select_account",
+              access_type: "offline",
+            },
+          },
+        });
+        if (oauthErr) return { error: oauthErr.message };
         return { error: null };
       }
 

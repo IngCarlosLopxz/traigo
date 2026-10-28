@@ -6,6 +6,15 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { AlertService } from '../lib/alertService';
 
 /**
+ * Variable global para pausar temporalmente la verificación de permisos en `appStateChange`
+ * mientras un flujo nativo de autenticación (Google / Apple) está activo y devuelve el foco al WebView.
+ */
+let isNativeOAuthActive = false;
+export function setNativeOAuthActive(active: boolean) {
+  isNativeOAuthActive = active;
+}
+
+/**
  * Hook global de permisos para la aplicación.
  * Se ejecuta al iniciar la aplicación en App.tsx y cada vez que la app vuelve al primer plano (resume):
  * 1. Notificaciones locales (con canal de alta prioridad para llamadas y viajes en Android).
@@ -13,6 +22,7 @@ import { AlertService } from '../lib/alertService';
  */
 export function useAppPermissions() {
   const requestAllPermissions = async () => {
+    if (isNativeOAuthActive) return;
     // Si estamos en entorno web de escritorio
     if (!Capacitor.isNativePlatform()) {
       if ('geolocation' in navigator) {
