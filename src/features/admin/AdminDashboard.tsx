@@ -1473,6 +1473,23 @@ export const AdminDashboard: React.FC = () => {
                                 <span>{r.delivery_fee === 0 ? "Envío Gratis" : `Envío ${r.delivery_fee.toLocaleString("es-CO")}`}</span>
                               </div>
                             </div>
+
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (confirm(`¿Eliminar el comercio "${r.name}" y todos sus platos?`)) {
+                                  await adminService.deleteRestaurant(r.id);
+                                  setRestaurants((prev) => prev.filter((item) => item.id !== r.id));
+                                  if (selectedRestaurantId === r.id) setSelectedRestaurantId(null);
+                                  showToast("Restaurante eliminado");
+                                }
+                              }}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer shrink-0"
+                              title="Eliminar comercio"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         );
                       })
@@ -2982,36 +2999,59 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  onClick={() => setRestaurantModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl cursor-pointer hover:bg-slate-200"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={async () => {
-                    if (!editingRestaurant.name) {
-                      alert("Ingresa el nombre del restaurante");
-                      return;
-                    }
-                    const saved = await adminService.saveRestaurant(editingRestaurant);
-                    setRestaurants((prev) => {
-                      const idx = prev.findIndex((r) => r.id === saved.id);
-                      if (idx !== -1) {
-                        const updated = [...prev];
-                        updated[idx] = saved;
-                        return updated;
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <div>
+                  {editingRestaurant.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (confirm(`¿Eliminar definitivamente el comercio "${editingRestaurant.name}"?`)) {
+                          await adminService.deleteRestaurant(editingRestaurant.id!);
+                          setRestaurants((prev) => prev.filter((item) => item.id !== editingRestaurant.id));
+                          if (selectedRestaurantId === editingRestaurant.id) setSelectedRestaurantId(null);
+                          setRestaurantModalOpen(false);
+                          showToast("Restaurante eliminado");
+                        }
+                      }}
+                      className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold text-xs rounded-xl cursor-pointer transition-colors flex items-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar Comercio</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setRestaurantModalOpen(false)}
+                    className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl cursor-pointer hover:bg-slate-200"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!editingRestaurant.name) {
+                        alert("Ingresa el nombre del restaurante");
+                        return;
                       }
-                      return [...prev, saved];
-                    });
-                    setRestaurantModalOpen(false);
-                    showToast("Restaurante guardado con éxito");
-                  }}
-                  className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
-                >
-                  Guardar Restaurante
-                </button>
+                      const saved = await adminService.saveRestaurant(editingRestaurant);
+                      setRestaurants((prev) => {
+                        const idx = prev.findIndex((r) => r.id === saved.id);
+                        if (idx !== -1) {
+                          const updated = [...prev];
+                          updated[idx] = saved;
+                          return updated;
+                        }
+                        return [...prev, saved];
+                      });
+                      setRestaurantModalOpen(false);
+                      showToast("Restaurante guardado con éxito");
+                    }}
+                    className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
+                  >
+                    Guardar Restaurante
+                  </button>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -3378,6 +3418,167 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
           </div>
         )}
       </AnimatePresence>
+      {/* ============================================================== */}
+      {/* MODAL GESTIONAR / ELIMINAR CATEGORÍAS DE RESTAURANTES          */}
+      {/* ============================================================== */}
+      <AnimatePresence>
+        {categoryModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              onClick={() => setCategoryModalOpen(false)}
+              className="fixed inset-0 bg-slate-950/70 cursor-pointer z-0"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 15, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 15, scale: 0.98 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity", transform: "translateZ(0)" }}
+              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10 transform-gpu"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <Tag className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-black text-slate-900">Categorías de Restaurantes</h4>
+                    <p className="text-[11px] text-slate-500">Crea o elimina categorías del catálogo</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setCategoryModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Formulario Crear Nueva Categoría */}
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Nueva Categoría
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onKeyDown={async (e) => {
+                      if (e.key === "Enter" && newCategoryName.trim() && !isSavingCategory) {
+                        e.preventDefault();
+                        setIsSavingCategory(true);
+                        const updated = await adminService.addCategory(newCategoryName);
+                        setCategories(updated);
+                        setNewCategoryName("");
+                        setIsSavingCategory(false);
+                        showToast("Categoría agregada");
+                      }
+                    }}
+                    placeholder="Ej: Parrilla & Asados, Pizzería, Mexicana..."
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={!newCategoryName.trim() || isSavingCategory}
+                    onClick={async () => {
+                      if (!newCategoryName.trim()) return;
+                      setIsSavingCategory(true);
+                      const updated = await adminService.addCategory(newCategoryName);
+                      setCategories(updated);
+                      setNewCategoryName("");
+                      setIsSavingCategory(false);
+                      showToast("Categoría agregada");
+                    }}
+                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isSavingCategory ? "..." : "Agregar"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Lista de Categorías con opción de Eliminar */}
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    Categorías Activas ({categories.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (confirm("¿Restablecer las categorías a las predeterminadas?")) {
+                        const reset = await adminService.resetDefaultCategories();
+                        setCategories(reset);
+                        showToast("Categorías restablecidas");
+                      }
+                    }}
+                    className="text-[10px] text-slate-400 hover:text-slate-600 hover:underline cursor-pointer"
+                  >
+                    Restablecer
+                  </button>
+                </div>
+
+                <div className="space-y-1.5 max-h-60 overflow-y-auto no-scrollbar pr-1">
+                  {categories.map((c) => {
+                    const count = restaurants.filter((r) => r.category === c.id).length;
+
+                    return (
+                      <div
+                        key={c.id}
+                        className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white transition-colors"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900">{c.label}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">({c.id})</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold">
+                            {count} {count === 1 ? "comercio" : "comercios"}
+                          </span>
+                        </div>
+
+                        {/* Botón Eliminar Categoría */}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (confirm(`¿Eliminar la categoría "${c.label}"?`)) {
+                              const updated = await adminService.deleteCategory(c.id);
+                              setCategories(updated);
+                              if (restaurantCategoryFilter === c.id) {
+                                setRestaurantCategoryFilter("all");
+                              }
+                              showToast(`Categoría "${c.label}" eliminada`);
+                            }
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors"
+                          title="Eliminar categoría"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalOpen(false)}
+                  className="px-4 py-2 bg-slate-900 text-white font-extrabold text-xs rounded-xl hover:bg-black cursor-pointer shadow-xs"
+                >
+                  Listo
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
     </div>
   );
 };

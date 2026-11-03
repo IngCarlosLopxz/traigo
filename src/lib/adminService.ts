@@ -425,38 +425,41 @@ export const adminService = {
   // ----------------------------------------------------------------------------
   async getCategories(): Promise<Array<{ id: string; label: string }>> {
     const settings = await this.getSettings();
-    const custom = Array.isArray(settings.restaurant_categories) ? settings.restaurant_categories : [];
-    const map = new Map<string, { id: string; label: string }>();
-    DEFAULT_RESTAURANT_CATEGORIES.forEach((c) => map.set(c.id, c));
-    custom.forEach((c) => map.set(c.id, c));
-    return Array.from(map.values());
+    if (Array.isArray(settings.restaurant_categories) && settings.restaurant_categories.length > 0) {
+      return settings.restaurant_categories;
+    }
+    return DEFAULT_RESTAURANT_CATEGORIES;
   },
 
   async addCategory(name: string): Promise<Array<{ id: string; label: string }>> {
     const cleanName = name.trim();
     if (!cleanName) return this.getCategories();
+    const current = await this.getCategories();
     const id = cleanName
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "") || "cat_" + Date.now();
-    const settings = await this.getSettings();
-    const currentCustom = Array.isArray(settings.restaurant_categories) ? settings.restaurant_categories : [];
-    const exists = currentCustom.some((c) => c.id === id);
+    const exists = current.some((c) => c.id === id);
     if (!exists) {
-      const updated = [...currentCustom, { id, label: cleanName }];
+      const updated = [...current, { id, label: cleanName }];
       await this.updateSettings({ restaurant_categories: updated });
+      return updated;
     }
-    return this.getCategories();
+    return current;
   },
 
   async deleteCategory(id: string): Promise<Array<{ id: string; label: string }>> {
-    const settings = await this.getSettings();
-    const currentCustom = Array.isArray(settings.restaurant_categories) ? settings.restaurant_categories : [];
-    const updated = currentCustom.filter((c) => c.id !== id);
+    const current = await this.getCategories();
+    const updated = current.filter((c) => c.id !== id);
     await this.updateSettings({ restaurant_categories: updated });
-    return this.getCategories();
+    return updated;
+  },
+
+  async resetDefaultCategories(): Promise<Array<{ id: string; label: string }>> {
+    await this.updateSettings({ restaurant_categories: DEFAULT_RESTAURANT_CATEGORIES });
+    return DEFAULT_RESTAURANT_CATEGORIES;
   },
 
   async getRestaurants(): Promise<Restaurant[]> {
