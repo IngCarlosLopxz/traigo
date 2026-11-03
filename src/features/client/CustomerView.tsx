@@ -4537,8 +4537,6 @@ export function CustomerView() {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-
-              /* Puntos Go - Clickable para ir a la vista de puntos */
               {systemSettings.points_module_enabled !== false && (
               <button
                 onClick={() => {
