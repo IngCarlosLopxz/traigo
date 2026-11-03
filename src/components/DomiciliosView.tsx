@@ -306,41 +306,41 @@ export const RestaurantDetailView: React.FC<{
         isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
       }`}
     >
-      {/* Botón flotante volver y carrito superior */}
-      <div className="sticky top-0 z-30 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 flex items-center justify-between backdrop-blur-md bg-slate-950/40">
-        <button
-          type="button"
-          onClick={onBack}
-          className="tap h-10 w-10 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white border border-slate-700/60 shadow-lg grid place-items-center active:scale-95 transition-all cursor-pointer"
-          title="Volver al catálogo"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-
-        {cartCount > 0 && onOpenCart && (
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="tap h-10 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg active:scale-95 transition-all cursor-pointer"
-          >
-            <ShoppingCart className="w-4 h-4" />
-            <span>{cartCount}</span>
-          </button>
-        )}
-      </div>
-
       {/* Portada y datos del comercio */}
-      <div className="-mt-16 relative">
-        <div className="relative h-60 w-full overflow-hidden bg-slate-900">
+      <div className="relative">
+        <div className="relative h-64 w-full overflow-hidden bg-slate-900">
           <img
             src={merchant.img}
             alt={merchant.name}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30" />
+
+          {/* Botón flotante volver y carrito superior pegados arriba directamente sobre la imagen (sin barra ni blur) */}
+          <div className="absolute top-[max(env(safe-area-inset-top),14px)] left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
+            <button
+              type="button"
+              onClick={onBack}
+              className="tap h-10 w-10 rounded-full bg-slate-950/70 hover:bg-slate-900 text-white border border-white/20 shadow-xl grid place-items-center active:scale-95 transition-all cursor-pointer pointer-events-auto"
+              title="Volver al catálogo"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            {cartCount > 0 && onOpenCart && (
+              <button
+                type="button"
+                onClick={onOpenCart}
+                className="tap h-10 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-xl active:scale-95 transition-all cursor-pointer pointer-events-auto"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>{cartCount}</span>
+              </button>
+            )}
+          </div>
 
           {/* Badges sobre la portada */}
-          <div className="absolute top-20 right-4 flex flex-col items-end gap-1.5">
+          <div className="absolute top-16 right-4 flex flex-col items-end gap-1.5">
             <span
               className={`text-[11px] font-black px-3 py-1 rounded-full shadow-md flex items-center gap-1.5 ${
                 isOpen
