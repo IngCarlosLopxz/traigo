@@ -34,7 +34,7 @@ export interface MenuItem {
 export interface Merchant {
   id: string | number;
   cat: FoodCategory;
-  foodCategory?: "comida_rapida" | "gourmet";
+  foodCategory?: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas" | string;
   name: string;
   kind: string;
   rating: number;

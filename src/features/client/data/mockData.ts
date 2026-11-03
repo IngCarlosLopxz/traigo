@@ -253,9 +253,12 @@ export const MERCHANTS: Merchant[] = [
 
 export const FOOD_FILTER_TYPES = [
   { id: "todas", label: "Todas las comidas" },
-  { id: "tiendas", label: "Tiendas y Supermercados" },
   { id: "comida_rapida", label: "Comidas Rápidas" },
   { id: "gourmet", label: "Comidas Gourmet" },
+  { id: "tradicional", label: "Tradicional" },
+  { id: "postres_bebidas", label: "Postres y Bebidas" },
+  { id: "saludable", label: "Saludable" },
+  { id: "tiendas", label: "Tiendas y Supermercados" },
   { id: "guardadas", label: "Guardadas", icon: Heart },
 ];
 

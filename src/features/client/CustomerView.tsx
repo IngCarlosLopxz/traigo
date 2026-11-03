@@ -331,65 +331,80 @@ export function CustomerView() {
   }, [profile]);
 
   // Cargar restaurantes y productos 100% directamente desde la base de datos Supabase
-  useEffect(() => {
-    let isMounted = true;
-    const fetchDbData = async () => {
-      try {
-        // 1. Cargar Restaurantes desde Supabase
-        const { data: dbRestaurants, error: restErr } = await supabase.from("restaurants").select("*");
-        if (!restErr && dbRestaurants && dbRestaurants.length > 0 && isMounted) {
-          const cleanRestaurants: Merchant[] = dbRestaurants.map((r: any) => ({
-            id: r.id,
-            cat: r.category === "tiendas" ? "tiendas" : "comida",
-            foodCategory: r.category === "gourmet" ? "gourmet" : "comida_rapida",
-            name: r.name,
-            kind: r.kind || "Restaurante Aliado",
-            rating: Number(r.rating) || 4.8,
-            time: r.delivery_time || "25-35",
-            fee: Number(r.delivery_fee) || 0,
-            price: Number(r.min_price) || 15000,
-            img: (r.image_url || "").replace(/[\r\n\s]+/g, ""),
-            promo: r.promo_text || undefined,
-            menu: [],
-          }));
-          setMerchants(cleanRestaurants);
-        }
+    const fetchDbData = useCallback(async () => {
+    try {
+      // 1. Cargar Restaurantes desde Supabase
+      const { data: dbRestaurants, error: restErr } = await supabase
+        .from("restaurants")
+        .select("*")
+        .order("name", { ascending: true });
 
-        // 2. Cargar Platos / Comidas desde Supabase
-        const { data: dbProducts, error: prodErr } = await supabase.from("products").select("*");
-        if (!prodErr && dbProducts && dbProducts.length > 0 && isMounted) {
-          const mapped: Dish[] = dbProducts.map((p: any) => ({
-            id: p.id,
-            restaurant_id: p.restaurant_id || 1,
-            restaurant_name: p.restaurant_name || "Restaurante Aliado",
-            name: p.name,
-            desc: p.description,
-            price: Number(p.price),
-            img: (p.image_url || "").replace(/[\r\n\s]+/g, ""),
-            category: p.category,
-            ingredients: Array.isArray(p.ingredients) ? p.ingredients : (typeof p.ingredients === "string" ? p.ingredients.split(",").map((s: string) => s.trim()) : undefined),
-            prep_time: p.prep_time || p.preparation_time || undefined,
-            is_trending: p.is_trending,
-            is_bestseller: p.is_bestseller,
-            likes_count: p.likes_count || 0,
-          }));
-          setDishes(mapped);
-        }
-
-        // 3. Cargar Tiquetes / Promociones dinámicamente desde Supabase
-        const { data: dbPromos, error: promoErr } = await supabase.from("promotions").select("*");
-        if (!promoErr && dbPromos && dbPromos.length > 0 && isMounted) {
-          setAvailablePromotions(dbPromos);
-        }
-      } catch (err) {
-        console.warn("Aviso al consultar Supabase:", err);
+      if (!restErr && dbRestaurants && dbRestaurants.length > 0) {
+        const cleanRestaurants: Merchant[] = dbRestaurants.map((r: any) => ({
+          id: r.id,
+          cat: r.category === "tiendas" ? "tiendas" : "comida",
+          foodCategory: r.category,
+          name: r.name,
+          kind: r.kind || "Restaurante Aliado",
+          rating: Number(r.rating) || 4.8,
+          time: r.delivery_time || "25-35",
+          fee: Number(r.delivery_fee) || 0,
+          price: Number(r.min_price) || 15000,
+          img: (r.image_url || "").replace(/[\r\n\s]+/g, ""),
+          promo: r.promo_text || undefined,
+          menu: [],
+        }));
+        setMerchants(cleanRestaurants);
       }
-    };
-    fetchDbData();
-    return () => {
-      isMounted = false;
-    };
+
+      // 2. Cargar Platos / Comidas desde Supabase
+      const { data: dbProducts, error: prodErr } = await supabase
+        .from("products")
+        .select("*, restaurants(name)")
+        .order("created_at", { ascending: false });
+
+      if (!prodErr && dbProducts && dbProducts.length > 0) {
+        const mapped: Dish[] = dbProducts.map((p: any) => ({
+          id: p.id,
+          restaurant_id: p.restaurant_id,
+          restaurant_name: p.restaurants?.name || p.restaurant_name || "Restaurante Aliado",
+          name: p.name,
+          desc: p.description,
+          price: Number(p.price),
+          img: (p.image_url || "").replace(/[\r\n\s]+/g, ""),
+          category: p.category,
+          ingredients: Array.isArray(p.ingredients) ? p.ingredients : (typeof p.ingredients === "string" ? p.ingredients.split(",").map((s: string) => s.trim()) : undefined),
+          prep_time: p.prep_time || p.preparation_time || undefined,
+          is_trending: p.is_trending,
+          is_bestseller: p.is_bestseller,
+          likes_count: p.likes_count || 0,
+        }));
+        setDishes(mapped);
+      }
+
+      // 3. Cargar Tiquetes / Promociones dinámicamente desde Supabase
+      const { data: dbPromos, error: promoErr } = await supabase.from("promotions").select("*");
+      if (!promoErr && dbPromos && dbPromos.length > 0) {
+        setAvailablePromotions(dbPromos);
+      }
+    } catch (err) {
+      console.warn("Aviso al consultar Supabase:", err);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDbData();
+    const unsubR = adminService.subscribeToRestaurants(() => {
+      fetchDbData();
+    });
+    const unsubP = adminService.subscribeToProducts(() => {
+      fetchDbData();
+    });
+    return () => {
+      unsubR();
+      unsubP();
+    };
+  }, [fetchDbData]);
 
   // Cargar viajes y pedidos de Supabase al abrir el drawer
   // Cargar Puntos Go desde Supabase

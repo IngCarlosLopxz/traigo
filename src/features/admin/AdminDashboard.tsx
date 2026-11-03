@@ -258,6 +258,16 @@ export const AdminDashboard: React.FC = () => {
 
   useEffect(() => {
     loadAllData();
+    const unsubR = adminService.subscribeToRestaurants(() => {
+      adminService.getRestaurants().then(setRestaurants);
+    });
+    const unsubP = adminService.subscribeToProducts(() => {
+      adminService.getProducts().then(setProducts);
+    });
+    return () => {
+      unsubR();
+      unsubP();
+    };
   }, [loadAllData]);
 
   // Actualizar settings

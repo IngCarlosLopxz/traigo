@@ -145,6 +145,40 @@ export const adminService = {
     return getLocal("system_settings", DEFAULT_SETTINGS);
   },
 
+  subscribeToRestaurants(callback: () => void): () => void {
+    const channel = supabase
+      .channel("restaurants_realtime_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "restaurants" },
+        () => {
+          callback();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  },
+
+  subscribeToProducts(callback: () => void): () => void {
+    const channel = supabase
+      .channel("products_realtime_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products" },
+        () => {
+          callback();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  },
+
   subscribeToSettings(callback: (settings: SystemSettings) => void): () => void {
     const channel = supabase
       .channel("system_settings_realtime")
@@ -414,10 +448,15 @@ export const adminService = {
 
   async getProducts(restaurantId?: string): Promise<Product[]> {
     try {
-      let query = supabase.from("products").select("*").order("created_at", { ascending: false });
+      let query = supabase.from("products").select("*, restaurants(name)").order("created_at", { ascending: false });
       if (restaurantId) query = query.eq("restaurant_id", restaurantId);
       const { data, error } = await query;
-      if (!error && data) return data as Product[];
+      if (!error && data) {
+        return data.map((p: any) => ({
+          ...p,
+          restaurant_name: p.restaurants?.name || p.restaurant_name || "Restaurante Aliado",
+        })) as Product[];
+      }
     } catch {}
     return [];
   },
@@ -429,12 +468,18 @@ export const adminService = {
         id: product.id || crypto.randomUUID(),
         likes_count: product.likes_count ?? 0,
       };
+      const { restaurant_name, restaurants, ...cleanPayload } = payload as any;
       const { data, error } = await supabase
         .from("products")
-        .upsert(payload)
-        .select()
+        .upsert(cleanPayload)
+        .select("*, restaurants(name)")
         .single();
-      if (!error && data) return data as Product;
+      if (!error && data) {
+        return {
+          ...data,
+          restaurant_name: data.restaurants?.name || product.restaurant_name || "Restaurante Aliado",
+        } as Product;
+      }
       if (error) console.error("Error upserting product:", error);
     } catch (e) {
       console.warn("Error en saveProduct:", e);
