@@ -80,6 +80,7 @@ import {
   ArrowRight,
   Shield,
   ShieldCheck,
+  ShieldAlert,
   Volume2,
   Mic,
   Bell,
@@ -130,16 +131,31 @@ export function CustomerView() {
   }, []);
 
   useEffect(() => {
-    if (mode === "cars" && systemSettings.cars_module_enabled === false) {
+    const isCurrentModeDisabled =
+      (mode === "cars" && systemSettings.cars_module_enabled === false) ||
+      (mode === "delivery" && systemSettings.delivery_module_enabled === false) ||
+      (mode === "food" && systemSettings.food_module_enabled === false) ||
+      (mode === "ride" && systemSettings.motocarro_module_enabled === false);
+
+    if (isCurrentModeDisabled) {
       if (systemSettings.motocarro_module_enabled !== false) {
+        setRideVehicle("moto");
         setMode("ride");
       } else if (systemSettings.food_module_enabled !== false) {
         setMode("food");
+      } else if (systemSettings.cars_module_enabled !== false) {
+        setMode("cars");
       } else if (systemSettings.delivery_module_enabled !== false) {
         setMode("delivery");
       }
     }
-  }, [mode, systemSettings.cars_module_enabled, systemSettings.motocarro_module_enabled, systemSettings.food_module_enabled, systemSettings.delivery_module_enabled]);
+  }, [
+    mode,
+    systemSettings.cars_module_enabled,
+    systemSettings.delivery_module_enabled,
+    systemSettings.food_module_enabled,
+    systemSettings.motocarro_module_enabled,
+  ]);
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [rideVehicle, setRideVehicle] = useState<"moto" | "carro">("moto");
   const [isSelectingPax, setIsSelectingPax] = useState<boolean>(false);
@@ -1572,17 +1588,17 @@ export function CustomerView() {
 
   // Callbacks estables para evitar re-renderizados innecesarios de componentes hijos
   const handleBottomNavChange = useCallback((tab: NavTab) => {
-    if (tab === "domicilios" || tab === "comida") {
+    if ((tab === "domicilios" || tab === "comida") && systemSettings.food_module_enabled !== false) {
       handleModeChange("food");
-    } else if (tab === "carros") {
+    } else if (tab === "carros" && systemSettings.cars_module_enabled !== false) {
       handleModeChange("cars");
-    } else if (tab === "entregas" || tab === "servicios") {
+    } else if ((tab === "entregas" || tab === "servicios") && systemSettings.delivery_module_enabled !== false) {
       handleModeChange("delivery");
-    } else {
+    } else if (tab === "motos" && systemSettings.motocarro_module_enabled !== false) {
       setRideVehicle("moto");
       handleModeChange("ride");
     }
-  }, [handleModeChange]);
+  }, [handleModeChange, systemSettings.food_module_enabled, systemSettings.cars_module_enabled, systemSettings.delivery_module_enabled, systemSettings.motocarro_module_enabled]);
 
   const handleOpenDrawer = useCallback(() => setDrawerOpen(true), []);
   const handleCloseMessagesModal = useCallback(() => setMessagesModalOpen(false), []);
@@ -2653,7 +2669,7 @@ export function CustomerView() {
             {/* ============================================================== */}
             {/* VISTA 2: DOMICILIOS & RESTAURANTES                              */}
             {/* ============================================================== */}
-            {mode === "food" && (
+            {mode === "food" && systemSettings.food_module_enabled !== false && (
               <div className="fade-in">
 
                 {/* SUBVISTA 2.A: VISTA DE CARRITO DENTRO DEL PANEL */}
@@ -4522,7 +4538,8 @@ export function CustomerView() {
                 </button>
               </div>
 
-              {/* Puntos Go - Clickable para ir a la vista de puntos */}
+              /* Puntos Go - Clickable para ir a la vista de puntos */
+              {systemSettings.points_module_enabled !== false && (
               <button
                 onClick={() => {
                   fetchOrders();
@@ -4545,18 +4562,21 @@ export function CustomerView() {
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1">Toca aquí para ver los viajes y pedidos que sumaron puntos</p>
               </button>
+              )}
 
               {/* Menú de navegación que abre vistas independientes (PAGOS Y BILLETERA ELIMINADO) */}
               <nav className="mt-5 space-y-1 flex-1 overflow-y-auto no-scrollbar">
                 {[
-                                    { icon: Award, label: "Puntos Go" },
-                  { icon: History, label: "Mis viajes" },
-                  { icon: Receipt, label: "Mis pedidos" },
-                  { icon: TicketPercent, label: "Promociones y Tiquetes" },
-                  { icon: ShieldCheck, label: "Permisos" },
-                  { icon: LifeBuoy, label: "Ayuda y Soporte" },
-                  { icon: Settings, label: "Configuración" },
-                ].map((item, i) => (
+                  { icon: Award, label: "Puntos Go", enabled: systemSettings.points_module_enabled !== false },
+                  { icon: History, label: "Mis viajes", enabled: systemSettings.trips_module_enabled !== false },
+                  { icon: Receipt, label: "Mis pedidos", enabled: systemSettings.orders_module_enabled !== false },
+                  { icon: TicketPercent, label: "Promociones y Tiquetes", enabled: systemSettings.promos_module_enabled !== false },
+                  { icon: ShieldCheck, label: "Permisos", enabled: systemSettings.permissions_module_enabled !== false },
+                  { icon: LifeBuoy, label: "Ayuda y Soporte", enabled: systemSettings.support_module_enabled !== false },
+                  { icon: Settings, label: "Configuración", enabled: systemSettings.settings_module_enabled !== false },
+                ]
+                  .filter((item) => item.enabled)
+                  .map((item, i) => (
                   <button
                     key={i}
                     onClick={() => {
@@ -5252,7 +5272,7 @@ export function CustomerView() {
         )}
 
         {/* VISTA INDEPENDIENTE DE ENTREGAS (ENVÍOS DE PAQUETES Y MENSAJERÍA) */}
-        {mode === "delivery" && (
+        {mode === "delivery" && systemSettings.delivery_module_enabled !== false && (
           <EntregasView
             isDarkMode={isDarkMode}
             onOpenMenu={() => setDrawerOpen(true)}
@@ -5286,7 +5306,7 @@ export function CustomerView() {
         )}
 
         {/* BOTÓN REDONDO DE RACHA: SOLO APARECE EN EL MAPA (MODE === "RIDE") */}
-        {mode === "ride" && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
+        {mode === "ride" && systemSettings.points_module_enabled !== false && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
           <FloatingStreakBadge
             isDarkMode={isDarkMode}
             onIgnited={() => showToast("🔥 ¡Racha de pedidos encendida! +1 día consecutivo")}

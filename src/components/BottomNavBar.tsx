@@ -81,45 +81,59 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
   const entregasBadgeCount = packageBadge !== undefined ? packageBadge : (hasActivePackageDelivery ? 1 : 0);
 
   const navItems = useMemo(
-    () => [
-      {
-        id: 'motos' as NavTab,
-        label: 'Vehículos',
-        icon: CarTaxiFront,
-        isActive: isMotosActive,
-        badgeCount: motosBadgeCount,
-        hasDot: motosBadgeCount > 0 || hasActiveRide,
-        dotLabel: 'Viaje activo',
-      },
-      {
-        id: 'comida' as NavTab,
-        label: 'Comida',
-        icon: Utensils,
-        isActive: isComidaActive,
-        badgeCount: comidaBadgeCount,
-        hasDot: comidaBadgeCount > 0 || hasActiveDelivery,
-        dotLabel: 'Pedido activo',
-      },
-      {
-        id: 'carros' as NavTab,
-        label: 'Carros',
-        icon: Car,
-        isActive: isCarrosActive,
-        badgeCount: carrosBadgeCount,
-        hasDot: carrosBadgeCount > 0,
-        dotLabel: 'Viajes programados',
-      },
-      {
-        id: 'entregas' as NavTab,
-        label: 'Envíos',
-        icon: Package,
-        isActive: isEntregasActive,
-        badgeCount: entregasBadgeCount,
-        hasDot: entregasBadgeCount > 0 || hasActivePackageDelivery,
-        dotLabel: 'Envío activo',
-      },
-    ],
+    () => {
+      const items = [];
+      if (motocarroEnabled !== false) {
+        items.push({
+          id: 'motos' as NavTab,
+          label: 'Vehículos',
+          icon: CarTaxiFront,
+          isActive: isMotosActive,
+          badgeCount: motosBadgeCount,
+          hasDot: motosBadgeCount > 0 || hasActiveRide,
+          dotLabel: 'Viaje activo',
+        });
+      }
+      if (foodEnabled !== false) {
+        items.push({
+          id: 'comida' as NavTab,
+          label: 'Comida',
+          icon: Utensils,
+          isActive: isComidaActive,
+          badgeCount: comidaBadgeCount,
+          hasDot: comidaBadgeCount > 0 || hasActiveDelivery,
+          dotLabel: 'Pedido activo',
+        });
+      }
+      if (carsEnabled !== false) {
+        items.push({
+          id: 'carros' as NavTab,
+          label: 'Carros',
+          icon: Car,
+          isActive: isCarrosActive,
+          badgeCount: carrosBadgeCount,
+          hasDot: carrosBadgeCount > 0,
+          dotLabel: 'Viajes programados',
+        });
+      }
+      if (deliveryEnabled !== false) {
+        items.push({
+          id: 'entregas' as NavTab,
+          label: 'Envíos',
+          icon: Package,
+          isActive: isEntregasActive,
+          badgeCount: entregasBadgeCount,
+          hasDot: entregasBadgeCount > 0 || hasActivePackageDelivery,
+          dotLabel: 'Envío activo',
+        });
+      }
+      return items;
+    },
     [
+      motocarroEnabled,
+      foodEnabled,
+      carsEnabled,
+      deliveryEnabled,
       isMotosActive,
       isComidaActive,
       isCarrosActive,
