@@ -357,7 +357,10 @@ export const RestaurantDetailView: React.FC<{
             </span>
 
             {merchant.promo && (
-              <span className="text-[10px] font-black bg-amber-500 text-slate-950 px-2.5 py-0.5 rounded-full shadow-md">
+              <span
+                className="text-[10px] font-black text-slate-950 px-2.5 py-0.5 rounded-full shadow-md"
+                style={{ backgroundColor: merchant.accent_color || '#F59E0B' }}
+              >
                 {merchant.promo}
               </span>
             )}

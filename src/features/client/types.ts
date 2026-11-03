@@ -43,6 +43,7 @@ export interface Merchant {
   price: number;
   img: string;
   promo?: string;
+  accent_color?: string;
   isOpen?: boolean;
   openingHours?: {
     open: number;

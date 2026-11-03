@@ -368,6 +368,7 @@ export function CustomerView() {
           price: Number(r.min_price) || 15000,
           img: (r.image_url || "").replace(/[\r\n\s]+/g, ""),
           promo: r.promo_text || undefined,
+          accent_color: r.accent_color || "#10B981",
           menu: [],
         }));
         setMerchants(cleanRestaurants);

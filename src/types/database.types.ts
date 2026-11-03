@@ -55,6 +55,7 @@ export interface Restaurant {
   image_url: string;
   promo_text?: string;
   is_featured?: boolean;
+  accent_color?: string;
 }
 
 export interface Product {
