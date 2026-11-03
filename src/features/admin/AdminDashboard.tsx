@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
-import { adminService, DEFAULT_SETTINGS } from "../../lib/adminService";
+import { adminService, DEFAULT_SETTINGS, DEFAULT_RESTAURANT_CATEGORIES } from "../../lib/adminService";
 import type {
   SystemSettings,
   Guild,
@@ -53,6 +53,7 @@ import {
   Upload,
   Link2,
   ExternalLink,
+  Tag,
   Edit3,
   ArrowLeft,
   Eye,
@@ -105,6 +106,14 @@ const DISH_PHOTO_PRESETS = [
   { label: "Bebida Refrescante", url: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=70" },
 ];
 
+const FALLBACK_FOOD_IMG = "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=70";
+
+const cleanImg = (url: string | null | undefined): string => {
+  if (!url) return FALLBACK_FOOD_IMG;
+  const cleaned = url.replace(/[\r\n\s]+/g, "");
+  return cleaned || FALLBACK_FOOD_IMG;
+};
+
 export const AdminDashboard: React.FC = () => {
   const { user, profile, signOut } = useAuth();
 
@@ -134,6 +143,10 @@ export const AdminDashboard: React.FC = () => {
   const [editingBanner, setEditingBanner] = useState<Partial<Banner> | null>(null);
   const [savedBannerSuccess, setSavedBannerSuccess] = useState<Banner | null>(null);
 
+  const [categories, setCategories] = useState<Array<{ id: string; label: string }>>(DEFAULT_RESTAURANT_CATEGORIES);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
   const [restaurantModalOpen, setRestaurantModalOpen] = useState(false);
   const [editingRestaurant, setEditingRestaurant] = useState<Partial<Restaurant> | null>(null);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<string | null>(null);
@@ -227,6 +240,7 @@ export const AdminDashboard: React.FC = () => {
         pr,
         u,
         m,
+        cats,
         health,
       ] = await Promise.all([
         adminService.getSettings(),
@@ -237,6 +251,7 @@ export const AdminDashboard: React.FC = () => {
         adminService.getPromotions(),
         adminService.getUsers(),
         adminService.getMetrics(),
+        adminService.getCategories(),
         adminService.checkTablesHealth(),
       ]);
 
@@ -249,6 +264,7 @@ export const AdminDashboard: React.FC = () => {
       setUsersList(u);
       setMetrics(m);
       setDbHealth(health);
+      if (cats) setCategories(cats);
     } catch (e) {
       console.error("Error cargando datos de administración:", e);
     } finally {
@@ -1278,53 +1294,46 @@ export const AdminDashboard: React.FC = () => {
 
           return (
             <div className="space-y-6">
-              {/* BANNER / CONTROL DEL ENLACE DE REGISTRO PÚBLICO */}
-              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-2xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              {/* ENLACES RESTAURANTES */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
                     <Link2 className="w-5 h-5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-black text-slate-900 tracking-tight">Enlace Público de Afiliación de Restaurantes</h4>
-                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
-                        isRegActive ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200"
-                      }`}>
-                        {isRegActive ? "ENLACE ACTIVO" : "ENLACE DESACTIVADO"}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      Comparte este enlace a nuevos comercios para que ingresen sus datos y registren su carta directamente.
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-sm font-black text-slate-900 tracking-tight">Enlaces Restaurantes</h4>
+                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                      isRegActive ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}>
+                      {isRegActive ? "ACTIVO" : "DESACTIVADO"}
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-                  {/* Switch para Activar / Desactivar link */}
+                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(registrationUrl);
+                      setCopyLinkSuccess(true);
+                      showToast("¡Enlace copiado!");
+                      setTimeout(() => setCopyLinkSuccess(false), 2000);
+                    }}
+                    className="tap flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    {copyLinkSuccess ? <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[3]" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copyLinkSuccess ? "¡Copiado!" : "Copiar Enlace"}</span>
+                  </button>
+
                   <button
                     onClick={() => handleToggleSetting("restaurant_registration_enabled", !isRegActive)}
-                    className={`tap px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition-all cursor-pointer ${
+                    className={`tap flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                       isRegActive
                         ? "bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100"
                         : "bg-slate-100 border-slate-300 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    <span className={`w-2.5 h-2.5 rounded-full ${isRegActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+                    <span className={`w-2 h-2 rounded-full ${isRegActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
                     <span>{isRegActive ? "Desactivar Enlace" : "Activar Enlace"}</span>
-                  </button>
-
-                  {/* Botón Copiar Link */}
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(registrationUrl);
-                      setCopyLinkSuccess(true);
-                      showToast("¡Enlace de registro copiado al portapapeles!");
-                      setTimeout(() => setCopyLinkSuccess(false), 2500);
-                    }}
-                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    {copyLinkSuccess ? <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[3]" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copyLinkSuccess ? "¡Copiado!" : "Copiar Enlace"}</span>
                   </button>
                 </div>
               </div>
@@ -1338,26 +1347,36 @@ export const AdminDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                <button
-                  onClick={() => {
-                    setEditingRestaurant({
-                      name: "",
-                      kind: "Hamburguesas gourmet & papas",
-                      category: "comida_rapida",
-                      rating: 5.0,
-                      delivery_time: "20-30",
-                      delivery_fee: 0,
-                      min_price: 15000,
-                      image_url: RESTAURANT_PHOTO_PRESETS[0].url,
-                      is_featured: true,
-                    });
-                    setRestaurantModalOpen(true);
-                  }}
-                  className="tap px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md"
-                >
-                  <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>Crear Restaurante</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setCategoryModalOpen(true)}
+                    className="tap px-3.5 py-2.5 rounded-2xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Tag className="w-4 h-4 text-emerald-600" />
+                    <span>Crear Categoría</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setEditingRestaurant({
+                        name: "",
+                        kind: "Hamburguesas gourmet & papas",
+                        category: categories[0]?.id || "comida_rapida",
+                        rating: 5.0,
+                        delivery_time: "20-30",
+                        delivery_fee: 0,
+                        min_price: 15000,
+                        image_url: RESTAURANT_PHOTO_PRESETS[0].url,
+                        is_featured: true,
+                      });
+                      setRestaurantModalOpen(true);
+                    }}
+                    className="tap px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                  >
+                    <Plus className="w-4 h-4 stroke-[3]" />
+                    <span>Crear Restaurante</span>
+                  </button>
+                </div>
               </div>
 
               {/* WORKSPACE FLEX MASTER-DETAIL */}
@@ -1378,15 +1397,17 @@ export const AdminDashboard: React.FC = () => {
 
                     {/* Filtros por Categoría */}
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                      {[
-                        { id: "all", label: "Todos" },
-                        { id: "comida_rapida", label: "Rápida" },
-                        { id: "gourmet", label: "Gourmet" },
-                        { id: "tradicional", label: "Tradicional" },
-                        { id: "postres_bebidas", label: "Postres" },
-                        { id: "saludable", label: "Saludable" },
-                        { id: "tiendas", label: "Tiendas" },
-                      ].map((cat) => (
+                      <button
+                        onClick={() => setRestaurantCategoryFilter("all")}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-colors ${
+                          restaurantCategoryFilter === "all"
+                            ? "bg-slate-900 text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        Todos ({restaurants.length})
+                      </button>
+                      {categories.map((cat) => (
                         <button
                           key={cat.id}
                           onClick={() => setRestaurantCategoryFilter(cat.id)}
@@ -1399,6 +1420,14 @@ export const AdminDashboard: React.FC = () => {
                           {cat.label}
                         </button>
                       ))}
+                      <button
+                        onClick={() => setCategoryModalOpen(true)}
+                        className="px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 flex items-center gap-1 cursor-pointer"
+                        title="Gestionar Categorías"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Categoría</span>
+                      </button>
                     </div>
                   </div>
 
@@ -1424,7 +1453,7 @@ export const AdminDashboard: React.FC = () => {
                             }`}
                           >
                             <div className="w-20 h-20 rounded-2xl bg-slate-100 overflow-hidden shrink-0 relative border border-slate-200">
-                              <img src={r.image_url} alt={r.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                              <img src={cleanImg(r.image_url)} alt={r.name} onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_FOOD_IMG; }} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                               <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-black">
                                 ★ {r.rating}
                               </span>
@@ -1470,7 +1499,7 @@ export const AdminDashboard: React.FC = () => {
                       {/* Portada del Restaurante Abierto */}
                       <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xs">
                         <div className="relative h-44 w-full bg-slate-200">
-                          <img src={selectedRestaurant.image_url} alt={selectedRestaurant.name} className="w-full h-full object-cover" />
+                          <img src={cleanImg(selectedRestaurant.image_url)} alt={selectedRestaurant.name} onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_FOOD_IMG; }} className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-black/30 to-transparent" />
                           
                           <div className="absolute top-4 left-4">
@@ -1604,7 +1633,7 @@ export const AdminDashboard: React.FC = () => {
                               <div key={dish.id} className="rounded-2xl border border-slate-200 bg-white overflow-hidden p-3 flex flex-col justify-between group shadow-2xs hover:shadow-sm transition-all">
                                 <div className="space-y-2.5">
                                   <div className="relative h-32 w-full rounded-xl overflow-hidden bg-slate-100">
-                                    <img src={dish.image_url} alt={dish.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                                    <img src={cleanImg(dish.image_url)} alt={dish.name} onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_FOOD_IMG; }} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                                     <span className="absolute top-2 right-2 px-2 py-0.5 rounded-lg bg-slate-950/80 backdrop-blur-xs text-emerald-400 text-xs font-black">
                                       ${dish.price.toLocaleString("es-CO")}
                                     </span>
@@ -2790,7 +2819,7 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
       </AnimatePresence>
 
       {/* ============================================================== */}
-      {/* MODAL CREAR / EDITAR RESTAURANTE                               */}
+      {/* MODAL CREAR / EDITAR RESTAURANTE (OPTIMIZADO GPU SIN LAG)       */}
       {/* ============================================================== */}
       <AnimatePresence>
         {restaurantModalOpen && editingRestaurant && (
@@ -2799,150 +2828,191 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
               onClick={() => setRestaurantModalOpen(false)}
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+              className="fixed inset-0 bg-slate-950/70 cursor-pointer z-0"
             />
             <motion.div
-              initial={{ y: "100%", opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", damping: 28, stiffness: 300, mass: 0.8 }}
-              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10"
+              initial={{ opacity: 0, y: 15, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 15, scale: 0.98 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              style={{ willChange: "transform, opacity", transform: "translateZ(0)" }}
+              className="relative w-full max-w-md bg-white border border-slate-200 rounded-t-[32px] sm:rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto z-10 transform-gpu"
             >
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto sm:hidden -mt-1 mb-2" />
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h4 className="text-base font-black text-slate-900">
-                {editingRestaurant.id ? "Editar Comercio" : "Agregar Nuevo Comercio"}
-              </h4>
-              <button
-                onClick={() => setRestaurantModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Nombre del Restaurante / Comercio
-                </label>
-                <input
-                  type="text"
-                  value={editingRestaurant.name || ""}
-                  onChange={(e) =>
-                    setEditingRestaurant((prev) => ({ ...prev, name: e.target.value }))
-                  }
-                  placeholder="Ej: Brasas & Sabor"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
-                />
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h4 className="text-base font-black text-slate-900">
+                  {editingRestaurant.id ? "Editar Comercio" : "Agregar Nuevo Comercio"}
+                </h4>
+                <button
+                  onClick={() => setRestaurantModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Especialidad / Tipo de Comida
-                </label>
-                <input
-                  type="text"
-                  value={editingRestaurant.kind || ""}
-                  onChange={(e) =>
-                    setEditingRestaurant((prev) => ({ ...prev, kind: e.target.value }))
-                  }
-                  placeholder="Ej: Parrilla & Cortes de Carne"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Categoría
-                  </label>
-                  <select
-                    value={editingRestaurant.category || "comida_rapida"}
-                    onChange={(e) =>
-                      setEditingRestaurant((prev) => ({
-                        ...prev,
-                        category: e.target.value as any,
-                      }))
-                    }
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
-                  >
-                    <option value="comida_rapida">Comida rápida</option>
-                    <option value="gourmet">Gourmet</option>
-                    <option value="tradicional">Tradicional</option>
-                    <option value="postres_bebidas">Postres y bebidas</option>
-                    <option value="saludable">Saludable</option>
-                    <option value="tiendas">Tiendas</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Tiempo de Entrega
+                    Nombre del Restaurante / Comercio
                   </label>
                   <input
                     type="text"
-                    value={editingRestaurant.delivery_time || "25-35"}
+                    value={editingRestaurant.name || ""}
                     onChange={(e) =>
-                      setEditingRestaurant((prev) => ({
-                        ...prev,
-                        delivery_time: e.target.value,
-                      }))
+                      setEditingRestaurant((prev) => ({ ...prev, name: e.target.value }))
                     }
+                    placeholder="Ej: Brasas & Sabor"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  URL de la Foto / Fachada
-                </label>
-                <input
-                  type="text"
-                  value={editingRestaurant.image_url || ""}
-                  onChange={(e) =>
-                    setEditingRestaurant((prev) => ({
-                      ...prev,
-                      image_url: e.target.value,
-                    }))
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                onClick={() => setRestaurantModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={async () => {
-                  if (!editingRestaurant.name) {
-                    alert("Ingresa el nombre del restaurante");
-                    return;
-                  }
-                  const saved = await adminService.saveRestaurant(editingRestaurant);
-                  setRestaurants((prev) => {
-                    const idx = prev.findIndex((r) => r.id === saved.id);
-                    if (idx !== -1) {
-                      const updated = [...prev];
-                      updated[idx] = saved;
-                      return updated;
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Especialidad / Tipo de Comida
+                  </label>
+                  <input
+                    type="text"
+                    value={editingRestaurant.kind || ""}
+                    onChange={(e) =>
+                      setEditingRestaurant((prev) => ({ ...prev, kind: e.target.value }))
                     }
-                    return [...prev, saved];
-                  });
-                  setRestaurantModalOpen(false);
-                  showToast("Restaurante guardado con éxito");
-                }}
-                className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
-              >
-                Guardar Restaurante
-              </button>
-            </div>
+                    placeholder="Ej: Parrilla & Cortes de Carne"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Categoría
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setCategoryModalOpen(true)}
+                        className="text-[10px] text-emerald-600 font-bold hover:underline cursor-pointer"
+                      >
+                        + Nueva
+                      </button>
+                    </div>
+                    <select
+                      value={editingRestaurant.category || categories[0]?.id || "comida_rapida"}
+                      onChange={(e) =>
+                        setEditingRestaurant((prev) => ({
+                          ...prev,
+                          category: e.target.value as any,
+                        }))
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Tiempo de Entrega
+                    </label>
+                    <input
+                      type="text"
+                      value={editingRestaurant.delivery_time || "25-35"}
+                      onChange={(e) =>
+                        setEditingRestaurant((prev) => ({
+                          ...prev,
+                          delivery_time: e.target.value,
+                        }))
+                      }
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    URL de la Foto / Fachada (o elige un preset)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingRestaurant.image_url || ""}
+                    onChange={(e) =>
+                      setEditingRestaurant((prev) => ({
+                        ...prev,
+                        image_url: e.target.value,
+                      }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none font-mono mb-2"
+                  />
+
+                  <div className="grid grid-cols-4 gap-1.5 mb-2">
+                    {RESTAURANT_PHOTO_PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() =>
+                          setEditingRestaurant((prev) => ({ ...prev, image_url: p.url }))
+                        }
+                        className={"text-[10px] p-1.5 rounded-lg border text-center truncate cursor-pointer " + (
+                          editingRestaurant.image_url === p.url
+                            ? "border-emerald-500 bg-emerald-50 font-bold text-emerald-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                        )}
+                        title={p.label}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {editingRestaurant.image_url && (
+                    <div className="relative h-24 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                      <img
+                        src={cleanImg(editingRestaurant.image_url)}
+                        alt="Vista previa"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_FOOD_IMG; }}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  onClick={() => setRestaurantModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl cursor-pointer hover:bg-slate-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!editingRestaurant.name) {
+                      alert("Ingresa el nombre del restaurante");
+                      return;
+                    }
+                    const saved = await adminService.saveRestaurant(editingRestaurant);
+                    setRestaurants((prev) => {
+                      const idx = prev.findIndex((r) => r.id === saved.id);
+                      if (idx !== -1) {
+                        const updated = [...prev];
+                        updated[idx] = saved;
+                        return updated;
+                      }
+                      return [...prev, saved];
+                    });
+                    setRestaurantModalOpen(false);
+                    showToast("Restaurante guardado con éxito");
+                  }}
+                  className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black cursor-pointer shadow-sm"
+                >
+                  Guardar Restaurante
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
@@ -3117,7 +3187,7 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setProductModalOpen(false)}
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs cursor-pointer z-0"
+              className="fixed inset-0 bg-slate-950/70 cursor-pointer z-0"
             />
             <motion.div
               initial={{ y: "100%", opacity: 0 }}
@@ -3192,18 +3262,17 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
                       Categoría
                     </label>
                     <select
-                      value={editingProduct.category || "comida_rapida"}
+                      value={editingProduct.category || categories[0]?.id || "comida_rapida"}
                       onChange={(e) =>
                         setEditingProduct((prev) => ({ ...prev, category: e.target.value as any }))
                       }
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
                     >
-                      <option value="comida_rapida">Comida rápida</option>
-                      <option value="gourmet">Gourmet</option>
-                      <option value="tradicional">Tradicional</option>
-                      <option value="postres_bebidas">Postres y bebidas</option>
-                      <option value="saludable">Saludable</option>
-                      <option value="tiendas">Tiendas</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

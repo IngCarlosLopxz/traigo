@@ -118,6 +118,22 @@ export function CustomerView() {
   const [mode, setMode] = useState<Mode>("ride");
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => adminService.getLocalSettings());
 
+  const dynamicFoodFilterTypes = useMemo(() => {
+    const custom = Array.isArray(systemSettings?.restaurant_categories) ? systemSettings.restaurant_categories : [];
+    const base = [...FOOD_FILTER_TYPES];
+    custom.forEach((c: any) => {
+      if (!base.some((b) => b.id === c.id)) {
+        const guardadasIdx = base.findIndex((b) => b.id === "guardadas");
+        if (guardadasIdx !== -1) {
+          base.splice(guardadasIdx, 0, { id: c.id, label: c.label });
+        } else {
+          base.push({ id: c.id, label: c.label });
+        }
+      }
+    });
+    return base;
+  }, [systemSettings?.restaurant_categories]);
+
   useEffect(() => {
     adminService.getSettings().then((s) => {
       if (s) setSystemSettings(s);
@@ -3050,7 +3066,7 @@ export function CustomerView() {
                     {/* Filtros superiores: Permite seleccionar entre Tiendas, Todas las comidas y demás categorías (sin emojis) */}
                     <div>
                       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-                        {FOOD_FILTER_TYPES.map((cat) => {
+                        {dynamicFoodFilterTypes.map((cat) => {
                           const on = selectedFoodType === cat.id;
                           return (
                             <button

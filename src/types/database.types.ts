@@ -47,7 +47,7 @@ export interface Restaurant {
   id: string;
   name: string;
   kind: string;
-  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas" | string;
   rating: number;
   delivery_time: string;
   delivery_fee: number;
@@ -65,7 +65,7 @@ export interface Product {
   description: string;
   price: number;
   image_url: string;
-  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas";
+  category: "comida_rapida" | "gourmet" | "tradicional" | "postres_bebidas" | "saludable" | "tiendas" | string;
   is_trending?: boolean;
   is_bestseller?: boolean;
   likes_count: number;
@@ -131,6 +131,7 @@ export interface SystemSettings {
   persons_module_enabled?: boolean;
   guilds_module_enabled?: boolean;
   restaurant_registration_enabled?: boolean;
+  restaurant_categories?: Array<{ id: string; label: string }> | null;
   restaurant_registration_token?: string;
   points_per_thousand_cop: number;
   point_exchange_value_cop: number;

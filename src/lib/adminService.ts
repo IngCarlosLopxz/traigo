@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   persons_module_enabled: true,
   guilds_module_enabled: true,
   restaurant_registration_enabled: true,
+  restaurant_categories: [],
   restaurant_registration_token: "registro-restaurante-traigo",
   points_per_thousand_cop: 10,
   point_exchange_value_cop: 10,
@@ -138,6 +139,20 @@ function setLocal<T>(key: string, data: T) {
   } catch (e) {
     console.warn("Error guardando en localStorage:", e);
   }
+}
+
+export const DEFAULT_RESTAURANT_CATEGORIES = [
+  { id: "comida_rapida", label: "Comida rápida" },
+  { id: "gourmet", label: "Gourmet" },
+  { id: "tradicional", label: "Tradicional" },
+  { id: "postres_bebidas", label: "Postres y bebidas" },
+  { id: "saludable", label: "Saludable" },
+  { id: "tiendas", label: "Tiendas y supermercados" },
+];
+
+function sanitizeUrl(url?: string | null): string {
+  if (!url) return "";
+  return url.replace(/[\r\n\s]+/g, "");
 }
 
 export const adminService = {
@@ -408,11 +423,50 @@ export const adminService = {
   // ----------------------------------------------------------------------------
   // 4. RESTAURANTES Y PLATOS
   // ----------------------------------------------------------------------------
+  async getCategories(): Promise<Array<{ id: string; label: string }>> {
+    const settings = await this.getSettings();
+    const custom = Array.isArray(settings.restaurant_categories) ? settings.restaurant_categories : [];
+    const map = new Map<string, { id: string; label: string }>();
+    DEFAULT_RESTAURANT_CATEGORIES.forEach((c) => map.set(c.id, c));
+    custom.forEach((c) => map.set(c.id, c));
+    return Array.from(map.values());
+  },
+
+  async addCategory(name: string): Promise<Array<{ id: string; label: string }>> {
+    const cleanName = name.trim();
+    if (!cleanName) return this.getCategories();
+    const id = cleanName
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "cat_" + Date.now();
+    const settings = await this.getSettings();
+    const currentCustom = Array.isArray(settings.restaurant_categories) ? settings.restaurant_categories : [];
+    const exists = currentCustom.some((c) => c.id === id);
+    if (!exists) {
+      const updated = [...currentCustom, { id, label: cleanName }];
+      await this.updateSettings({ restaurant_categories: updated });
+    }
+    return this.getCategories();
+  },
+
+  async deleteCategory(id: string): Promise<Array<{ id: string; label: string }>> {
+    const settings = await this.getSettings();
+    const currentCustom = Array.isArray(settings.restaurant_categories) ? settings.restaurant_categories : [];
+    const updated = currentCustom.filter((c) => c.id !== id);
+    await this.updateSettings({ restaurant_categories: updated });
+    return this.getCategories();
+  },
+
   async getRestaurants(): Promise<Restaurant[]> {
     try {
       const { data, error } = await supabase.from("restaurants").select("*");
       if (!error && data && data.length > 0) {
-        return data as Restaurant[];
+        return data.map((r: any) => ({
+          ...r,
+          image_url: sanitizeUrl(r.image_url),
+        })) as Restaurant[];
       }
     } catch {}
     return getLocal("restaurants_cache", []);
