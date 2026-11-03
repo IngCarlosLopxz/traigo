@@ -18,6 +18,8 @@ import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { AlertService } from "../../lib/alertService";
 import { BottomNavBar, type NavTab } from "../../components/BottomNavBar";
+import { adminService } from "../../lib/adminService";
+import type { SystemSettings } from "../../types/database.types";
 import { DomiciliosView } from "../../components/DomiciliosView";
 import { CarrosView } from "../../components/CarrosView";
 import { EntregasView } from "../../components/EntregasView";
@@ -113,6 +115,31 @@ const MAP_STYLE_LIGHT = "https://basemaps.cartocdn.com/gl/voyager-gl-style/style
 export function CustomerView() {
   const { user, profile, signOut, updateProfile } = useAuth();
   const [mode, setMode] = useState<Mode>("ride");
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => adminService.getLocalSettings());
+
+  useEffect(() => {
+    adminService.getSettings().then((s) => {
+      if (s) setSystemSettings(s);
+    });
+    const unsubscribe = adminService.subscribeToSettings((s) => {
+      if (s) setSystemSettings(s);
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode === "cars" && systemSettings.cars_module_enabled === false) {
+      if (systemSettings.motocarro_module_enabled !== false) {
+        setMode("ride");
+      } else if (systemSettings.food_module_enabled !== false) {
+        setMode("food");
+      } else if (systemSettings.delivery_module_enabled !== false) {
+        setMode("delivery");
+      }
+    }
+  }, [mode, systemSettings.cars_module_enabled, systemSettings.motocarro_module_enabled, systemSettings.food_module_enabled, systemSettings.delivery_module_enabled]);
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [rideVehicle, setRideVehicle] = useState<"moto" | "carro">("moto");
   const [isSelectingPax, setIsSelectingPax] = useState<boolean>(false);
@@ -5216,7 +5243,7 @@ export function CustomerView() {
         )}
 
         {/* VISTA INDEPENDIENTE DE CARROS (AGENDA DE VIAJES Y RUTAS LARGAS) */}
-        {mode === "cars" && (
+        {mode === "cars" && systemSettings.cars_module_enabled !== false && (
           <CarrosView
             isDarkMode={isDarkMode}
             onOpenMenu={() => setDrawerOpen(true)}
@@ -5251,6 +5278,10 @@ export function CustomerView() {
             hasActiveRide={confirmState === "done"}
             hasActiveDelivery={!!activeFoodOrder}
             isDarkMode={isDarkMode}
+            motocarroEnabled={systemSettings.motocarro_module_enabled !== false}
+            foodEnabled={systemSettings.food_module_enabled !== false}
+            carsEnabled={systemSettings.cars_module_enabled !== false}
+            deliveryEnabled={systemSettings.delivery_module_enabled !== false}
           />
         )}
 

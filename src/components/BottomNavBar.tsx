@@ -16,6 +16,10 @@ export interface BottomNavBarProps {
   carsBadge?: number;
   packageBadge?: number;
   isDarkMode?: boolean;
+  motocarroEnabled?: boolean;
+  foodEnabled?: boolean;
+  carsEnabled?: boolean;
+  deliveryEnabled?: boolean;
 }
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
@@ -29,6 +33,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
   carsBadge,
   packageBadge,
   isDarkMode,
+  motocarroEnabled = true,
+  foodEnabled = true,
+  carsEnabled = true,
+  deliveryEnabled = true,
 }) => {
   // Estado interno para interactividad independiente (Motos activa por defecto)
   const [internalTab, setInternalTab] = useState<NavTab>('motos');
@@ -125,6 +133,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
       hasActivePackageDelivery,
     ]
   );
+
+  if (navItems.length === 0) return null;
 
   return (
     <nav

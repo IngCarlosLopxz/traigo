@@ -141,6 +141,46 @@ function setLocal<T>(key: string, data: T) {
 }
 
 export const adminService = {
+  getLocalSettings(): SystemSettings {
+    return getLocal("system_settings", DEFAULT_SETTINGS);
+  },
+
+  subscribeToSettings(callback: (settings: SystemSettings) => void): () => void {
+    const channel = supabase
+      .channel("system_settings_realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "system_settings" },
+        (payload) => {
+          if (payload.new && typeof payload.new === "object") {
+            const updated = { ...DEFAULT_SETTINGS, ...payload.new } as SystemSettings;
+            setLocal("system_settings", updated);
+            callback(updated);
+          }
+        }
+      )
+      .subscribe();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "traigo_system_settings" && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          callback({ ...DEFAULT_SETTINGS, ...parsed });
+        } catch {}
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", handleStorage);
+    }
+
+    return () => {
+      supabase.removeChannel(channel);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("storage", handleStorage);
+      }
+    };
+  },
+
   async getSettings(): Promise<SystemSettings> {
     try {
       const { data, error } = await supabase
@@ -150,8 +190,9 @@ export const adminService = {
         .maybeSingle();
 
       if (!error && data) {
-        setLocal("system_settings", data);
-        return data as SystemSettings;
+        const merged = { ...DEFAULT_SETTINGS, ...data };
+        setLocal("system_settings", merged);
+        return merged as SystemSettings;
       }
     } catch (e) {
       console.warn("Supabase system_settings no disponible, usando fallback local:", e);
