@@ -84,7 +84,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
 
   return (
     <>
-      {/* Efecto blur esmerilado suave sin efecto lupa y con desvanecimiento difuminado hacia arriba */}
+      {/* Efecto blur igualado a la altura de la barra de navegación, con menor tonalidad y oculto en modo horizontal/expandido */}
       <div
         aria-hidden="true"
         style={{
@@ -92,17 +92,17 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
           right: 0,
           bottom: 0,
           width: '100vw',
-          height: '70px',
+          height: '92px',
           zIndex: 49,
           background: isDark
-            ? 'rgba(15, 23, 42, 0.35)'
-            : 'rgba(255, 255, 255, 0.35)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 30%, black 65%, black 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 30%, black 65%, black 100%)',
+            ? 'rgba(15, 23, 42, 0.15)'
+            : 'rgba(255, 255, 255, 0.15)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.4) 18%, black 45%, black 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.4) 18%, black 45%, black 100%)',
         }}
-        className="fixed inset-x-0 bottom-0 pointer-events-none select-none transition-colors duration-200"
+        className="fixed inset-x-0 bottom-0 pointer-events-none select-none transition-colors duration-200 landscape:hidden md:hidden"
       />
       <nav
         role="tablist"
