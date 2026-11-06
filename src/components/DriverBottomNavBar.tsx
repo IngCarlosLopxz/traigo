@@ -84,19 +84,25 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
 
   return (
     <>
-      {/* Difuminado sutil estilo Telegram detrás de la mitad inferior de la barra hasta el borde inferior */}
+      {/* Difuminado de esquina a esquina desde la mitad de la barra hacia abajo */}
       <div
         aria-hidden="true"
         style={{
+          left: 0,
+          right: 0,
+          bottom: 0,
+          width: '100vw',
+          height: '74px',
+          zIndex: 49,
           background: isDark
-            ? 'linear-gradient(to bottom, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.45) 45%, rgba(15, 23, 42, 0.88) 100%)'
-            : 'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.45) 45%, rgba(255, 255, 255, 0.88) 100%)',
-          backdropFilter: 'blur(6px)',
-          WebkitBackdropFilter: 'blur(6px)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 45%, black 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 45%, black 100%)',
+            ? 'linear-gradient(to bottom, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.82) 38%, rgba(15, 23, 42, 0.98) 62%, #0f172a 100%)'
+            : 'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.82) 38%, rgba(255, 255, 255, 0.98) 62%, #ffffff 100%)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.85) 35%, black 60%, black 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.85) 35%, black 60%, black 100%)',
         }}
-        className="fixed inset-x-0 bottom-0 h-[58px] z-[48] pointer-events-none select-none transform-gpu transition-colors duration-200"
+        className="fixed inset-x-0 bottom-0 pointer-events-none select-none transform-gpu transition-colors duration-200"
       />
       <nav
         role="tablist"
