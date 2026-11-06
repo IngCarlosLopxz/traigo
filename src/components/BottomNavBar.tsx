@@ -152,7 +152,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
 
   return (
     <>
-      {/* Efecto blur esmerilado tipo Telegram de esquina a esquina desde la mitad de la barra hacia abajo */}
+      {/* Efecto blur esmerilado desde la mitad exacta de la barra de navegación (57px) hacia abajo de esquina a esquina */}
       <div
         aria-hidden="true"
         style={{
@@ -160,15 +160,15 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
           right: 0,
           bottom: 0,
           width: '100vw',
-          height: '74px',
+          height: '57px',
           zIndex: 49,
           background: isDark
-            ? 'rgba(15, 23, 42, 0.25)'
-            : 'rgba(255, 255, 255, 0.25)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 30%, black 70%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 30%, black 70%)',
+            ? 'rgba(15, 23, 42, 0.4)'
+            : 'rgba(255, 255, 255, 0.4)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, black 6px, black 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 6px, black 100%)',
         }}
         className="fixed inset-x-0 bottom-0 pointer-events-none select-none transform-gpu transition-colors duration-200"
       />
