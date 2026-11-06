@@ -83,17 +83,32 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
   );
 
   return (
-    <nav
-      role="tablist"
-      aria-label="Navegación del conductor"
-      style={{
-        transform: 'translate3d(-50%, 0, 0)',
-        willChange: 'transform',
-        backfaceVisibility: 'hidden',
-        WebkitBackfaceVisibility: 'hidden',
-      }}
-      className="fixed bottom-6 left-1/2 z-50 select-none pointer-events-auto transform-gpu"
-    >
+    <>
+      {/* Difuminado sutil estilo Telegram detrás de la mitad inferior de la barra hasta el borde inferior */}
+      <div
+        aria-hidden="true"
+        style={{
+          background: isDark
+            ? 'linear-gradient(to bottom, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.45) 45%, rgba(15, 23, 42, 0.88) 100%)'
+            : 'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.45) 45%, rgba(255, 255, 255, 0.88) 100%)',
+          backdropFilter: 'blur(6px)',
+          WebkitBackdropFilter: 'blur(6px)',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 45%, black 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 45%, black 100%)',
+        }}
+        className="fixed inset-x-0 bottom-0 h-[58px] z-[48] pointer-events-none select-none transform-gpu transition-colors duration-200"
+      />
+      <nav
+        role="tablist"
+        aria-label="Navegación del conductor"
+        style={{
+          transform: 'translate3d(-50%, 0, 0)',
+          willChange: 'transform',
+          backfaceVisibility: 'hidden',
+          WebkitBackfaceVisibility: 'hidden',
+        }}
+        className="fixed bottom-6 left-1/2 z-50 select-none pointer-events-auto transform-gpu"
+      >
       {/* Contenedor flotante tipo cápsula con soporte completo para modo claro y oscuro */}
       <div
         className={`w-[350px] max-w-[calc(100vw-32px)] border shadow-2xl rounded-full px-2 py-1.5 flex items-center justify-between gap-1 transition-colors duration-200 ${
@@ -179,7 +194,8 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
           );
         })}
       </div>
-    </nav>
+      </nav>
+    </>
   );
 });
 
