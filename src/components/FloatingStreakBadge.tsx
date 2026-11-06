@@ -22,16 +22,53 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [isIgniting, setIsIgniting] = useState<boolean>(false);
 
-  // Posición guardada para que el usuario pueda mover el fuego libremente por el mapa
+  // Función para garantizar que la posición no se salga nunca de los bordes visibles
+  const getSafePosition = (pos: { x: number; y: number }) => {
+    if (typeof window === 'undefined') return pos;
+    const maxX = Math.max(12, window.innerWidth - 64);
+    const maxY = Math.max(64, window.innerHeight - 130);
+    return {
+      x: Math.max(12, Math.min(maxX, pos.x)),
+      y: Math.max(64, Math.min(maxY, pos.y)),
+    };
+  };
+
+  // Posición guardada para que el usuario pueda mover el fuego libremente por el mapa sin salirse
   const [position, setPosition] = useState<{ x: number; y: number }>(() => {
+    let initial = { x: 16, y: 80 };
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('traigo_streak_badge_pos');
-        if (saved) return JSON.parse(saved);
+        if (saved) initial = JSON.parse(saved);
       } catch {}
+      return getSafePosition(initial);
     }
-    return { x: 16, y: 76 };
+    return initial;
   });
+
+  // Límites estrictos para que el drag no pueda traspasar la pantalla en ningún momento
+  const [constraints, setConstraints] = useState(() => ({
+    left: 12,
+    right: typeof window !== 'undefined' ? Math.max(12, window.innerWidth - 64) : 320,
+    top: 64,
+    bottom: typeof window !== 'undefined' ? Math.max(64, window.innerHeight - 130) : 600,
+  }));
+
+  useEffect(() => {
+    const handleResize = () => {
+      const bounds = {
+        left: 12,
+        right: Math.max(12, window.innerWidth - 64),
+        top: 64,
+        bottom: Math.max(64, window.innerHeight - 130),
+      };
+      setConstraints(bounds);
+      setPosition((prev) => getSafePosition(prev));
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const isDraggingRef = useRef<boolean>(false);
 
@@ -69,16 +106,16 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
     }, 2400);
   };
 
-  // Guardar posición al soltar el drag
+  // Guardar posición al soltar el drag con límites estrictos
   const handleDragEnd = (_: any, info: any) => {
     setTimeout(() => {
       isDraggingRef.current = false;
     }, 120);
 
-    const newPos = {
-      x: Math.max(10, Math.min(window.innerWidth - 65, position.x + info.offset.x)),
-      y: Math.max(50, Math.min(window.innerHeight - 130, position.y + info.offset.y)),
-    };
+    const newPos = getSafePosition({
+      x: position.x + info.offset.x,
+      y: position.y + info.offset.y,
+    });
     setPosition(newPos);
     try {
       localStorage.setItem('traigo_streak_badge_pos', JSON.stringify(newPos));
@@ -122,8 +159,9 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
       {/* BOTÓN FLOTANTE Y MOVIBLE: SOLO LA LLAMA Y EL NÚMERO (SIN FONDO NEGRO) */}
       <motion.div
         drag
+        dragConstraints={constraints}
         dragMomentum={false}
-        dragElastic={0.12}
+        dragElastic={0}
         onDragStart={() => {
           isDraggingRef.current = true;
         }}
