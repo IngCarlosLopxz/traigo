@@ -152,7 +152,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
 
   return (
     <>
-      {/* Difuminado de esquina a esquina desde la mitad de la barra hacia abajo */}
+      {/* Efecto blur esmerilado tipo Telegram de esquina a esquina desde la mitad de la barra hacia abajo */}
       <div
         aria-hidden="true"
         style={{
@@ -163,12 +163,12 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
           height: '74px',
           zIndex: 49,
           background: isDark
-            ? 'linear-gradient(to bottom, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.82) 38%, rgba(15, 23, 42, 0.98) 62%, #0f172a 100%)'
-            : 'linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.82) 38%, rgba(255, 255, 255, 0.98) 62%, #ffffff 100%)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.85) 35%, black 60%, black 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.85) 35%, black 60%, black 100%)',
+            ? 'rgba(15, 23, 42, 0.25)'
+            : 'rgba(255, 255, 255, 0.25)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 30%, black 70%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.6) 30%, black 70%)',
         }}
         className="fixed inset-x-0 bottom-0 pointer-events-none select-none transform-gpu transition-colors duration-200"
       />
