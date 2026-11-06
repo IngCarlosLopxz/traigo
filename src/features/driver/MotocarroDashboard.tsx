@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { getStreetRoute } from "../../lib/routingService";
 import { AlertService } from "../../lib/alertService";
+import { adminService } from "../../lib/adminService";
 import { DriverOfferModal } from "../../components/DriverOfferModal";
 import { DriverBottomNavBar } from "../../components/DriverBottomNavBar";
 import type { Order } from "../../types/database.types";
@@ -709,10 +710,12 @@ export const MotocarroDashboard: React.FC = () => {
 
   // Soporte WhatsApp
   const openSupportWhatsApp = () => {
+    const rawPhone = adminService.getLocalSettings()?.support_phone || "+57 318 159 8293";
+    const cleanPhone = rawPhone.replace(/\D/g, "");
     const text = encodeURIComponent(
       `¡Hola Soporte Traigo Conductor! Soy ${profile?.full_name || "Conductor"} (Placa: ${plate || "S/P"}). Necesito asistencia en carretera.`
     );
-    window.open(`https://wa.me/573001234567?text=${text}`, "_blank");
+    window.open(`https://wa.me/${cleanPhone}?text=${text}`, "_blank");
   };
 
   // 1. Geolocalización en tiempo real

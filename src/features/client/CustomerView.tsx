@@ -808,7 +808,8 @@ export function CustomerView() {
 
   // Soporte directo por WhatsApp
   const handleOpenWhatsApp = () => {
-    const phone = "573181598293";
+    const rawPhone = systemSettings?.support_phone || "+57 318 159 8293";
+    const phone = rawPhone.replace(/\D/g, "");
     const text = encodeURIComponent(
       `¡Hola Soporte Traigo! Mi nombre es ${profile?.full_name || "Cliente"} y necesito asistencia con mi cuenta.`
     );
@@ -3917,11 +3918,16 @@ export function CustomerView() {
                       </p>
 
                       <button
+                        type="button"
                         onClick={handleOpenWhatsApp}
-                        className="tap w-full h-12 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                        className="tap w-full min-h-[50px] py-2.5 px-4 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-3 shadow-md hover:shadow-lg cursor-pointer transition-all active:scale-[0.98]"
                       >
-                        <MessageCircle className="h-4 w-4" />
-                        <span>Abrir chat de WhatsApp (+57 318 159 8293)</span>
+                        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                          <MessageCircle className="h-4 w-4 text-white fill-white/20" />
+                        </div>
+                        <span className="text-center leading-tight">
+                          Abrir chat de WhatsApp ({systemSettings?.support_phone || "+57 318 159 8293"})
+                        </span>
                       </button>
                     </div>
 
@@ -3967,7 +3973,7 @@ export function CustomerView() {
                       </details>
                       <details className="cursor-pointer py-1.5">
                         <summary className="font-bold">10. ¿Cómo recibir atención de soporte?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Pulsa el botón 'Abrir chat de WhatsApp (+57 318 159 8293)' arriba para recibir asistencia en tiempo real con uno de nuestros agentes de soporte.</p>
+                        <p className="mt-1 text-[11px] text-slate-400">Pulsa el botón 'Abrir chat de WhatsApp' arriba para recibir asistencia en tiempo real con uno de nuestros agentes de soporte.</p>
                       </details>
                     </div>
                   </div>
