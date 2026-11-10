@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   trips_module_enabled: true,
   orders_module_enabled: true,
   promos_module_enabled: true,
+  chat_module_enabled: true,
   permissions_module_enabled: true,
   support_module_enabled: true,
   settings_module_enabled: true,

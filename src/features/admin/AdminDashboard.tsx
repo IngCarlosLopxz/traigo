@@ -48,6 +48,7 @@ import {
   History,
   Receipt,
   ShieldCheck,
+  MessageSquare,
   LifeBuoy,
   Settings as SettingsIcon,
   Upload,
@@ -332,7 +333,7 @@ export const AdminDashboard: React.FC = () => {
   // Definición centralizada de todos los módulos del sistema (Colores oficiales Traigo)
   const ALL_MODULES = [
     { id: "overview" as AdminTab, label: "Inicio / Dashboard", icon: LayoutDashboard },
-    { id: "modules" as AdminTab, label: "Módulos & KillSwitch", icon: Sliders },
+    { id: "modules" as AdminTab, label: "Módulos", icon: Sliders },
     { id: "guilds" as AdminTab, label: "Gestión de Gremios", icon: Award },
     { id: "restaurants" as AdminTab, label: "Comidas & Menú", icon: UtensilsCrossed },
     { id: "banners" as AdminTab, label: "Banners Carrusel", icon: ImageIcon },
@@ -478,7 +479,7 @@ export const AdminDashboard: React.FC = () => {
               {/* Título de sección de módulos */}
               <div className="mt-5 mb-1 px-1 flex items-center justify-between">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Módulos de Administración
+                  Módulos
                 </span>
                 <span className="text-[10px] font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full border border-brand-100">
                   {ALL_MODULES.length} Vistas
@@ -1091,6 +1092,12 @@ export const AdminDashboard: React.FC = () => {
                     name: "Promociones y Tiquetes de descuento",
                     icon: TicketPercent,
                     color: "bg-pink-50 border-pink-200/60 text-pink-600",
+                  },
+                  {
+                    key: "chat_module_enabled" as keyof SystemSettings,
+                    name: "Chat y Llamadas (Mensajería en tiempo real)",
+                    icon: MessageSquare,
+                    color: "bg-teal-50 border-teal-200/60 text-teal-600",
                   },
                   {
                     key: "permissions_module_enabled" as keyof SystemSettings,

@@ -969,6 +969,13 @@ export function CustomerView() {
   const [clientPushPerm, setClientPushPerm] = useState<boolean>(true);
   const [clientCameraPerm, setClientCameraPerm] = useState<boolean>(true);
   const [clientMicPerm, setClientMicPerm] = useState<boolean>(false);
+  const [clientChatPerm, setClientChatPerm] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("traigo_perm_chat") !== "false";
+    } catch {
+      return true;
+    }
+  });
 
   const requestClientLocationPerm = async () => {
     if (Capacitor.isNativePlatform()) {
@@ -2059,7 +2066,7 @@ export function CustomerView() {
             {/* BOTÓN DE MENSAJES Y LLAMADAS: POSICIONADO ABSOLUTO A LA DERECHA */}
             {mode === "ride" && (
               <AnimatePresence initial={false}>
-                {!messagesModalOpen && !isSelectingPax && confirmState !== "loading" && (
+                {!messagesModalOpen && !isSelectingPax && confirmState !== "loading" && systemSettings.chat_module_enabled !== false && clientChatPerm && (
                   <motion.div
                     initial={{ opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -4526,6 +4533,47 @@ export function CustomerView() {
                           <span
                             className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
                               clientMicPerm ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {/* Permiso de Chat y Mensajería */}
+                      <div className={`p-4 rounded-3xl flex items-center justify-between gap-3 shadow-2xs border ${
+                        isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200"
+                      }`}>
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2.5 rounded-2xl shrink-0 mt-0.5 ${
+                            isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"
+                          }`}>
+                            <MessageSquare className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className={`text-xs font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Chat y Llamadas</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
+                              Mensajería directa en tiempo real y llamadas de voz con el conductor de tu viaje.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !clientChatPerm;
+                            setClientChatPerm(next);
+                            try {
+                              localStorage.setItem("traigo_perm_chat", String(next));
+                            } catch {}
+                            showToast(next ? "✅ Chat y llamadas habilitados" : "⚠️ Chat y llamadas desactivados");
+                          }}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            clientChatPerm && systemSettings.chat_module_enabled !== false ? (isDarkMode ? "bg-emerald-500" : "bg-slate-900") : "bg-slate-300 dark:bg-slate-600"
+                          }`}
+                          role="switch"
+                          aria-checked={clientChatPerm && systemSettings.chat_module_enabled !== false}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                              clientChatPerm && systemSettings.chat_module_enabled !== false ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
                         </button>
