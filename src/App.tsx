@@ -37,7 +37,7 @@ export { FOOD_FILTER_TYPES } from "./features/client";
  *  - `src/features/admin/`       -> Consola central de administración
  */
 export default function App() {
-  const { user, profile, role, isLoading } = useAuth();
+  const { user, profile, role, isLoading, signOut } = useAuth();
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => adminService.getLocalSettings());
   const [adminWantsDashboard, setAdminWantsDashboard] = useState<boolean>(false);
   const [showAuthWhileMaintenance, setShowAuthWhileMaintenance] = useState<boolean>(false);
@@ -109,9 +109,20 @@ export default function App() {
   const isSystemMaintenance = systemSettings.app_active === false;
 
   if (isSystemMaintenance && !(isAdmin && adminWantsDashboard)) {
-    // Si no está autenticado y solicitó abrir el formulario para entrar como admin
-    if (!user && showAuthWhileMaintenance) {
-      return <AuthScreen />;
+    // Si solicitó abrir el formulario para identificarse como administrador
+    if (showAuthWhileMaintenance) {
+      return (
+        <div className="relative w-full h-full min-h-screen">
+          <button
+            type="button"
+            onClick={() => setShowAuthWhileMaintenance(false)}
+            className="fixed top-4 left-4 z-50 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1 shadow-md cursor-pointer transition-all active:scale-95"
+          >
+            ← Volver
+          </button>
+          <AuthScreen />
+        </div>
+      );
     }
 
     return (
@@ -119,7 +130,16 @@ export default function App() {
         message={systemSettings.maintenance_message}
         isAdmin={isAdmin}
         onOpenAdmin={() => setAdminWantsDashboard(true)}
-        onActivateSuccess={() => setAdminWantsDashboard(false)}
+        onOpenLogin={async () => {
+          if (user && !isAdmin) {
+            await signOut();
+          }
+          setShowAuthWhileMaintenance(true);
+        }}
+        onActivateSuccess={() => {
+          setShowAuthWhileMaintenance(false);
+          setAdminWantsDashboard(false);
+        }}
       />
     );
   }

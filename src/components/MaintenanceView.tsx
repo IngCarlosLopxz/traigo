@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Cog, Power, Shield, RefreshCw } from "lucide-react";
 import logoImg from "../assets/traigo-logo-transparent.png";
@@ -8,6 +8,7 @@ interface MaintenanceViewProps {
   message?: string;
   isAdmin?: boolean;
   onOpenAdmin?: () => void;
+  onOpenLogin?: () => void;
   onActivateSuccess?: () => void;
 }
 
@@ -15,9 +16,41 @@ export function MaintenanceView({
   message = "La plataforma se encuentra en mantenimiento.",
   isAdmin = false,
   onOpenAdmin,
+  onOpenLogin,
   onActivateSuccess,
 }: MaintenanceViewProps) {
   const [isActivating, setIsActivating] = useState(false);
+  const [tapCount, setTapCount] = useState(0);
+  const lastTapRef = useRef<number>(0);
+  const longPressTimerRef = useRef<any>(null);
+
+  // Gesto secreto: 5 toques rápidos o mantener presionado 3s para abrir el acceso de administrador
+  const handleLogoTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current > 1500) {
+      setTapCount(1);
+    } else {
+      const nextCount = tapCount + 1;
+      setTapCount(nextCount);
+      if (nextCount >= 5) {
+        setTapCount(0);
+        onOpenLogin?.();
+      }
+    }
+    lastTapRef.current = now;
+  };
+
+  const handleTouchStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+      onOpenLogin?.();
+    }, 3000);
+  };
+
+  const handleTouchEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+    }
+  };
 
   const handleActivateSystem = async () => {
     try {
@@ -33,13 +66,22 @@ export function MaintenanceView({
 
   return (
     <div className="h-[100dvh] w-full bg-white text-slate-900 flex flex-col justify-between items-center px-6 py-5 sm:py-7 relative overflow-hidden select-none">
-      {/* 1. Header Superior: Logo de Traigo arriba */}
+      {/* 1. Header Superior: Logo de Traigo arriba con gesto secreto oculto */}
       <header className="w-full max-w-sm flex items-center justify-center shrink-0 pt-1 sm:pt-2">
-        <img
-          src={logoImg}
-          alt="Traigo"
-          className="h-8 sm:h-9 w-auto object-contain"
-        />
+        <button
+          type="button"
+          onClick={handleLogoTap}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="focus:outline-none cursor-default active:opacity-95 transition-opacity select-none p-1"
+          aria-label="Logo Traigo"
+        >
+          <img
+            src={logoImg}
+            alt="Traigo"
+            className="h-8 sm:h-9 w-auto object-contain pointer-events-none"
+          />
+        </button>
       </header>
 
       {/* 2. Contenido Central: Minimalista, tuerquita libre sin caja/div */}
