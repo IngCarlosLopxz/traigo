@@ -104,7 +104,7 @@ export function MaintenanceView({
         )}
 
         <p className="text-xs text-slate-400 font-bold tracking-wide">
-          Leapco 2026
+          Leapcol 2026
         </p>
       </footer>
     </div>
