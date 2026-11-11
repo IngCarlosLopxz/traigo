@@ -839,6 +839,101 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     return () => clearInterval(interval);
   }, [promoBanners.length]);
 
+  // ==========================================
+  // CARRUSEL INFINITO DE CATEGORÍAS (BUCLE CONTINUO 360°)
+  // ==========================================
+  const categoriesScrollRef = useRef<HTMLDivElement>(null);
+  const singleSetRef = useRef<HTMLDivElement>(null);
+  const isAdjustingScrollRef = useRef<boolean>(false);
+  const isMouseDownCategoriesRef = useRef<boolean>(false);
+  const startXCategoriesRef = useRef<number>(0);
+  const startScrollLeftCategoriesRef = useRef<number>(0);
+  const hasDraggedCategoriesRef = useRef<boolean>(false);
+
+  // Inicializar posición de scroll en el bloque central para permitir scroll infinito en ambas direcciones
+  useEffect(() => {
+    if (foodSearch.trim()) return;
+
+    const container = categoriesScrollRef.current;
+    const setEl = singleSetRef.current;
+    if (!container || !setEl) return;
+
+    const initScroll = () => {
+      const w = setEl.offsetWidth;
+      if (w > 0) {
+        container.scrollLeft = w * 2;
+      }
+    };
+
+    initScroll();
+    const raf = requestAnimationFrame(initScroll);
+    const timer = setTimeout(initScroll, 120);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [foodSearch]);
+
+  // Manejador de scroll con reajuste transparente instantáneo (sin salto visual ni topes)
+  const handleCategoriesScroll = () => {
+    const container = categoriesScrollRef.current;
+    const setEl = singleSetRef.current;
+    if (!container || !setEl || isAdjustingScrollRef.current) return;
+
+    const w = setEl.offsetWidth;
+    if (w <= 0) return;
+
+    if (container.scrollLeft >= w * 3) {
+      isAdjustingScrollRef.current = true;
+      container.scrollLeft -= w;
+      requestAnimationFrame(() => {
+        isAdjustingScrollRef.current = false;
+      });
+    } else if (container.scrollLeft <= w) {
+      isAdjustingScrollRef.current = true;
+      container.scrollLeft += w;
+      requestAnimationFrame(() => {
+        isAdjustingScrollRef.current = false;
+      });
+    }
+  };
+
+  // Soporte fluido de arrastre con mouse (desktop drag-to-scroll)
+  const handleCategoriesMouseDown = (e: React.MouseEvent) => {
+    const container = categoriesScrollRef.current;
+    if (!container) return;
+    isMouseDownCategoriesRef.current = true;
+    startXCategoriesRef.current = e.pageX;
+    startScrollLeftCategoriesRef.current = container.scrollLeft;
+    hasDraggedCategoriesRef.current = false;
+  };
+
+  const handleCategoriesMouseMove = (e: React.MouseEvent) => {
+    if (!isMouseDownCategoriesRef.current) return;
+    const container = categoriesScrollRef.current;
+    if (!container) return;
+
+    const deltaX = e.pageX - startXCategoriesRef.current;
+    if (Math.abs(deltaX) > 4) {
+      hasDraggedCategoriesRef.current = true;
+    }
+    container.scrollLeft = startScrollLeftCategoriesRef.current - deltaX;
+  };
+
+  const handleCategoriesMouseUp = () => {
+    isMouseDownCategoriesRef.current = false;
+    setTimeout(() => {
+      hasDraggedCategoriesRef.current = false;
+    }, 60);
+  };
+
+  const scrollCategoriesBy = (offset: number) => {
+    const container = categoriesScrollRef.current;
+    if (!container) return;
+    container.scrollBy({ left: offset, behavior: 'smooth' });
+  };
+
   // Filtrado y deduplicación inteligente
   // Mapeo de categoría seleccionada a platos
   const isMatchesCategory = (dish: Dish, cat: string) => {
@@ -1243,56 +1338,103 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 3. CATEGORÍAS CON ÍCONO CIRCULAR (DEBAJO DE LOS BANNERS) */}
+        {/* 3. CATEGORÍAS CON CARRUSEL INFINITO 360° (BUCLE CONTINUO) */}
         {/* ======================================================== */}
         {!foodSearch.trim() && (
-          <div>
-            <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1 lg:justify-between">
-              {FOOD_CATEGORIES.map((cat) => {
-                const isSelected = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => onSelectCategory(cat.id)}
-                    className={`tap shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all cursor-pointer min-w-[70px] ${
-                      isSelected ? 'scale-102' : 'opacity-80 hover:opacity-100'
-                    }`}
+          <div className="relative group/categories">
+            {/* Botón flecha izquierda (solo desktop con hover para mayor comodidad) */}
+            <button
+              type="button"
+              onClick={() => scrollCategoriesBy(-240)}
+              className="tap hidden md:flex absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white border border-slate-200/80 dark:border-slate-700/80 shadow-md items-center justify-center opacity-0 group-hover/categories:opacity-100 transition-all cursor-pointer backdrop-blur-xs active:scale-90"
+              aria-label="Desplazar categorías hacia la izquierda"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+
+            {/* Contenedor de scroll infinito nativo */}
+            <div
+              ref={categoriesScrollRef}
+              onScroll={handleCategoriesScroll}
+              onMouseDown={handleCategoriesMouseDown}
+              onMouseMove={handleCategoriesMouseMove}
+              onMouseUp={handleCategoriesMouseUp}
+              onMouseLeave={handleCategoriesMouseUp}
+              className="flex overflow-x-auto no-scrollbar py-1 select-none cursor-grab active:cursor-grabbing touch-pan-x"
+              style={{
+                WebkitOverflowScrolling: 'touch',
+                scrollBehavior: 'auto',
+              }}
+            >
+              <div className="flex shrink-0">
+                {Array.from({ length: 5 }).map((_, setIdx) => (
+                  <div
+                    key={`cat-set-${setIdx}`}
+                    ref={setIdx === 0 ? singleSetRef : undefined}
+                    className="flex gap-2.5 pr-2.5 shrink-0"
                   >
-                    {/* Círculo con Ícono SVG en diseño minimalista elegante */}
-                    <div
-                      className={`h-13 w-13 rounded-2xl grid place-items-center transition-all ${
-                        isSelected
-                          ? isDarkMode
-                            ? 'bg-emerald-500 text-slate-950 shadow-md ring-2 ring-emerald-400/40 ring-offset-2 ring-offset-slate-950'
-                            : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900/20 ring-offset-2 ring-offset-white'
-                          : isDarkMode
-                          ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
-                          : 'bg-white border border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
-                      }`}
-                    >
-                      {cat.renderIcon({
-                        className: `w-5 h-5 stroke-[2] transition-transform ${isSelected ? 'scale-110' : ''}`,
-                        isSelected,
-                      })}
-                    </div>
-                    <span
-                      className={`text-[11px] text-center whitespace-nowrap transition-colors ${
-                        isSelected
-                          ? isDarkMode
-                            ? 'text-emerald-400 font-black'
-                            : 'text-slate-950 font-black'
-                          : isDarkMode
-                          ? 'text-slate-400 font-semibold'
-                          : 'text-slate-600 font-semibold'
-                      }`}
-                    >
-                      {cat.label}
-                    </span>
-                  </button>
-                );
-              })}
+                    {FOOD_CATEGORIES.map((cat) => {
+                      const isSelected = selectedCategory === cat.id;
+                      return (
+                        <button
+                          key={`${setIdx}-${cat.id}`}
+                          type="button"
+                          onClick={() => {
+                            if (!hasDraggedCategoriesRef.current) {
+                              onSelectCategory(cat.id);
+                            }
+                          }}
+                          className={`tap shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all cursor-pointer min-w-[70px] ${
+                            isSelected ? 'scale-102' : 'opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          {/* Círculo con Ícono SVG en diseño minimalista elegante */}
+                          <div
+                            className={`h-13 w-13 rounded-2xl grid place-items-center transition-all ${
+                              isSelected
+                                ? isDarkMode
+                                  ? 'bg-emerald-500 text-slate-950 shadow-md ring-2 ring-emerald-400/40 ring-offset-2 ring-offset-slate-950'
+                                  : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900/20 ring-offset-2 ring-offset-white'
+                                : isDarkMode
+                                ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                                : 'bg-white border border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
+                            }`}
+                          >
+                            {cat.renderIcon({
+                              className: `w-5 h-5 stroke-[2] transition-transform ${isSelected ? 'scale-110' : ''}`,
+                              isSelected,
+                            })}
+                          </div>
+                          <span
+                            className={`text-[11px] text-center whitespace-nowrap transition-colors ${
+                              isSelected
+                                ? isDarkMode
+                                  ? 'text-emerald-400 font-black'
+                                  : 'text-slate-950 font-black'
+                                : isDarkMode
+                                ? 'text-slate-400 font-semibold'
+                                : 'text-slate-600 font-semibold'
+                            }`}
+                          >
+                            {cat.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
+
+            {/* Botón flecha derecha (solo desktop con hover para mayor comodidad) */}
+            <button
+              type="button"
+              onClick={() => scrollCategoriesBy(240)}
+              className="tap hidden md:flex absolute -right-3.5 top-1/2 -translate-y-1/2 z-20 h-8 w-8 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-800 text-slate-800 dark:text-white border border-slate-200/80 dark:border-slate-700/80 shadow-md items-center justify-center opacity-0 group-hover/categories:opacity-100 transition-all cursor-pointer backdrop-blur-xs active:scale-90"
+              aria-label="Desplazar categorías hacia la derecha"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         )}
 
