@@ -13,7 +13,7 @@ export const RestaurantCardSkeleton: React.FC<RestaurantCardSkeletonProps> = ({
   if (variant === 'compact') {
     return (
       <div
-        className={`shrink-0 w-[180px] sm:w-[200px] rounded-2xl p-2.5 border shadow-2xs select-none animate-pulse gpu-layer ${
+        className={`shrink-0 w-[180px] sm:w-[200px] lg:w-auto rounded-2xl p-2.5 border shadow-2xs select-none animate-pulse gpu-layer ${
           isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
         }`}
         aria-hidden="true"

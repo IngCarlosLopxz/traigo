@@ -306,8 +306,9 @@ export const RestaurantDetailView: React.FC<{
         isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
       }`}
     >
-      {/* Portada y datos del comercio */}
-      <div className="relative">
+      <div className="max-w-5xl mx-auto w-full">
+        {/* Portada y datos del comercio */}
+        <div className="relative">
         <div className="relative h-64 w-full overflow-hidden bg-slate-900">
           <img
             src={merchant.img}
@@ -470,7 +471,7 @@ export const RestaurantDetailView: React.FC<{
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {restaurantDishes.map((dish) => {
               const qty = cartItems[dish.id] || 0;
               const isLiked = !!likedDishes[dish.id];
@@ -563,6 +564,7 @@ export const RestaurantDetailView: React.FC<{
             })}
           </div>
         )}
+      </div>
       </div>
 
       {/* Barra flotante de carrito dentro del restaurante */}
@@ -999,13 +1001,13 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       {/* 1. ENCABEZADO FIJO: BUSCADOR Y CARRITO */}
       {/* ======================================================== */}
       <header
-        className={`sticky top-0 z-40 px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 border-b backdrop-blur-md transition-colors ${
+        className={`sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-[max(env(safe-area-inset-top),14px)] pb-3 border-b backdrop-blur-md transition-colors ${
           isDarkMode
             ? 'bg-slate-950/95 border-slate-800/80'
             : 'bg-white/95 border-slate-200/90 shadow-2xs'
         }`}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="max-w-7xl mx-auto w-full flex items-center gap-2.5">
           <div
             className={`flex-1 flex items-center gap-2.5 h-11 rounded-2xl px-3.5 border transition-all ${
               isDarkMode
@@ -1037,7 +1039,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       {/* ======================================================== */}
       {/* CUERPO PRINCIPAL CON TODAS LAS SECCIONES ORGANIZADAS */}
       {/* ======================================================== */}
-      <div className="p-4 space-y-6">
+      <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
         {/* ======================================================== */}
         {/* 2. PEDIDO EN CURSO (SOLO SI EXISTE UNO ACTIVO) */}
         {/* ======================================================== */}
@@ -1132,7 +1134,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     setActiveBannerIdx(idx);
                   }
                 }}
-                className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1"
+                className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1 md:grid md:grid-cols-3"
               >
                 {promoBanners.map((banner, idx) => {
                   const bannerImage =
@@ -1156,7 +1158,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           container.scrollTo({ left: idx * itemWidth, behavior: 'smooth' });
                         }
                       }}
-                      className="tap snap-center shrink-0 w-[88%] sm:w-[340px] md:w-[380px] aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end border border-slate-800/80 group"
+                      className="tap snap-center shrink-0 w-[88%] sm:w-[340px] md:w-auto md:shrink aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end border border-slate-800/80 group"
                     >
                       {/* Imagen ocupando el 100% del espacio, sin ningún cuadro al costado */}
                       <img
@@ -1195,8 +1197,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 })}
               </div>
 
-              {/* Indicadores */}
-              <div className="flex justify-center items-center gap-1.5 mt-2">
+              {/* Indicadores (visibles solo en móvil cuando hay carrusel deslizable) */}
+              <div className="flex md:hidden justify-center items-center gap-1.5 mt-2">
                 {promoBanners.map((_, i) => (
                   <button
                     key={i}
@@ -1227,7 +1229,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* 3. CATEGORÍAS CON ÍCONO CIRCULAR (DEBAJO DE LOS BANNERS) */}
         {/* ======================================================== */}
         <div>
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1 lg:justify-between">
             {FOOD_CATEGORIES.map((cat) => {
               const isSelected = selectedCategory === cat.id;
               return (
@@ -1286,11 +1288,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               icon={<RotateCcw className="w-4 h-4 text-emerald-500" />}
               isDarkMode={isDarkMode}
             />
-            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-4 no-scrollbar pb-1">
               {previousOrders.map((order) => (
                 <div
                   key={`reorder-${order.id}`}
-                  className={`tap shrink-0 w-[210px] p-3 rounded-2xl border shadow-xs transition-all ${
+                  className={`tap shrink-0 w-[210px] lg:w-auto p-3 rounded-2xl border shadow-xs transition-all ${
                     isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
                   }`}
                 >
@@ -1346,8 +1348,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             />
 
             {showSkeletons ? (
-              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-                {[1, 2, 3, 4].map((i) => (
+              <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
                   <RestaurantCardSkeleton
                     key={`skeleton-nearby-${i}`}
                     variant="compact"
@@ -1356,7 +1358,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 fade-in">
+              <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1 fade-in">
                 {nearbyRestaurants.map((merchant, idx) => {
                   const { isOpen, statusText } = checkRestaurantOpen(merchant);
 
@@ -1367,7 +1369,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                         setCurrentMerchant(merchant);
                         onSelectMerchant(merchant);
                       }}
-                      className={`tap shrink-0 w-[185px] sm:w-[200px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
+                      className={`tap shrink-0 w-[185px] sm:w-[200px] lg:w-auto rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
                         isDarkMode
                           ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
                           : 'bg-white border-slate-200 hover:border-slate-300'
@@ -1453,7 +1455,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               isDarkMode={isDarkMode}
             />
 
-            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1">
               {bestSellersList.map((dish, idx) => {
                 const qty = cartItems[dish.id] || 0;
                 const isLiked = !!likedDishes[dish.id];
@@ -1462,7 +1464,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   <div
                     key={`bestseller-${dish.id}`}
                     onClick={() => onSelectDish(dish)}
-                    className={`tap shrink-0 w-[175px] sm:w-[190px] rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
+                    className={`tap shrink-0 w-[175px] sm:w-[190px] lg:w-auto rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
                       isDarkMode
                         ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
                         : 'bg-white border-slate-200 hover:border-slate-300'
@@ -1598,7 +1600,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
               {recommendedDishesList.map((dish) => {
                 const qty = cartItems[dish.id] || 0;
                 const isLiked = !!likedDishes[dish.id];
@@ -1712,8 +1714,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
           />
 
           {showSkeletons ? (
-            <div className="space-y-3">
-              {[1, 2, 3, 4].map((i) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
                 <RestaurantCardSkeleton
                   key={`skeleton-all-${i}`}
                   variant="vertical"
@@ -1722,7 +1724,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="space-y-3 fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 fade-in">
               {paginatedRestaurants.map((merchant) => {
                 const { isOpen, statusText } = checkRestaurantOpen(merchant);
 
