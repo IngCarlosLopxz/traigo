@@ -685,7 +685,8 @@ export interface DomiciliosViewProps {
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
   onSelectDish: (dish: Dish) => void;
-  onSelectMerchant: (merchant: Merchant) => void;
+  onSelectMerchant: (merchant: Merchant | null) => void;
+  selectedMerchant?: Merchant | null;
   onAddToCart: (dishId: string, dishName: string, e: React.MouseEvent) => void;
   cartItems: { [id: string]: number };
   likedDishes: { [id: string]: boolean };
@@ -712,6 +713,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onSelectCategory,
   onSelectDish,
   onSelectMerchant,
+  selectedMerchant,
   onAddToCart,
   cartItems,
   likedDishes,
@@ -740,7 +742,15 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   const showSkeletons = isLoading !== undefined ? isLoading : internalLoading;
 
   // Restaurante seleccionado para la vista independiente
-  const [currentMerchant, setCurrentMerchant] = useState<Merchant | null>(null);
+  const [internalMerchant, setInternalMerchant] = useState<Merchant | null>(null);
+
+  // Sincronización transparente: prop externa o estado interno
+  const currentMerchant = selectedMerchant !== undefined ? selectedMerchant : internalMerchant;
+
+  const handleSelectMerchant = (m: Merchant | null) => {
+    setInternalMerchant(m);
+    onSelectMerchant?.(m);
+  };
 
   useEffect(() => {
     onMerchantActiveChange?.(!!currentMerchant);
@@ -985,7 +995,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         merchant={currentMerchant}
         dishes={dishes}
         isDarkMode={isDarkMode}
-        onBack={() => setCurrentMerchant(null)}
+        onBack={() => handleSelectMerchant(null)}
         onSelectDish={onSelectDish}
         onAddToCart={onAddToCart}
         cartItems={cartItems}
@@ -1375,8 +1385,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     <div
                       key={`nearby-${merchant.id}`}
                       onClick={() => {
-                        setCurrentMerchant(merchant);
-                        onSelectMerchant(merchant);
+                        handleSelectMerchant(merchant);
                       }}
                       className={`tap shrink-0 w-[185px] sm:w-[200px] lg:w-auto rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
                         isDarkMode
@@ -1748,8 +1757,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   <div
                     key={`all-rest-${merchant.id}`}
                     onClick={() => {
-                      setCurrentMerchant(merchant);
-                      onSelectMerchant(merchant);
+                      handleSelectMerchant(merchant);
                     }}
                     className={`tap rounded-3xl border shadow-sm cursor-pointer overflow-hidden transition-all ${
                       isDarkMode
