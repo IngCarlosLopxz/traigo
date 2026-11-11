@@ -5033,14 +5033,16 @@ export function CustomerView() {
                               setIsRestaurantDetailOpen(true);
                               setViewingDish(null);
                               if (mode !== "food") setMode("food");
+                            } else {
+                              showToast("Restaurante no encontrado");
                             }
                           }}
-                          className="pointer-events-auto tap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-sm mb-1.5 transition-all cursor-pointer active:scale-95"
+                          className="pointer-events-auto tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] uppercase tracking-wider shadow-md border border-white/20 mb-1.5 transition-all cursor-pointer active:scale-95"
                           title={`Ver restaurante ${viewingDish.restaurant_name}`}
                         >
-                          <Store className="h-3.5 w-3.5" />
-                          <span>{viewingDish.restaurant_name}</span>
-                          <ChevronRight className="h-3.5 w-3.5" />
+                          <Store className="h-3.5 w-3.5 text-white" />
+                          <span className="text-white drop-shadow-xs">{viewingDish.restaurant_name}</span>
+                          <ChevronRight className="h-3.5 w-3.5 text-white" />
                         </button>
                         <h3 className={`text-xl sm:text-2xl font-black leading-tight drop-shadow-sm ${
                           isDarkMode ? "text-white" : "text-slate-900"
@@ -5054,45 +5056,6 @@ export function CustomerView() {
 
                 {/* Contenido / Detalles con scroll independiente */}
                 <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto overscroll-contain">
-                  {/* Tarjeta de Acceso Directo al Restaurante */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const merchant = merchants.find(
-                        (m) => String(m.id) === String(viewingDish.restaurant_id) || m.name.toLowerCase() === viewingDish.restaurant_name?.toLowerCase()
-                      );
-                      if (merchant) {
-                        setSelectedMerchant(merchant);
-                        setIsRestaurantDetailOpen(true);
-                        setViewingDish(null);
-                        if (mode !== "food") setMode("food");
-                      } else {
-                        showToast("Restaurante no encontrado");
-                      }
-                    }}
-                    className={`tap w-full flex items-center justify-between p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                      isDarkMode
-                        ? "bg-slate-800/80 hover:bg-slate-800 border-slate-700/80 text-white"
-                        : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-900"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-500 grid place-items-center shrink-0">
-                        <Store className="h-5 w-5" />
-                      </div>
-                      <div className="text-left min-w-0">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                          Comercio / Restaurante
-                        </span>
-                        <h4 className="text-xs sm:text-sm font-black truncate leading-tight mt-0.5">
-                          {viewingDish.restaurant_name || "Ver restaurante"}
-                        </h4>
-                      </div>
-                    </div>
-                    <span className="text-xs font-black text-emerald-500 flex items-center gap-1 shrink-0 bg-emerald-500/10 px-3 py-1.5 rounded-xl hover:bg-emerald-500/20 transition-colors">
-                      Ver restaurante <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
                   {/* Precio y tiempo organizado y compacto */}
                   <div className={`flex items-center justify-between pb-3 border-b ${
                     isDarkMode ? "border-slate-800" : "border-slate-200/80"
