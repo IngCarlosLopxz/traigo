@@ -15,6 +15,7 @@ import {
   ArrowRight,
   ChevronRight,
   ChevronLeft,
+  Utensils,
 } from 'lucide-react';
 import type { Dish, Merchant, ActiveFoodOrder } from '../App';
 import type { Order, Banner } from '../types/database.types';
@@ -910,7 +911,10 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
       if (!matchesText) return false;
 
-      // Filtro de categoría
+      // Si el usuario escribe una búsqueda, buscar globalmente en todos los platos
+      if (q) return true;
+
+      // Filtro de categoría cuando no hay búsqueda de texto
       return isMatchesCategory(dish, selectedCategory);
     });
   }, [dishes, foodSearch, selectedCategory]);
@@ -927,10 +931,13 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     return new Set(bestSellersList.map((d) => d.id));
   }, [bestSellersList]);
 
-  // 2. "Platos recomendados" (Deduplicados: SIN los de Más Vendidos)
+  // 2. "Platos recomendados" (Deduplicados: SIN los de Más Vendidos solo cuando no hay búsqueda activa)
   const recommendedDishesList = useMemo(() => {
+    if (foodSearch.trim()) {
+      return searchFilteredDishes;
+    }
     return searchFilteredDishes.filter((d) => !bestSellersIds.has(d.id));
-  }, [searchFilteredDishes, bestSellersIds]);
+  }, [searchFilteredDishes, bestSellersIds, foodSearch]);
 
   // 3. Restaurantes "Cerca de ti · 20–30 min"
   const nearbyRestaurants = useMemo(() => {
@@ -1043,7 +1050,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 2. PEDIDO EN CURSO (SOLO SI EXISTE UNO ACTIVO) */}
         {/* ======================================================== */}
-        {activeFoodOrder && (
+        {activeFoodOrder && !foodSearch.trim() && (
           <div
             onClick={() => {
               if (onViewOrderDetails) {
@@ -1228,54 +1235,56 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 3. CATEGORÍAS CON ÍCONO CIRCULAR (DEBAJO DE LOS BANNERS) */}
         {/* ======================================================== */}
-        <div>
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1 lg:justify-between">
-            {FOOD_CATEGORIES.map((cat) => {
-              const isSelected = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`tap shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all cursor-pointer min-w-[70px] ${
-                    isSelected ? 'scale-102' : 'opacity-80 hover:opacity-100'
-                  }`}
-                >
-                  {/* Círculo con Ícono SVG en diseño minimalista elegante */}
-                  <div
-                    className={`h-13 w-13 rounded-2xl grid place-items-center transition-all ${
-                      isSelected
-                        ? isDarkMode
-                          ? 'bg-emerald-500 text-slate-950 shadow-md ring-2 ring-emerald-400/40 ring-offset-2 ring-offset-slate-950'
-                          : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900/20 ring-offset-2 ring-offset-white'
-                        : isDarkMode
-                        ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
-                        : 'bg-white border border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
+        {!foodSearch.trim() && (
+          <div>
+            <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1 lg:justify-between">
+              {FOOD_CATEGORIES.map((cat) => {
+                const isSelected = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => onSelectCategory(cat.id)}
+                    className={`tap shrink-0 flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all cursor-pointer min-w-[70px] ${
+                      isSelected ? 'scale-102' : 'opacity-80 hover:opacity-100'
                     }`}
                   >
-                    {cat.renderIcon({
-                      className: `w-5 h-5 stroke-[2] transition-transform ${isSelected ? 'scale-110' : ''}`,
-                      isSelected,
-                    })}
-                  </div>
-                  <span
-                    className={`text-[11px] text-center whitespace-nowrap transition-colors ${
-                      isSelected
-                        ? isDarkMode
-                          ? 'text-emerald-400 font-black'
-                          : 'text-slate-950 font-black'
-                        : isDarkMode
-                        ? 'text-slate-400 font-semibold'
-                        : 'text-slate-600 font-semibold'
-                    }`}
-                  >
-                    {cat.label}
-                  </span>
-                </button>
-              );
-            })}
+                    {/* Círculo con Ícono SVG en diseño minimalista elegante */}
+                    <div
+                      className={`h-13 w-13 rounded-2xl grid place-items-center transition-all ${
+                        isSelected
+                          ? isDarkMode
+                            ? 'bg-emerald-500 text-slate-950 shadow-md ring-2 ring-emerald-400/40 ring-offset-2 ring-offset-slate-950'
+                            : 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900/20 ring-offset-2 ring-offset-white'
+                          : isDarkMode
+                          ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                          : 'bg-white border border-slate-200/90 text-slate-700 hover:text-slate-950 hover:border-slate-300 shadow-2xs'
+                      }`}
+                    >
+                      {cat.renderIcon({
+                        className: `w-5 h-5 stroke-[2] transition-transform ${isSelected ? 'scale-110' : ''}`,
+                        isSelected,
+                      })}
+                    </div>
+                    <span
+                      className={`text-[11px] text-center whitespace-nowrap transition-colors ${
+                        isSelected
+                          ? isDarkMode
+                            ? 'text-emerald-400 font-black'
+                            : 'text-slate-950 font-black'
+                          : isDarkMode
+                          ? 'text-slate-400 font-semibold'
+                          : 'text-slate-600 font-semibold'
+                      }`}
+                    >
+                      {cat.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ======================================================== */}
         {/* 4. "PIDE DE NUEVO" (SOLO SI TIENE HISTORIAL) */}
@@ -1338,7 +1347,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 5. "RESTAURANTES MÁS UTILIZADOS" (TOP VENTAS Y POPULARES) */}
         {/* ======================================================== */}
-        {nearbyRestaurants.length > 0 && (
+        {nearbyRestaurants.length > 0 && !foodSearch.trim() && (
           <div>
             <SectionHeader
               title="Restaurantes más utilizados"
@@ -1446,7 +1455,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 8. "MÁS VENDIDOS" (PRODUCTOS CON FOTO, PRECIO Y BOTÓN +) */}
         {/* ======================================================== */}
-        {bestSellersList.length > 0 && (
+        {bestSellersList.length > 0 && !foodSearch.trim() && (
           <div>
             <SectionHeader
               title="Más vendidos"
@@ -1561,32 +1570,38 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 9. "PLATOS RECOMENDADOS" (DEDUPLICADOS SIN REPETIR) */}
+        {/* 9. "PLATOS RECOMENDADOS" O RESULTADOS DE BÚSQUEDA */}
         {/* ======================================================== */}
         <div>
           <SectionHeader
             title={
-              selectedCategory === 'guardadas'
+              foodSearch.trim()
+                ? `Platos encontrados para "${foodSearch.trim()}"`
+                : selectedCategory === 'guardadas'
                 ? 'Platos Guardados'
-                : foodSearch
-                ? `Resultados para "${foodSearch}"`
                 : 'Platos recomendados'
             }
-            subtitle="Platos seleccionados por chefs y cocinas de autor"
-            icon={<Sparkles className="w-4 h-4 text-emerald-500" />}
-            badge={`${recommendedDishesList.length} opciones`}
+            subtitle={
+              foodSearch.trim()
+                ? `Mostrando ${recommendedDishesList.length} platos disponibles`
+                : 'Platos seleccionados por chefs y cocinas de autor'
+            }
+            icon={foodSearch.trim() ? <Utensils className="w-4 h-4 text-emerald-500" /> : <Sparkles className="w-4 h-4 text-emerald-500" />}
+            badge={`${recommendedDishesList.length} platos`}
             isDarkMode={isDarkMode}
           />
 
           {recommendedDishesList.length === 0 ? (
             <div
-              className={`text-center py-10 px-4 rounded-3xl border ${
+              className={`text-center py-12 px-4 rounded-3xl border ${
                 isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'
               }`}
             >
-              <Store className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
+              <Utensils className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
               <p className="text-xs font-bold text-slate-400">
-                No encontramos más platos en esta categoría o filtro.
+                {foodSearch.trim()
+                  ? `No encontramos ningún plato que coincida con "${foodSearch.trim()}".`
+                  : 'No encontramos más platos en esta categoría o filtro.'}
               </p>
               <button
                 type="button"
@@ -1596,7 +1611,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 }}
                 className="tap text-xs font-black text-emerald-500 hover:underline mt-2"
               >
-                Ver todo el menú
+                {foodSearch.trim() ? 'Limpiar búsqueda y ver todo el menú' : 'Ver todo el menú'}
               </button>
             </div>
           ) : (
@@ -1704,7 +1719,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 10. "TODOS LOS RESTAURANTES" (LISTA VERTICAL CON PAGINACIÓN) */}
         {/* ======================================================== */}
-        <div>
+        {!foodSearch.trim() && (
+          <div>
           <SectionHeader
             title="Todos los restaurantes"
             subtitle="Explora todos los comercios afiliados en tu zona"
@@ -1833,6 +1849,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* ======================================================== */}
