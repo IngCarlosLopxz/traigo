@@ -49,6 +49,7 @@ import {
   Receipt,
   ShieldCheck,
   MessageSquare,
+  Flame,
   LifeBuoy,
   Settings as SettingsIcon,
   Upload,
@@ -1098,6 +1099,12 @@ export const AdminDashboard: React.FC = () => {
                     name: "Chat y Llamadas (Mensajería en tiempo real)",
                     icon: MessageSquare,
                     color: "bg-teal-50 border-teal-200/60 text-teal-600",
+                  },
+                  {
+                    key: "streak_module_enabled" as keyof SystemSettings,
+                    name: "Racha de Pedidos (Botón flotante de racha)",
+                    icon: Flame,
+                    color: "bg-amber-50 border-amber-200/60 text-amber-600",
                   },
                   {
                     key: "permissions_module_enabled" as keyof SystemSettings,

@@ -5414,7 +5414,7 @@ export function CustomerView() {
         )}
 
         {/* BOTÓN REDONDO DE RACHA: SOLO APARECE EN EL MAPA (MODE === "RIDE") */}
-        {mode === "ride" && systemSettings.points_module_enabled !== false && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
+        {mode === "ride" && systemSettings.streak_module_enabled !== false && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
           <FloatingStreakBadge
             isDarkMode={isDarkMode}
             onIgnited={() => showToast("🔥 ¡Racha de pedidos encendida! +1 día consecutivo")}

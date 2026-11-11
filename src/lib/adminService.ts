@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   orders_module_enabled: true,
   promos_module_enabled: true,
   chat_module_enabled: true,
+  streak_module_enabled: true,
   permissions_module_enabled: true,
   support_module_enabled: true,
   settings_module_enabled: true,

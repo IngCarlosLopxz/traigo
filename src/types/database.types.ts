@@ -126,6 +126,7 @@ export interface SystemSettings {
   orders_module_enabled?: boolean;
   promos_module_enabled: boolean;
   chat_module_enabled?: boolean;
+  streak_module_enabled?: boolean;
   permissions_module_enabled?: boolean;
   support_module_enabled?: boolean;
   settings_module_enabled?: boolean;
