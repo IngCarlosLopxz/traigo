@@ -364,34 +364,56 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToMaintena
   return (
     <div className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden bg-slate-50 text-slate-800 flex flex-col font-sans antialiased touch-pan-y overscroll-contain">
       {/* ============================================================== */}
-      {/* BARRA SUPERIOR (HEADER LIMPIO CON RESPETO DE SAFE AREA / NOTCH) */}
+      {/* BARRA SUPERIOR (HEADER ADAPTADO A TELÉFONOS Y SAFE AREA / NOTCH)*/}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 md:px-6 pt-[max(env(safe-area-inset-top),12px)] pb-3 shadow-2xs">
-        <div className="relative flex items-center justify-between w-full h-12">
-          {/* Lado izquierdo: Botón de 3 rayas */}
-          <div className="flex items-center">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3.5 sm:px-6 pt-[max(env(safe-area-inset-top,32px),32px)] pb-2.5 shadow-2xs">
+        <div className="relative flex items-center justify-between w-full h-11 sm:h-12">
+          {/* Lado izquierdo: Botón de menú (3 rayas) */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Abrir menú de navegación"
-              className="tap w-12 h-12 aspect-square rounded-full border border-slate-200/90 shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors bg-white text-slate-800 hover:bg-slate-50 shrink-0"
+              className="tap w-10 h-10 sm:w-11 sm:h-11 aspect-square rounded-full border border-slate-200/90 shadow-[0_10px_28px_rgba(15,23,42,0.10)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors bg-white text-slate-800 hover:bg-slate-50 shrink-0"
             >
               <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
             </button>
+            <div className="hidden sm:flex flex-col">
+              <span className="text-xs font-black text-slate-900 leading-tight">Consola Admin</span>
+              <span className="text-[10px] font-bold text-slate-400">{currentModule.label}</span>
+            </div>
           </div>
 
-          {/* Centro absoluto: Logo de Traigo centrado verticalmente debajo del notch/cámara */}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+          {/* Centro absoluto: Logo de Traigo */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto flex items-center gap-1.5">
             <img 
               src={logoImg} 
               alt="Traigo" 
-              className="h-8 w-auto object-contain cursor-pointer transition-transform hover:scale-105" 
+              className="h-7 sm:h-8 w-auto object-contain cursor-pointer transition-transform hover:scale-105" 
               onClick={() => setDrawerOpen(true)} 
             />
           </div>
 
-          {/* Lado derecho: Espaciador invisible para equilibrio simétrico sin botón */}
-          <div className="w-12 h-12 shrink-0 pointer-events-none" />
+          {/* Lado derecho: Estado del sistema y recarga */}
+          <div className="flex items-center gap-1.5">
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+              settings.app_active 
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200" 
+                : "bg-rose-50 text-rose-700 border-rose-200"
+            }`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${settings.app_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
+              <span className="hidden xs:inline">{settings.app_active ? "En Línea" : "En Pausa"}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => loadAllData()}
+              disabled={isLoading}
+              className="tap w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors shadow-2xs shrink-0"
+              title="Recargar datos"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isLoading ? "animate-spin" : ""}`} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -567,84 +589,84 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToMaintena
           <div className="space-y-6">
             
 
-            {/* 4 CARDS ANALÍTICAS PRINCIPALES (KPIS) - 2 POR FILA EN MÓVIL Y MÁS PEQUEÑAS */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            {/* 4 CARDS ANALÍTICAS PRINCIPALES (KPIS) - 2 POR FILA EN MÓVIL Y TOTALMENTE RESPONSIVAS */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
               {/* Card 1: Ingresos / Ventas Totales */}
-              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow min-w-0">
                 <div className="flex items-center justify-between mb-2 sm:mb-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
-                    <DollarSign className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
+                    <DollarSign className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center gap-0.5 sm:gap-1">
-                    <TrendingUp className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> +18.4%
+                  <span className="text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center gap-0.5 sm:gap-1">
+                    <TrendingUp className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> +18%
                   </span>
                 </div>
-                <div>
-                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
+                <div className="min-w-0">
+                  <p className="text-sm xs:text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight truncate">
                     ${((metrics?.totalGrossCop || 14850000)).toLocaleString("es-CO")}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
                     Volumen bruto
                   </p>
                 </div>
               </div>
 
               {/* Card 2: Carreras Motocarro */}
-              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow min-w-0">
                 <div className="flex items-center justify-between mb-2 sm:mb-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
-                    <Bike className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
+                    <Bike className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 truncate max-w-[80px] sm:max-w-none">
+                  <span className="text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 truncate max-w-[75px] sm:max-w-none">
                     {metrics?.totalDrivers || 38} Conect.
                   </span>
                 </div>
-                <div>
-                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
+                <div className="min-w-0">
+                  <p className="text-sm xs:text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight truncate">
                     {metrics?.totalRides || 284}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
                     Carreras motocarro
                   </p>
                 </div>
               </div>
 
               {/* Card 3: Órdenes Comidas & Domicilios */}
-              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow min-w-0">
                 <div className="flex items-center justify-between mb-2 sm:mb-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
-                    <UtensilsCrossed className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
+                    <UtensilsCrossed className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+                  <span className="text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
                     {restaurants.length} Rest.
                   </span>
                 </div>
-                <div>
-                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
+                <div className="min-w-0">
+                  <p className="text-sm xs:text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight truncate">
                     {metrics?.totalOrders || 116}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
                     Órdenes comidas
                   </p>
                 </div>
               </div>
 
               {/* Card 4: Usuarios & Flota Total */}
-              <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow min-w-0">
                 <div className="flex items-center justify-between mb-2 sm:mb-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-                    <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                    <Users className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
                   </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                  <span className="text-[9px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
                     Activos
                   </span>
                 </div>
-                <div>
-                  <p className="text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
-                    {metrics?.totalUsers || 189}
+                <div className="min-w-0">
+                  <p className="text-sm xs:text-base sm:text-2xl font-black text-slate-900 tracking-tight leading-tight truncate">
+                    {usersList.length || 492}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
-                    Usuarios y flota
+                  <p className="text-[10px] sm:text-xs text-slate-500 font-medium mt-0.5 truncate">
+                    Usuarios registrados
                   </p>
                 </div>
               </div>
@@ -3907,6 +3929,64 @@ ON CONFLICT (provider, provider_id) DO NOTHING;`;
           </div>
         )}
       </AnimatePresence>
+
+      {/* ============================================================== */}
+      {/* BARRA DE NAVEGACIÓN INFERIOR PARA TELÉFONOS (MÓVILES / CAPACITOR) */}
+      {/* ============================================================== */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 px-2 pt-2 pb-[max(env(safe-area-inset-bottom,8px),8px)] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] flex items-center justify-around">
+        <button
+          type="button"
+          onClick={() => setActiveTab("overview")}
+          className={`tap flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer ${
+            activeTab === "overview" ? "text-emerald-600 font-extrabold" : "text-slate-400 font-medium hover:text-slate-600"
+          }`}
+        >
+          <LayoutDashboard className={`w-5 h-5 ${activeTab === "overview" ? "stroke-[2.5]" : ""}`} />
+          <span className="text-[10px]">Inicio</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("modules")}
+          className={`tap flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer ${
+            activeTab === "modules" ? "text-emerald-600 font-extrabold" : "text-slate-400 font-medium hover:text-slate-600"
+          }`}
+        >
+          <Sliders className={`w-5 h-5 ${activeTab === "modules" ? "stroke-[2.5]" : ""}`} />
+          <span className="text-[10px]">Módulos</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("restaurants")}
+          className={`tap flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer ${
+            activeTab === "restaurants" ? "text-emerald-600 font-extrabold" : "text-slate-400 font-medium hover:text-slate-600"
+          }`}
+        >
+          <UtensilsCrossed className={`w-5 h-5 ${activeTab === "restaurants" ? "stroke-[2.5]" : ""}`} />
+          <span className="text-[10px]">Comidas</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("guilds")}
+          className={`tap flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition-all cursor-pointer ${
+            activeTab === "guilds" ? "text-emerald-600 font-extrabold" : "text-slate-400 font-medium hover:text-slate-600"
+          }`}
+        >
+          <Award className={`w-5 h-5 ${activeTab === "guilds" ? "stroke-[2.5]" : ""}`} />
+          <span className="text-[10px]">Gremios</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="tap flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl text-slate-400 font-medium hover:text-slate-600 transition-all cursor-pointer"
+        >
+          <Menu className="w-5 h-5" />
+          <span className="text-[10px]">Más</span>
+        </button>
+      </nav>
 
     </div>
   );

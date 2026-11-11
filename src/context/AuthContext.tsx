@@ -21,8 +21,6 @@ const OAUTH_BRIDGE_CHANNEL = "traigo_android_oauth_bridge";
 
 export const KNOWN_ADMIN_EMAILS = [
   "admin@traigo.app",
-  "carlosdlopez36@gmail.com",
-  "carloslxpxz@gmail.com",
 ];
 
 function extractTokensFromUrl(urlStr: string): { access_token: string; refresh_token: string } | null {

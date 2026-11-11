@@ -159,6 +159,10 @@ export default function App() {
         deniedNotice={maintenanceDeniedNotice}
         onOpenAdmin={() => setAdminWantsDashboard(true)}
         onOpenLogin={async () => {
+          if (isAdmin) {
+            setAdminWantsDashboard(true);
+            return;
+          }
           if (user && !isAdmin) {
             await signOut();
           }
