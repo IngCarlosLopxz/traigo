@@ -19,6 +19,12 @@ const SESSION_TOKEN_KEY = "traigo_active_session_token";
 const GOOGLE_WEB_CLIENT_ID = "535055951488-qef0uhmbc1p4oqbfsq2liatrchuagg83.apps.googleusercontent.com";
 const OAUTH_BRIDGE_CHANNEL = "traigo_android_oauth_bridge";
 
+export const KNOWN_ADMIN_EMAILS = [
+  "admin@traigo.app",
+  "carlosdlopez36@gmail.com",
+  "carloslxpxz@gmail.com",
+];
+
 function extractTokensFromUrl(urlStr: string): { access_token: string; refresh_token: string } | null {
   try {
     const hashIndex = urlStr.indexOf("#");
@@ -178,10 +184,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (raw) localSaved = JSON.parse(raw);
       } catch {}
 
+      const userEmail = (user?.email || "").toLowerCase();
+      const metaEmail = (userMeta?.email || "").toLowerCase();
       const isKnownAdmin =
-        user?.email?.toLowerCase() === "admin@traigo.app" ||
-        userMeta?.email?.toLowerCase() === "admin@traigo.app" ||
-        userMeta?.role === "administrador";
+        KNOWN_ADMIN_EMAILS.includes(userEmail) ||
+        KNOWN_ADMIN_EMAILS.includes(metaEmail) ||
+        userMeta?.role === "administrador" ||
+        data?.role === "administrador";
 
       if (data) {
         // Control de sesión única (estilo Roblox)
@@ -1006,8 +1015,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const currentEmail = (user?.email || "").toLowerCase();
   const isAdmin =
-    user?.email?.toLowerCase() === "admin@traigo.app" ||
+    KNOWN_ADMIN_EMAILS.includes(currentEmail) ||
     profile?.role === "administrador" ||
     user?.user_metadata?.role === "administrador";
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
-import { useAuth } from "./context/AuthContext";
+import { useAuth, KNOWN_ADMIN_EMAILS } from "./context/AuthContext";
 import { useAppPermissions } from "./hooks/useAppPermissions";
 import { applyAppTheme, forceLightForAuth } from "./lib/theme";
 import faviconImg from "./assets/logo-light.png";
@@ -102,24 +102,21 @@ export default function App() {
     }
   }, [user]);
 
-  if (isLoading) {
-    return null;
-  }
-
   // Comprobar si el usuario actual tiene privilegios de administrador
+  const currentEmail = (user?.email || "").toLowerCase();
   const isAdmin =
     role === "administrador" ||
     profile?.role === "administrador" ||
-    user?.email?.toLowerCase() === "admin@traigo.app" ||
+    KNOWN_ADMIN_EMAILS.includes(currentEmail) ||
     user?.user_metadata?.role === "administrador";
 
-  // 2. Control de Mantenimiento Global (Kill Switch):
-  // Si el sistema está desactivado, mostrar la pantalla de mantenimiento con la tuerquita animada
+  // Control de Mantenimiento Global (Kill Switch)
   const isSystemMaintenance = systemSettings.app_active === false;
 
   // RESTRICCIÓN ESTRICTA DE MANTENIMIENTO:
   // Si un usuario que NO es administrador intenta iniciar sesión durante mantenimiento,
   // se cierra su sesión de inmediato y se le redirige a la vista de mantenimiento.
+  // Todos los hooks se declaran SIEMPRE antes de cualquier retorno condicional (Reglas de Hooks).
   useEffect(() => {
     if (isSystemMaintenance && user && !isLoading) {
       if (!isAdmin) {
@@ -133,6 +130,10 @@ export default function App() {
       }
     }
   }, [isSystemMaintenance, user, isAdmin, isLoading, signOut]);
+
+  if (isLoading) {
+    return null;
+  }
 
   if (isSystemMaintenance && !(isAdmin && adminWantsDashboard)) {
     // Si solicitó abrir el formulario para identificarse como administrador
@@ -178,7 +179,7 @@ export default function App() {
 
   // 4. Administrador central: Acceso directo al panel
   if (isAdmin) {
-    return <AdminDashboard />;
+    return <AdminDashboard onExitToMaintenance={() => setAdminWantsDashboard(false)} />;
   }
 
   // 4. Si el perfil no está completo (ej. primer inicio con Google donde falta rol, teléfono o cédula)

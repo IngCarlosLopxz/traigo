@@ -119,7 +119,11 @@ const cleanImg = (url: string | null | undefined): string => {
   return cleaned || FALLBACK_FOOD_IMG;
 };
 
-export const AdminDashboard: React.FC = () => {
+interface AdminDashboardProps {
+  onExitToMaintenance?: () => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToMaintenance }) => {
   const { user, profile, signOut } = useAuth();
 
   // Estados principales
@@ -921,23 +925,39 @@ export const AdminDashboard: React.FC = () => {
                   </h2>
                 </div>
 
-                <button
-                  onClick={() =>
-                    handleToggleSetting("app_active", !settings.app_active)
-                  }
-                  className={`tap px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shrink-0 ${
-                    settings.app_active
-                      ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/20"
-                      : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
-                  }`}
-                >
-                  <Power className="w-4 h-4 stroke-[2.5]" />
-                  <span>
-                    {settings.app_active
-                      ? "Desactivar Sistema"
-                      : "Activar Sistema"}
-                  </span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {!settings.app_active && onExitToMaintenance && (
+                    <button
+                      type="button"
+                      onClick={onExitToMaintenance}
+                      className="tap px-3.5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer border border-slate-200 shrink-0"
+                    >
+                      Ver Vista de Mantenimiento
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => {
+                      const next = !settings.app_active;
+                      handleToggleSetting("app_active", next);
+                      if (!next && onExitToMaintenance) {
+                        onExitToMaintenance();
+                      }
+                    }}
+                    className={`tap px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md shrink-0 ${
+                      settings.app_active
+                        ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/20"
+                        : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
+                    }`}
+                  >
+                    <Power className="w-4 h-4 stroke-[2.5]" />
+                    <span>
+                      {settings.app_active
+                        ? "Desactivar Sistema"
+                        : "Activar Sistema"}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* Mensaje de mantenimiento configurable */}
