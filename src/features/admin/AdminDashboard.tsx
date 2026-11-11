@@ -901,7 +901,7 @@ export const AdminDashboard: React.FC = () => {
 
         {activeTab === "modules" && (
           <div className="space-y-6">
-            {/* Banner Kill Switch Global (Sin descripción) */}
+            {/* Control de Estado del Sistema */}
             <div
               className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-all ${
                 settings.app_active
@@ -917,7 +917,7 @@ export const AdminDashboard: React.FC = () => {
                     }`}
                   />
                   <h2 className="text-sm sm:text-base font-black text-slate-900">
-                    Interruptor General de la Aplicación (Kill Switch)
+                    Estado del Sistema
                   </h2>
                 </div>
 
@@ -934,8 +934,8 @@ export const AdminDashboard: React.FC = () => {
                   <Power className="w-4 h-4 stroke-[2.5]" />
                   <span>
                     {settings.app_active
-                      ? "Desactivar Aplicación (Pausar Todo)"
-                      : "Activar Aplicación (Reanudar Todo)"}
+                      ? "Desactivar Sistema"
+                      : "Activar Sistema"}
                   </span>
                 </button>
               </div>
@@ -944,7 +944,7 @@ export const AdminDashboard: React.FC = () => {
               {!settings.app_active && (
                 <div className="mt-4 pt-4 border-t border-rose-200">
                   <label className="block text-[11px] font-bold text-rose-800 mb-1">
-                    Mensaje visible para los usuarios durante la pausa:
+                    Mensaje visible para los usuarios:
                   </label>
                   <div className="flex gap-2">
                     <input
@@ -956,13 +956,14 @@ export const AdminDashboard: React.FC = () => {
                           maintenance_message: e.target.value,
                         }))
                       }
+                      placeholder="La plataforma se encuentra en mantenimiento."
                       className="flex-1 bg-white border border-rose-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
                     />
                     <button
                       onClick={() =>
                         handleToggleSetting(
                           "maintenance_message",
-                          settings.maintenance_message
+                          settings.maintenance_message || "La plataforma se encuentra en mantenimiento."
                         )
                       }
                       className="px-4 py-2 bg-rose-600 text-white font-bold text-xs rounded-xl hover:bg-rose-700 cursor-pointer"

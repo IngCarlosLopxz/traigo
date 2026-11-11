@@ -16,8 +16,7 @@ import type {
 export const DEFAULT_SETTINGS: SystemSettings = {
   id: "current",
   app_active: true,
-  maintenance_message:
-    "Traigo está realizando labores de mantenimiento y optimización. Volvemos en unos minutos.",
+  maintenance_message: "La plataforma se encuentra en mantenimiento.",
   motocarro_module_enabled: true,
   food_module_enabled: true,
   cars_module_enabled: true,

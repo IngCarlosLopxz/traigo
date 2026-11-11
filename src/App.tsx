@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
@@ -6,6 +6,9 @@ import { useAuth } from "./context/AuthContext";
 import { useAppPermissions } from "./hooks/useAppPermissions";
 import { applyAppTheme, forceLightForAuth } from "./lib/theme";
 import faviconImg from "./assets/logo-light.png";
+import { MaintenanceView } from "./components/MaintenanceView";
+import { adminService } from "./lib/adminService";
+import type { SystemSettings } from "./types/database.types";
 
 // Importación modular por dominios de negocio (Feature-Driven Architecture)
 import { AuthScreen, CompleteProfileModal } from "./features/auth";
@@ -35,6 +38,28 @@ export { FOOD_FILTER_TYPES } from "./features/client";
  */
 export default function App() {
   const { user, profile, role, isLoading } = useAuth();
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => adminService.getLocalSettings());
+  const [adminWantsDashboard, setAdminWantsDashboard] = useState<boolean>(false);
+  const [showAuthWhileMaintenance, setShowAuthWhileMaintenance] = useState<boolean>(false);
+
+  // Escuchar configuración del sistema en tiempo real (cero consumo de datos / sin polling)
+  useEffect(() => {
+    adminService.getSettings().then((s) => {
+      if (s) setSystemSettings(s);
+    });
+    const unsubscribe = adminService.subscribeToSettings((s) => {
+      if (s) {
+        setSystemSettings(s);
+        if (s.app_active === false) {
+          // Si el sistema se desactiva, enviar a la pantalla de mantenimiento inmediatamente
+          setAdminWantsDashboard(false);
+        }
+      }
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   // Gestión global de permisos nativos (Ubicación y Notificaciones con canal de alta prioridad)
   useAppPermissions();
@@ -72,19 +97,41 @@ export default function App() {
     return null;
   }
 
-  // 2. Si no está autenticado, muestra la pantalla de Login / Registro
-  if (!user) {
-    return <AuthScreen />;
-  }
-
-  // 3. Administrador central: Acceso directo sin selección de rol
+  // Comprobar si el usuario actual tiene privilegios de administrador
   const isAdmin =
     role === "administrador" ||
     profile?.role === "administrador" ||
     user?.email?.toLowerCase() === "admin@traigo.app" ||
     user?.user_metadata?.role === "administrador";
 
-    if (isAdmin) {
+  // 2. Control de Mantenimiento Global (Kill Switch):
+  // Si el sistema está desactivado, mostrar la pantalla de mantenimiento con la tuerquita animada
+  const isSystemMaintenance = systemSettings.app_active === false;
+
+  if (isSystemMaintenance && !(isAdmin && adminWantsDashboard)) {
+    // Si no está autenticado y solicitó abrir el formulario para entrar como admin
+    if (!user && showAuthWhileMaintenance) {
+      return <AuthScreen />;
+    }
+
+    return (
+      <MaintenanceView
+        message={systemSettings.maintenance_message}
+        isAdmin={isAdmin}
+        onOpenAdmin={() => setAdminWantsDashboard(true)}
+        onOpenLogin={() => setShowAuthWhileMaintenance(true)}
+        onActivateSuccess={() => setAdminWantsDashboard(false)}
+      />
+    );
+  }
+
+  // 3. Si no está autenticado, muestra la pantalla de Login / Registro
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  // 4. Administrador central: Acceso directo al panel
+  if (isAdmin) {
     return <AdminDashboard />;
   }
 
