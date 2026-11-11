@@ -119,7 +119,6 @@ export default function App() {
         message={systemSettings.maintenance_message}
         isAdmin={isAdmin}
         onOpenAdmin={() => setAdminWantsDashboard(true)}
-        onOpenLogin={() => setShowAuthWhileMaintenance(true)}
         onActivateSuccess={() => setAdminWantsDashboard(false)}
       />
     );
