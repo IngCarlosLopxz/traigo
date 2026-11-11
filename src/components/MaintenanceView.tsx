@@ -67,23 +67,23 @@ export function MaintenanceView({
   };
 
   return (
-    <div className="h-[100dvh] w-full bg-white text-slate-900 flex flex-col justify-between items-center px-6 py-5 sm:py-7 relative overflow-hidden select-none">
+    <div className="h-[100dvh] w-full bg-white text-slate-900 flex flex-col justify-between items-center px-6 pt-[max(env(safe-area-inset-top,44px),44px)] pb-6 relative overflow-hidden select-none">
       {/* Alerta de acceso denegado a no-administradores durante mantenimiento */}
       {deniedNotice && (
-        <div className="fixed top-4 left-4 right-4 z-50 max-w-sm mx-auto p-3.5 rounded-2xl bg-rose-600 text-white text-xs font-bold shadow-xl border border-rose-500 flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4">
+        <div className="fixed top-[max(env(safe-area-inset-top,44px),44px)] left-4 right-4 z-50 max-w-sm mx-auto p-3.5 rounded-2xl bg-rose-600 text-white text-xs font-bold shadow-xl border border-rose-500 flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4">
           <Shield className="w-4 h-4 shrink-0 text-white" />
           <span className="leading-snug">{deniedNotice}</span>
         </div>
       )}
 
-      {/* 1. Header Superior: Logo de Traigo arriba con gesto secreto oculto */}
-      <header className="w-full max-w-sm flex items-center justify-center shrink-0 pt-1 sm:pt-2">
+      {/* 1. Header Superior: Logo de Traigo arriba con separación total del notch */}
+      <header className="w-full max-w-sm flex items-center justify-center shrink-0 pt-2 pb-2">
         <button
           type="button"
           onClick={handleLogoTap}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="focus:outline-none cursor-default active:opacity-95 transition-opacity select-none p-1"
+          className="focus:outline-none cursor-default active:opacity-95 transition-opacity select-none p-2"
           aria-label="Logo Traigo"
         >
           <img

@@ -366,7 +366,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToMaintena
       {/* ============================================================== */}
       {/* BARRA SUPERIOR (HEADER ADAPTADO A TELÉFONOS Y SAFE AREA / NOTCH)*/}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3.5 sm:px-6 pt-[max(env(safe-area-inset-top,32px),32px)] pb-2.5 shadow-2xs">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3.5 sm:px-6 pt-[max(env(safe-area-inset-top,44px),44px)] pb-2.5 shadow-2xs">
         <div className="relative flex items-center justify-between w-full h-11 sm:h-12">
           {/* Lado izquierdo: Botón de menú (3 rayas) */}
           <div className="flex items-center gap-2">

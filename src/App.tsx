@@ -139,15 +139,22 @@ export default function App() {
     // Si solicitó abrir el formulario para identificarse como administrador
     if (showAuthWhileMaintenance) {
       return (
-        <div className="relative w-full h-full min-h-screen">
-          <button
-            type="button"
-            onClick={() => setShowAuthWhileMaintenance(false)}
-            className="fixed top-4 left-4 z-50 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1 shadow-md cursor-pointer transition-all active:scale-95"
-          >
-            ← Volver
-          </button>
-          <AuthScreen />
+        <div className="relative w-full h-[100dvh] bg-slate-50 flex flex-col overflow-hidden">
+          {/* Barra superior con respeto absoluto del notch / safe-area en Capacitor */}
+          <div className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-[max(env(safe-area-inset-top,44px),44px)] pb-3 flex items-center justify-between shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setShowAuthWhileMaintenance(false)}
+              className="tap px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1.5 border border-slate-200/80 shadow-xs cursor-pointer active:scale-95 transition-all"
+            >
+              ← Volver
+            </button>
+            <span className="text-xs font-black text-slate-700">Acceso Administrativo</span>
+            <div className="w-16" />
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            <AuthScreen />
+          </div>
         </div>
       );
     }
