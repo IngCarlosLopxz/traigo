@@ -219,14 +219,24 @@ export const adminService = {
         } catch {}
       }
     };
+
+    const handleCustom = (e: Event) => {
+      const customEvent = e as CustomEvent<SystemSettings>;
+      if (customEvent.detail) {
+        callback(customEvent.detail);
+      }
+    };
+
     if (typeof window !== "undefined") {
       window.addEventListener("storage", handleStorage);
+      window.addEventListener("traigo_settings_updated", handleCustom);
     }
 
     return () => {
       supabase.removeChannel(channel);
       if (typeof window !== "undefined") {
         window.removeEventListener("storage", handleStorage);
+        window.removeEventListener("traigo_settings_updated", handleCustom);
       }
     };
   },
@@ -256,10 +266,19 @@ export const adminService = {
 
     setLocal("system_settings", merged);
 
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("traigo_settings_updated", { detail: merged })
+      );
+    }
+
     try {
-      await supabase
+      const { error } = await supabase
         .from("system_settings")
         .upsert({ ...merged, id: "current" });
+      if (error) {
+        console.warn("Error guardando system_settings en Supabase:", error);
+      }
     } catch (e) {
       console.warn("Aviso al guardar en system_settings de Supabase:", e);
     }

@@ -2669,17 +2669,19 @@ export function CustomerView() {
                         <Phone className={`h-3.5 w-3.5 ${isDarkMode ? "text-slate-950" : "text-brand-400"}`} />
                         <span>Llamar</span>
                       </button>
-                      <button
-                        onClick={() => {
-                          setMessagesModalOpen(true);
-                        }}
-                        className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors ${
-                          isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
-                        }`}
-                      >
-                        <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
-                        <span>Mensajes</span>
-                      </button>
+                      {systemSettings.chat_module_enabled !== false && (
+                        <button
+                          onClick={() => {
+                            setMessagesModalOpen(true);
+                          }}
+                          className={`tap flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-colors ${
+                            isDarkMode ? "bg-slate-800 hover:bg-slate-700 text-slate-200" : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                          }`}
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
+                          <span>Mensajes</span>
+                        </button>
+                      )}
                       {(() => {
                         const rideElapsed = rideStartTime ? Math.floor((Date.now() - rideStartTime) / 1000) : 0;
                         const canCancelRide = rideElapsed < 120;
