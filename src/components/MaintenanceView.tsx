@@ -116,11 +116,9 @@ export function MaintenanceView({
         </p>
       </main>
 
-      {/* 3. Footer: Siempre visible en móviles (Leapcol 2026) */}
-      <footer className="w-full max-w-sm flex flex-col items-center gap-2 shrink-0 pb-1 sm:pb-3">
-        <p className="text-xs text-slate-400 font-bold tracking-wide">
-          Leapcol 2026
-        </p>
+      {/* 3. Footer: Creado por Leapcol (idéntico al Login) */}
+      <footer className="w-full max-w-sm text-center pt-4 pb-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium shrink-0">
+        <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong></span>
       </footer>
     </div>
   );
