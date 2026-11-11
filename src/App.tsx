@@ -41,6 +41,15 @@ export default function App() {
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => adminService.getLocalSettings());
   const [adminWantsDashboard, setAdminWantsDashboard] = useState<boolean>(false);
   const [showAuthWhileMaintenance, setShowAuthWhileMaintenance] = useState<boolean>(false);
+  const [maintenanceDeniedNotice, setMaintenanceDeniedNotice] = useState<string | null>(null);
+
+  // Auto-limpiar el aviso de acceso denegado tras 5 segundos
+  useEffect(() => {
+    if (maintenanceDeniedNotice) {
+      const t = setTimeout(() => setMaintenanceDeniedNotice(null), 5000);
+      return () => clearTimeout(t);
+    }
+  }, [maintenanceDeniedNotice]);
 
   // Escuchar configuración del sistema en tiempo real (cero consumo de datos / sin polling)
   useEffect(() => {
@@ -108,6 +117,23 @@ export default function App() {
   // Si el sistema está desactivado, mostrar la pantalla de mantenimiento con la tuerquita animada
   const isSystemMaintenance = systemSettings.app_active === false;
 
+  // RESTRICCIÓN ESTRICTA DE MANTENIMIENTO:
+  // Si un usuario que NO es administrador intenta iniciar sesión durante mantenimiento,
+  // se cierra su sesión de inmediato y se le redirige a la vista de mantenimiento.
+  useEffect(() => {
+    if (isSystemMaintenance && user && !isLoading) {
+      if (!isAdmin) {
+        signOut().then(() => {
+          setShowAuthWhileMaintenance(false);
+          setMaintenanceDeniedNotice("Acceso no permitido: La plataforma se encuentra en mantenimiento. Solo el administrador puede ingresar.");
+        });
+      } else {
+        setShowAuthWhileMaintenance(false);
+        setMaintenanceDeniedNotice(null);
+      }
+    }
+  }, [isSystemMaintenance, user, isAdmin, isLoading, signOut]);
+
   if (isSystemMaintenance && !(isAdmin && adminWantsDashboard)) {
     // Si solicitó abrir el formulario para identificarse como administrador
     if (showAuthWhileMaintenance) {
@@ -129,6 +155,7 @@ export default function App() {
       <MaintenanceView
         message={systemSettings.maintenance_message}
         isAdmin={isAdmin}
+        deniedNotice={maintenanceDeniedNotice}
         onOpenAdmin={() => setAdminWantsDashboard(true)}
         onOpenLogin={async () => {
           if (user && !isAdmin) {

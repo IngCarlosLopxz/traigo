@@ -7,6 +7,7 @@ import { adminService } from "../lib/adminService";
 interface MaintenanceViewProps {
   message?: string;
   isAdmin?: boolean;
+  deniedNotice?: string | null;
   onOpenAdmin?: () => void;
   onOpenLogin?: () => void;
   onActivateSuccess?: () => void;
@@ -15,6 +16,7 @@ interface MaintenanceViewProps {
 export function MaintenanceView({
   message = "La plataforma se encuentra en mantenimiento.",
   isAdmin = false,
+  deniedNotice = null,
   onOpenAdmin,
   onOpenLogin,
   onActivateSuccess,
@@ -66,6 +68,14 @@ export function MaintenanceView({
 
   return (
     <div className="h-[100dvh] w-full bg-white text-slate-900 flex flex-col justify-between items-center px-6 py-5 sm:py-7 relative overflow-hidden select-none">
+      {/* Alerta de acceso denegado a no-administradores durante mantenimiento */}
+      {deniedNotice && (
+        <div className="fixed top-4 left-4 right-4 z-50 max-w-sm mx-auto p-3.5 rounded-2xl bg-rose-600 text-white text-xs font-bold shadow-xl border border-rose-500 flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4">
+          <Shield className="w-4 h-4 shrink-0 text-white" />
+          <span className="leading-snug">{deniedNotice}</span>
+        </div>
+      )}
+
       {/* 1. Header Superior: Logo de Traigo arriba con gesto secreto oculto */}
       <header className="w-full max-w-sm flex items-center justify-center shrink-0 pt-1 sm:pt-2">
         <button
