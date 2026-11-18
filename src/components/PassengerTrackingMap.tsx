@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import {
+  addLaJagua3DLayers,
+  LA_JAGUA_BEARING,
+  LA_JAGUA_CENTER,
+  LA_JAGUA_PITCH,
+  LA_JAGUA_STYLE_DARK,
+} from '../lib/laJaguaMapLayer';
 import { supabase } from '../lib/supabase';
 
 // Corrección de bug angular 360° en JS: módulo positivo real
@@ -62,15 +69,21 @@ export const PassengerTrackingMap: React.FC<PassengerTrackingMapProps> = ({
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    const defaultLat = initialDriverPosition?.latitude || pickupLocation?.latitude || 10.9685;
-    const defaultLng = initialDriverPosition?.longitude || pickupLocation?.longitude || -74.7813;
+    const defaultLat = initialDriverPosition?.latitude || pickupLocation?.latitude || LA_JAGUA_CENTER[1];
+    const defaultLng = initialDriverPosition?.longitude || pickupLocation?.longitude || LA_JAGUA_CENTER[0];
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+      style: LA_JAGUA_STYLE_DARK,
       center: [defaultLng, defaultLat],
-      zoom: 15,
-      pitch: 45, // Vista isométrica estilo navegación
+      zoom: 16.5,
+      pitch: LA_JAGUA_PITCH,
+      maxPitch: 85,
+      bearing: LA_JAGUA_BEARING,
+    });
+
+    map.on('load', () => {
+      addLaJagua3DLayers(map, { isDark: true });
     });
 
     mapRef.current = map;

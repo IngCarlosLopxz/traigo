@@ -118,4 +118,5 @@ export interface Dish {
   is_bestseller?: boolean;
   likes_count: number;
   rating?: number;
+  rating_count?: number;
 }

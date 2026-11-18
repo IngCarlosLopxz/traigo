@@ -13,6 +13,11 @@ import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import {
+  addLaJagua3DLayers,
+  LA_JAGUA_BEARING,
+  LA_JAGUA_PITCH,
+} from "../../lib/laJaguaMapLayer";
 
 setWorkerUrl(workerUrl);
 
@@ -1420,9 +1425,12 @@ export const MotocarroDashboard: React.FC = () => {
         container: mapContainerRef.current,
         style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
         center: effectiveDriverCoords,
-        zoom: 15,
+        zoom: 16.5,
+        pitch: LA_JAGUA_PITCH,
+        maxPitch: 85,
+        bearing: LA_JAGUA_BEARING,
         attributionControl: false,
-        pitchWithRotate: false,
+        pitchWithRotate: true,
       });
 
       map.on("load", () => {
@@ -1447,6 +1455,7 @@ export const MotocarroDashboard: React.FC = () => {
           .setLngLat(effectiveDriverCoords)
           .addTo(map);
 
+        addLaJagua3DLayers(map, { isDark: false });
         ensureRouteLayers(map);
         map.resize();
         setMapReady(true);

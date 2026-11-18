@@ -619,7 +619,7 @@ export const INITIAL_DISHES: Dish[] = [
   },
 ];
 
-export const DEFAULT_ORIGIN: [number, number] = [-74.0654, 4.6486]; // Parque 93
+export const DEFAULT_ORIGIN: [number, number] = [-73.3375, 9.5612]; // La Jagua de Ibirico
 
 // Función auxiliar para generar puntos cercanos y rutas realistas según la posición del usuario
 export const getNearbyLocations = (center: [number, number]) => {

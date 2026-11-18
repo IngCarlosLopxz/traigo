@@ -4,6 +4,12 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { motion, AnimatePresence, useMotionValue, animate, type PanInfo } from "framer-motion";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import {
+  addLaJagua3DLayers,
+  LA_JAGUA_BEARING,
+  LA_JAGUA_PITCH,
+  setMap3DMode,
+} from "../../lib/laJaguaMapLayer";
 
 setWorkerUrl(workerUrl);
 
@@ -271,10 +277,12 @@ export function CustomerView() {
   const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
   const [rideStartTime, setRideStartTime] = useState<number | null>(null);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
+  const [is3DMap, setIs3DMap] = useState(true);
   const [foodSearch, setFoodSearch] = useState<string>("");
 
-  // Instancias de búsqueda difusa inteligente (Fuzzy search) con Fuse.js
+  // Instancias de búsqueda difusa inteligente (Fuzzy search) con Fuse.js (solo indexa cuando hay búsqueda)
   const dishFuse = useMemo(() => {
+    if (!foodSearch.trim()) return null;
     return new Fuse(dishes, {
       keys: [
         { name: "name", weight: 0.5 },
@@ -287,9 +295,10 @@ export function CustomerView() {
       minMatchCharLength: 2,
       ignoreLocation: true,
     });
-  }, [dishes]);
+  }, [dishes, foodSearch]);
 
   const merchantFuse = useMemo(() => {
+    if (!foodSearch.trim()) return null;
     return new Fuse(merchants, {
       keys: [
         { name: "name", weight: 0.6 },
@@ -299,12 +308,12 @@ export function CustomerView() {
       threshold: 0.4,
       ignoreLocation: true,
     });
-  }, [merchants]);
+  }, [merchants, foodSearch]);
 
   // Platos filtrados mediante Fuse.js y categoría seleccionada
   const searchedDishes = useMemo(() => {
     const query = foodSearch.trim();
-    if (!query) {
+    if (!query || !dishFuse) {
       if (selectedFoodType === "todas") return dishes;
       return dishes.filter((d) => d.category === selectedFoodType);
     }
@@ -316,7 +325,7 @@ export function CustomerView() {
   // Tiendas/Restaurantes coincidentes por Fuse.js
   const searchedMerchants = useMemo(() => {
     const query = foodSearch.trim();
-    if (!query) return [];
+    if (!query || !merchantFuse) return [];
     return merchantFuse.search(query).map((res) => res.item);
   }, [foodSearch, merchantFuse]);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
@@ -346,14 +355,34 @@ export function CustomerView() {
     }
   }, [profile]);
 
+  const [isCatalogLoading, setIsCatalogLoading] = useState<boolean>(true);
+  const isFetchingDbRef = useRef(false);
+  const pendingFetchDbRef = useRef(false);
+
   // Cargar restaurantes y productos 100% directamente desde la base de datos Supabase
-    const fetchDbData = useCallback(async () => {
+  const fetchDbData = useCallback(async () => {
+    if (isFetchingDbRef.current) {
+      pendingFetchDbRef.current = true;
+      return;
+    }
+    isFetchingDbRef.current = true;
     try {
-      // 1. Cargar Restaurantes desde Supabase
-      const { data: dbRestaurants, error: restErr } = await supabase
-        .from("restaurants")
-        .select("*")
-        .order("name", { ascending: true });
+      // Ejecutar las 3 consultas en paralelo seleccionando solo los campos requeridos
+      const [
+        { data: dbRestaurants, error: restErr },
+        { data: dbProducts, error: prodErr },
+        { data: dbPromos, error: promoErr },
+      ] = await Promise.all([
+        supabase
+          .from("restaurants")
+          .select("id, name, kind, category, rating, delivery_time, delivery_fee, min_price, image_url, promo_text, accent_color")
+          .order("name", { ascending: true }),
+        supabase
+          .from("products")
+          .select("id, restaurant_id, name, description, price, image_url, category, ingredients, prep_time, is_trending, is_bestseller, likes_count, rating, rating_count, created_at, restaurants(name)")
+          .order("created_at", { ascending: false }),
+        supabase.from("promotions").select("*"),
+      ]);
 
       if (!restErr && dbRestaurants && dbRestaurants.length > 0) {
         const cleanRestaurants: Merchant[] = dbRestaurants.map((r: any) => ({
@@ -374,12 +403,6 @@ export function CustomerView() {
         setMerchants(cleanRestaurants);
       }
 
-      // 2. Cargar Platos / Comidas desde Supabase
-      const { data: dbProducts, error: prodErr } = await supabase
-        .from("products")
-        .select("*, restaurants(name)")
-        .order("created_at", { ascending: false });
-
       if (!prodErr && dbProducts && dbProducts.length > 0) {
         const mapped: Dish[] = dbProducts.map((p: any) => ({
           id: p.id,
@@ -394,18 +417,57 @@ export function CustomerView() {
           prep_time: p.prep_time || p.preparation_time || undefined,
           is_trending: p.is_trending,
           is_bestseller: p.is_bestseller,
-          likes_count: p.likes_count || 0,
+          likes_count: Number(p.likes_count) || 0,
+          rating: Number(p.rating) || 0,
+          rating_count: Number(p.rating_count) || 0,
         }));
         setDishes(mapped);
       }
 
-      // 3. Cargar Tiquetes / Promociones dinámicamente desde Supabase
-      const { data: dbPromos, error: promoErr } = await supabase.from("promotions").select("*");
+      // Cargar favoritos (Me encanta) y puntuaciones del usuario desde Supabase
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (uid) {
+        const [{ data: likesRows }, { data: ratingRows }] = await Promise.all([
+          supabase.from("product_likes").select("product_id").eq("user_id", uid),
+          supabase.from("product_ratings").select("product_id, rating").eq("user_id", uid),
+        ]);
+
+        if (likesRows) {
+          const dbLikes: { [id: string]: boolean } = {};
+          likesRows.forEach((row: any) => {
+            if (row.product_id) dbLikes[String(row.product_id)] = true;
+          });
+          setLikedDishes(dbLikes);
+          try {
+            localStorage.setItem("traigo_liked_dishes", JSON.stringify(dbLikes));
+          } catch {}
+        }
+
+        if (ratingRows) {
+          const dbRatings: Record<string, number> = {};
+          ratingRows.forEach((row: any) => {
+            if (row.product_id) dbRatings[String(row.product_id)] = Number(row.rating) || 0;
+          });
+          setDishRatings(dbRatings);
+          try {
+            localStorage.setItem("traigo_dish_ratings", JSON.stringify(dbRatings));
+          } catch {}
+        }
+      }
+
       if (!promoErr && dbPromos && dbPromos.length > 0) {
         setAvailablePromotions(dbPromos);
       }
     } catch (err) {
       console.warn("Aviso al consultar Supabase:", err);
+    } finally {
+      isFetchingDbRef.current = false;
+      setIsCatalogLoading(false);
+      if (pendingFetchDbRef.current) {
+        pendingFetchDbRef.current = false;
+        void fetchDbData();
+      }
     }
   }, []);
 
@@ -545,6 +607,57 @@ export function CustomerView() {
 
 
   // Subvistas en Domicilios: catálogo de restaurante seleccionado o vista de carrito
+  const [dishRatings, setDishRatings] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("traigo_dish_ratings") || "{}");
+    } catch {
+      return {};
+    }
+  });
+
+  const handleRateDish = useCallback(async (dishId: string | number, stars: number) => {
+    const key = String(dishId);
+    setDishRatings((prev) => {
+      const next = { ...prev, [key]: stars };
+      try {
+        localStorage.setItem("traigo_dish_ratings", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    showToast(`¡Calificaste este plato con ${stars} ${stars === 1 ? "estrella" : "estrellas"}!`);
+
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (uid) {
+        await supabase
+          .from("product_ratings")
+          .upsert({ user_id: uid, product_id: key, rating: stars, updated_at: new Date().toISOString() }, { onConflict: "user_id,product_id" });
+
+        const { data: prodRow } = await supabase
+          .from("products")
+          .select("rating, rating_count")
+          .eq("id", key)
+          .single();
+
+        if (prodRow) {
+          setDishes((prev) =>
+            prev.map((d) =>
+              String(d.id) === key
+                ? {
+                    ...d,
+                    rating: Number(prodRow.rating) || 0,
+                    rating_count: Number(prodRow.rating_count) || 0,
+                  }
+                : d
+            )
+          );
+        }
+      }
+    } catch (err) {
+      console.warn("Error guardando calificación en Supabase:", err);
+    }
+  }, []);
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
   const [isRestaurantDetailOpen, setIsRestaurantDetailOpen] = useState<boolean>(false);
   const [viewingCart, setViewingCart] = useState<boolean>(false);
@@ -803,7 +916,20 @@ export function CustomerView() {
         return d;
       })
     );
-    // Silencioso por petición del usuario: sin toast ni modal al marcar favorito
+
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (uid) {
+        if (isLiked) {
+          await supabase.from("product_likes").delete().match({ user_id: uid, product_id: dishId });
+        } else {
+          await supabase.from("product_likes").upsert({ user_id: uid, product_id: dishId }, { onConflict: "user_id,product_id" });
+        }
+      }
+    } catch (err) {
+      console.warn("Error sincronizando favorito en Supabase:", err);
+    }
   };
 
   // Soporte directo por WhatsApp
@@ -1503,6 +1629,9 @@ export function CustomerView() {
       });
     }
 
+    // Capa catastral 3D de La Jagua de Ibirico (todas las casas y límite municipal, sin nomenclatura)
+    addLaJagua3DLayers(map, { isDark, beforeId: "route-casing" });
+
     // 2. Capa de ruta del domicilio en camino
     if (!map.getSource("food-route")) {
       map.addSource("food-route", {
@@ -1566,9 +1695,12 @@ export function CustomerView() {
       container: mapContainer.current,
       style: initialStyle,
       center: userCoords || DEFAULT_ORIGIN,
-      zoom: userCoords ? 14.5 : 13.5,
+      zoom: userCoords ? 16.5 : 15.5,
+      pitch: LA_JAGUA_PITCH,
+      maxPitch: 85,
+      bearing: LA_JAGUA_BEARING,
       attributionControl: false,
-      pitchWithRotate: false,
+      pitchWithRotate: true,
     });
 
     map.on("load", () => {
@@ -1612,17 +1744,21 @@ export function CustomerView() {
     setSelectedMerchant(null);
     setIsRestaurantDetailOpen(false);
     setViewingCart(false);
-    setSheetSnap("mid", true, newMode);
 
+    if (newMode === "food") return;
+
+    setSheetSnap("mid", true, newMode);
     const activeCoords = userCoordsRef.current || userCoords;
     if (mapInstance.current) {
-      if (activeCoords && newMode === "ride") {
-        renderUserMarker(mapInstance.current, confirmState === "loading", activeCoords);
-      }
-      // Solo ejecutar animaciones de cámara si el modo visible es mapa (ride o food)
-      if (newMode === "ride" || newMode === "food") {
-        updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, activeCoords);
-      }
+      requestAnimationFrame(() => {
+        if (!mapInstance.current) return;
+        if (activeCoords && newMode === "ride") {
+          renderUserMarker(mapInstance.current, confirmState === "loading", activeCoords);
+        }
+        if (newMode === "ride") {
+          updateMapForMode(mapInstance.current, newMode, confirmState, pendingFoodOrder, activeCoords);
+        }
+      });
     }
   }, [confirmState, pendingFoodOrder, userCoords, activeFoodOrder]);
 
@@ -2403,45 +2539,64 @@ export function CustomerView() {
           </div>
         </header>
 
-        {/* BOTÓN GPS CON GEOLOCALIZACIÓN DEL NAVEGADOR Y ANIMACIÓN DE CARGA / CHECKMARK */}
+        {/* CONTROLES FLOTANTES A LA DERECHA (A LA MITAD): GPS + 3D/2D */}
         {mode === "ride" && (
-          <button
-            id="btn-gps"
-            onClick={handleRecenter}
-            disabled={locateState === "loading"}
-            className={`tap absolute right-4 z-20 h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
-            locateState === "success"
-              ? isDarkMode
-                ? "bg-slate-800 text-emerald-400 ring-2 ring-emerald-500/50 border border-emerald-500/40"
-                : "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
-              : isDarkMode
-              ? "bg-slate-800 text-brand-400 border border-slate-700 hover:bg-slate-700"
-              : "bg-white text-slate-800 hover:bg-slate-50"
-          }`}
-          style={{
-            bottom: confirmState === "done" && mode === "ride" 
-              ? "calc(265px + env(safe-area-inset-bottom, 0px))" 
-              : activeFoodOrder && mode === "ride"
-              ? "calc(210px + env(safe-area-inset-bottom, 0px))"
-              : "calc(92px + env(safe-area-inset-bottom, 0px))"
-          }}
-          aria-label="Mi ubicación real"
-          title={
-            locateState === "loading"
-              ? "Detectando ubicación..."
-              : locateState === "success"
-              ? "Ubicación enfocada"
-              : "Detectar mi ubicación GPS"
-          }
-        >
-          {locateState === "loading" ? (
-            <Loader2 className="h-5 w-5 animate-spin text-brand-500" />
-          ) : locateState === "success" ? (
-            <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
-          ) : (
-            <LocateFixed className="h-5 w-5 text-brand-500" />
-          )}
-        </button>
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2.5">
+            <button
+              id="btn-gps"
+              onClick={handleRecenter}
+              disabled={locateState === "loading"}
+              className={`tap h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
+                locateState === "success"
+                  ? isDarkMode
+                    ? "bg-slate-800 text-emerald-400 ring-2 ring-emerald-500/50 border border-emerald-500/40"
+                    : "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
+                  : isDarkMode
+                  ? "bg-slate-800 text-brand-400 border border-slate-700 hover:bg-slate-700"
+                  : "bg-white text-slate-800 hover:bg-slate-50"
+              }`}
+              aria-label="Mi ubicación real"
+              title={
+                locateState === "loading"
+                  ? "Detectando ubicación..."
+                  : locateState === "success"
+                  ? "Ubicación enfocada"
+                  : "Detectar mi ubicación GPS"
+              }
+            >
+              {locateState === "loading" ? (
+                <Loader2 className="h-5 w-5 animate-spin text-brand-500" />
+              ) : locateState === "success" ? (
+                <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
+              ) : (
+                <LocateFixed className="h-5 w-5 text-brand-500" />
+              )}
+            </button>
+
+            <button
+              id="btn-3d-toggle"
+              onClick={() => {
+                const next3D = !is3DMap;
+                setIs3DMap(next3D);
+                if (mapInstance.current) {
+                  setMap3DMode(mapInstance.current, next3D);
+                }
+              }}
+              className={`tap h-12 w-12 rounded-full shadow-float grid place-items-center text-xs font-extrabold tracking-wide transition-all duration-300 active:scale-90 cursor-pointer ${
+                is3DMap
+                  ? isDarkMode
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50 hover:bg-emerald-500/30"
+                    : "bg-emerald-600 text-white border border-emerald-500 hover:bg-emerald-700"
+                  : isDarkMode
+                  ? "bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700"
+                  : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+              }`}
+              aria-label={is3DMap ? "Cambiar mapa a 2D" : "Cambiar mapa a 3D"}
+              title={is3DMap ? "Vista 3D activa (toca para 2D)" : "Vista 2D activa (toca para 3D)"}
+            >
+              {is3DMap ? "3D" : "2D"}
+            </button>
+          </div>
         )}
 
         {/* TARJETA DE SEGUIMIENTO DE DOMICILIO FLOTANTE (ESPACIADA, CON INFORMACIÓN COMPLETA Y SIN BOTÓN X) */}
@@ -2840,6 +2995,9 @@ export function CustomerView() {
                   </div>
                 ) : selectedMerchant ? (
                   /* SUBVISTA 2.B: CATÁLOGO DE PRODUCTOS DEL RESTAURANTE SELECCIONADO */
+                  (() => {
+                    const accent = selectedMerchant.accent_color || "#10B981";
+                    return (
                   <div className="fade-in space-y-4">
                     <button
                       onClick={() => setSelectedMerchant(null)}
@@ -2850,16 +3008,33 @@ export function CustomerView() {
                       <ChevronLeft className="h-4 w-4" /> Volver a todas las comidas
                     </button>
 
-                    {/* Banner restaurante */}
-                    <div className="relative rounded-3xl overflow-hidden shadow-soft">
+                    {/* Banner restaurante con color temático de la carta */}
+                    <div
+                      className="relative rounded-3xl overflow-hidden shadow-soft border-2 transition-all"
+                      style={{
+                        borderColor: accent,
+                        boxShadow: `0 14px 32px -12px ${accent}70`,
+                      }}
+                    >
                       <ImageWithSkeleton
                         src={selectedMerchant.img}
                         alt={selectedMerchant.name}
-                        className="w-full h-36 object-cover"
-                        containerClassName="w-full h-36"
+                        className="w-full h-40 object-cover"
+                        containerClassName="w-full h-40"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent flex items-end p-4">
-                        <div className="text-white">
+                      <div
+                        className="absolute inset-0 flex items-end p-4"
+                        style={{
+                          background: `linear-gradient(180deg, rgba(15,23,42,0.12) 0%, ${accent}55 55%, rgba(15,23,42,0.92) 100%)`,
+                        }}
+                      >
+                        <div className="text-white w-full">
+                          <span
+                            className="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5 text-white shadow-sm"
+                            style={{ backgroundColor: accent }}
+                          >
+                            {selectedMerchant.kind}
+                          </span>
                           <h2 className="text-xl font-extrabold leading-tight">{selectedMerchant.name}</h2>
                           <div className="flex items-center gap-3 text-xs font-semibold mt-1 text-slate-200">
                             <span className="flex items-center gap-1">
@@ -2876,9 +3051,15 @@ export function CustomerView() {
                       </div>
                     </div>
 
-                    <h3 className={`font-extrabold text-base pt-1 ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                      Platos y Especialidades
-                    </h3>
+                    <div className="flex items-center gap-2 pt-1">
+                      <span
+                        className="h-5 w-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: accent }}
+                      />
+                      <h3 className={`font-extrabold text-base ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                        Platos y Especialidades
+                      </h3>
+                    </div>
 
                     {/* Catálogo de platos del restaurante */}
                     <div className="space-y-3">
@@ -2906,9 +3087,12 @@ export function CustomerView() {
                             <div
                               key={dish.id}
                               onClick={() => setViewingDish(dish)}
-                              className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 ${
-                                isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-100 text-slate-900"
+                              className={`flex items-center gap-3 p-3.5 rounded-2xl border shadow-soft transition-all cursor-pointer ${
+                                isDarkMode ? "bg-slate-800/90 text-white" : "bg-white text-slate-900"
                               }`}
+                              style={{
+                                borderColor: qty > 0 ? accent : isDarkMode ? `${accent}40` : `${accent}30`,
+                              }}
                             >
                               <ImageWithSkeleton
                                 src={dish.img}
@@ -2927,17 +3111,22 @@ export function CustomerView() {
                                   </button>
                                 </div>
                                 <p className="text-xs text-slate-400 line-clamp-2 mt-0.5 leading-snug">{dish.desc}</p>
-                                <p className="text-xs font-black text-brand-500 mt-1">{money(dish.price)}</p>
+                                <p className="text-xs font-black mt-1" style={{ color: accent }}>
+                                  {money(dish.price)}
+                                </p>
                               </div>
 
                               <button
                                 onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                className="relative tap h-10 w-10 rounded-full bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105 transition-transform"
+                                className="relative tap h-10 w-10 rounded-full text-white grid place-items-center shrink-0 shadow-soft cursor-pointer hover:scale-105 transition-transform"
+                                style={{ backgroundColor: accent }}
                                 title="Agregar al pedido"
                               >
                                 <Plus className="h-5 w-5" />
                                 {qty > 0 && (
-                                  <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-900 shadow-sm animate-in zoom-in-75 duration-150">
+                                  <span
+                                    className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-slate-900 text-white font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-900 shadow-sm animate-in zoom-in-75 duration-150"
+                                  >
                                     {qty}
                                   </span>
                                 )}
@@ -2947,6 +3136,8 @@ export function CustomerView() {
                         })}
                     </div>
                   </div>
+                    );
+                  })()
                 ) : (
                   /* SUBVISTA 2.C: HUB DE COMIDAS (FILTROS ARRIBA: TIENDAS Y CATEGORÍAS; COMIDAS EN TENDENCIA Y MÁS PEDIDAS) */
                   <div className="space-y-4 pt-1">
@@ -4845,7 +5036,16 @@ export function CustomerView() {
 
         {/* MODAL DETALLE DE PRODUCTO (ANIMACIÓN NATIVA DE TELÉFONO FLUIDA DESDE ABAJO CON DRAG-TO-DISMISS) */}
         <AnimatePresence>
-          {viewingDish && (
+          {viewingDish && (() => {
+            const dishAccent =
+              selectedMerchant || isRestaurantDetailOpen
+                ? merchants.find(
+                    (m) =>
+                      String(m.id) === String(viewingDish.restaurant_id) ||
+                      m.name.toLowerCase() === viewingDish.restaurant_name?.toLowerCase()
+                  )?.accent_color || "#10B981"
+                : "#10B981";
+            return (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -4956,9 +5156,10 @@ export function CustomerView() {
                                 scrollToImage(i);
                               }}
                               aria-label={`Ver foto ${i + 1}`}
+                              style={i === dishImageIndex ? { backgroundColor: dishAccent } : undefined}
                               className={`h-1.5 rounded-full transition-all duration-300 shadow-sm cursor-pointer ${
                                 i === dishImageIndex
-                                  ? "w-4 bg-emerald-400"
+                                  ? "w-4"
                                   : "w-1.5 bg-white/60 hover:bg-white"
                               }`}
                             />
@@ -5039,7 +5240,8 @@ export function CustomerView() {
                               showToast("Restaurante no encontrado");
                             }
                           }}
-                          className="pointer-events-auto tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] uppercase tracking-wider shadow-md border border-white/20 mb-1.5 transition-all cursor-pointer active:scale-95"
+                          style={{ backgroundColor: dishAccent }}
+                          className="pointer-events-auto tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white font-black text-[11px] uppercase tracking-wider shadow-md border border-white/20 mb-1.5 transition-all cursor-pointer active:scale-95"
                           title={`Ver restaurante ${viewingDish.restaurant_name}`}
                         >
                           <Store className="h-3.5 w-3.5 text-white" />
@@ -5068,31 +5270,52 @@ export function CustomerView() {
                       }`}>
                         Precio
                       </span>
-                      <span className="text-xl sm:text-2xl font-black text-emerald-500 tracking-tight">
+                      <span className="text-xl sm:text-2xl font-black tracking-tight" style={{ color: dishAccent }}>
                         {money(viewingDish.price)}
                       </span>
                     </div>
-                    {viewingDish.prep_time && (
-                      <div className="text-right">
-                        <span className={`text-[10px] font-bold uppercase tracking-wider block ${
-                          isDarkMode ? "text-slate-400" : "text-slate-500"
-                        }`}>
-                          Tiempo estimado
-                        </span>
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full mt-0.5 ${
-                          isDarkMode ? "bg-slate-800 text-slate-200" : "bg-slate-100 text-slate-700"
-                        }`}>
-                          ⏱️ {viewingDish.prep_time}
-                        </span>
+                    <div className="text-right">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider block mb-1 ${
+                        isDarkMode ? "text-slate-400" : "text-slate-500"
+                      }`}>
+                        {dishRatings[String(viewingDish.id)]
+                          ? `Tu puntuación (${dishRatings[String(viewingDish.id)]}/5)`
+                          : "Calificar plato"}
+                      </span>
+                      <div className="inline-flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const currentRating = dishRatings[String(viewingDish.id)] || 0;
+                          const isFilled = star <= currentRating;
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => handleRateDish(viewingDish.id, star)}
+                              aria-label={`Puntuar ${star} estrellas`}
+                              className="tap p-0.5 cursor-pointer transition-transform active:scale-90 hover:scale-110"
+                            >
+                              <Star
+                                className={`h-5 w-5 transition-colors ${
+                                  isFilled
+                                    ? "fill-amber-400 text-amber-400"
+                                    : isDarkMode
+                                    ? "text-slate-600 hover:text-amber-400"
+                                    : "text-slate-300 hover:text-amber-400"
+                                }`}
+                              />
+                            </button>
+                          );
+                        })}
                       </div>
-                    )}
+                    </div>
                   </div>
 
                   {/* Descripción con tipografía compacta */}
                   <div>
-                    <h4 className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${
-                      isDarkMode ? "text-slate-300" : "text-slate-700"
-                    }`}>
+                    <h4
+                      style={{ color: dishAccent }}
+                      className="text-[11px] font-bold uppercase tracking-wider mb-1"
+                    >
                       Descripción
                     </h4>
                     <p className={`text-xs sm:text-[13px] leading-relaxed font-normal ${
@@ -5104,9 +5327,10 @@ export function CustomerView() {
 
                   {/* Ingredientes del producto en texto corrido y compacto */}
                   <div>
-                    <h4 className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${
-                      isDarkMode ? "text-slate-300" : "text-slate-700"
-                    }`}>
+                    <h4
+                      style={{ color: dishAccent }}
+                      className="text-[11px] font-bold uppercase tracking-wider mb-1"
+                    >
                       Ingredientes
                     </h4>
                     {viewingDish.ingredients && viewingDish.ingredients.length > 0 ? (
@@ -5117,9 +5341,9 @@ export function CustomerView() {
                       </p>
                     ) : (
                       <p className={`text-xs sm:text-[12px] leading-relaxed font-normal ${
-                        isDarkMode ? "text-slate-400" : "text-slate-500"
+                        isDarkMode ? "text-slate-300" : "text-slate-600"
                       }`}>
-                        Elaborado con ingredientes frescos y preparación artesanal seleccionada por <span className="font-semibold">{viewingDish.restaurant_name}</span>.
+                        {viewingDish.desc || `Elaborado con ingredientes frescos y preparación artesanal seleccionada por ${viewingDish.restaurant_name}.`}
                       </p>
                     )}
                   </div>
@@ -5136,7 +5360,8 @@ export function CustomerView() {
                       showToast(`Agregado al pedido: ${viewingDish.name}`);
                       setViewingDish(null);
                     }}
-                    className="tap w-full h-12 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                    style={{ backgroundColor: dishAccent }}
+                    className="tap w-full h-12 rounded-2xl active:scale-[0.98] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                   >
                     <Plus className="h-4 w-4 stroke-[2.5]" />
                     <span>Agregar al pedido</span>
@@ -5144,7 +5369,8 @@ export function CustomerView() {
                 </div>
               </motion.div>
             </motion.div>
-          )}
+            );
+          })()}
         </AnimatePresence>
 
         {/* MODAL / PANTALLA COMPLETA DEL CARRITO DE COMPRAS (ACCESIBLE GLOBALMENTE) */}
@@ -5155,7 +5381,7 @@ export function CustomerView() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+              className="fixed inset-0 z-[9999] flex items-stretch justify-center bg-black/75 backdrop-blur-sm p-0"
               onClick={() => setViewingCart(false)}
             >
               <motion.div
@@ -5164,25 +5390,25 @@ export function CustomerView() {
                 exit={{ y: "100%", opacity: 0 }}
                 transition={{ type: "spring", damping: 28, stiffness: 320 }}
                 onClick={(e) => e.stopPropagation()}
-                className={`w-full max-w-lg max-h-[92dvh] rounded-t-[32px] sm:rounded-[32px] border-0 shadow-2xl flex flex-col overflow-hidden relative ${
+                className={`w-full h-[100dvh] rounded-none border-0 shadow-2xl flex flex-col overflow-hidden relative ${
                   isDarkMode ? "bg-slate-900 text-white" : "bg-white text-slate-900"
                 }`}
               >
-                {/* Cabecera del modal de carrito */}
-                <div className={`p-4 sm:p-5 border-b flex items-center justify-between shrink-0 ${
+                {/* Cabecera del carrito en pantalla completa con título centrado */}
+                <div className={`relative pt-[max(env(safe-area-inset-top),16px)] px-4 pb-4 sm:px-6 border-b flex items-center justify-between shrink-0 ${
                   isDarkMode ? "border-slate-800" : "border-slate-100"
                 }`}>
                   <button
                     type="button"
                     onClick={() => setViewingCart(false)}
-                    className={`tap flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-xl transition-colors cursor-pointer ${
+                    className={`tap flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-xl transition-colors cursor-pointer z-10 ${
                       isDarkMode ? "text-slate-300 hover:bg-slate-800" : "text-slate-600 hover:bg-slate-100"
                     }`}
                   >
                     <ChevronLeft className="h-4 w-4" />
                     <span>Volver</span>
                   </button>
-                  <div className="text-center">
+                  <div className="absolute left-1/2 -translate-x-1/2 text-center pointer-events-none">
                     <h3 className="font-black text-base leading-tight">Tu Carrito</h3>
                     <p className={`text-[11px] font-semibold ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
                       {cartCount} {cartCount === 1 ? "producto" : "productos"}
@@ -5196,7 +5422,7 @@ export function CustomerView() {
                         showToast("Carrito vaciado");
                         setViewingCart(false);
                       }}
-                      className="tap text-slate-400 hover:text-rose-500 p-2 rounded-xl transition-colors cursor-pointer"
+                      className="tap text-slate-400 hover:text-rose-500 p-2 rounded-xl transition-colors cursor-pointer z-10"
                       title="Vaciar carrito"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -5328,6 +5554,7 @@ export function CustomerView() {
         {mode === "food" && (
           <DomiciliosView
             isDarkMode={isDarkMode}
+            isLoading={isCatalogLoading}
             dishes={dishes}
             merchants={merchants}
             foodSearch={foodSearch}
@@ -5347,6 +5574,7 @@ export function CustomerView() {
             likedDishes={likedDishes}
             onToggleLike={(dishId, e) => handleToggleLike(dishId, e)}
             onOpenMenu={() => setDrawerOpen(true)}
+            onSwitchToRide={() => handleModeChange("ride")}
             activeFoodOrder={activeFoodOrder}
             onViewOrderDetails={handleOpenOrderDetails}
             onViewOrderTracking={() => {

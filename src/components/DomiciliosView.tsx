@@ -281,6 +281,7 @@ export const RestaurantDetailView: React.FC<{
   onOpenCart,
 }) => {
   const { isOpen, statusText, scheduleText } = checkRestaurantOpen(merchant);
+  const accent = merchant.accent_color || '#10B981';
 
   // Platos combinados del restaurante (dishes de base de datos + menú del restaurante)
   const restaurantDishes = useMemo(() => {
@@ -316,7 +317,12 @@ export const RestaurantDetailView: React.FC<{
             alt={merchant.name}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(180deg, rgba(0,0,0,0.3) 0%, ${accent}38 55%, rgba(15,23,42,0.88) 100%)`,
+            }}
+          />
 
           {/* Botón flotante volver y carrito superior pegados arriba directamente sobre la imagen (sin barra ni blur) */}
           <div className="absolute top-[max(env(safe-area-inset-top),14px)] left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
@@ -333,7 +339,8 @@ export const RestaurantDetailView: React.FC<{
               <button
                 type="button"
                 onClick={onOpenCart}
-                className="tap h-10 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-xl active:scale-95 transition-all cursor-pointer pointer-events-auto"
+                style={{ backgroundColor: accent }}
+                className="tap h-10 px-3.5 rounded-full text-white font-black text-xs flex items-center gap-1.5 shadow-xl active:scale-95 transition-all cursor-pointer pointer-events-auto border border-white/20"
               >
                 <ShoppingCart className="w-4 h-4" />
                 <span>{cartCount}</span>
@@ -344,15 +351,16 @@ export const RestaurantDetailView: React.FC<{
           {/* Badges sobre la portada */}
           <div className="absolute top-16 right-4 flex flex-col items-end gap-1.5">
             <span
+              style={isOpen ? { backgroundColor: accent } : undefined}
               className={`text-[11px] font-black px-3 py-1 rounded-full shadow-md flex items-center gap-1.5 ${
                 isOpen
-                  ? 'bg-emerald-500 text-slate-950'
+                  ? 'text-white border border-white/20'
                   : 'bg-rose-500 text-white'
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  isOpen ? 'bg-slate-950 animate-pulse' : 'bg-white'
+                  isOpen ? 'bg-white animate-pulse' : 'bg-white'
                 }`}
               />
               {statusText}
@@ -360,8 +368,8 @@ export const RestaurantDetailView: React.FC<{
 
             {merchant.promo && (
               <span
-                className="text-[10px] font-black text-slate-950 px-2.5 py-0.5 rounded-full shadow-md"
-                style={{ backgroundColor: merchant.accent_color || '#F59E0B' }}
+                className="text-[10px] font-black text-white px-2.5 py-0.5 rounded-full shadow-md border border-white/20"
+                style={{ backgroundColor: accent }}
               >
                 {merchant.promo}
               </span>
@@ -372,16 +380,20 @@ export const RestaurantDetailView: React.FC<{
         {/* Tarjeta de información del restaurante */}
         <div className="px-4 -mt-10 relative z-20">
           <div
-            className={`p-4 rounded-3xl border shadow-xl ${
+            style={{
+              borderColor: `${accent}50`,
+              boxShadow: `0 16px 36px -16px ${accent}55`,
+            }}
+            className={`p-4 rounded-3xl border-2 shadow-xl ${
               isDarkMode
-                ? 'bg-slate-900/95 border-slate-800'
-                : 'bg-white/95 border-slate-200 backdrop-blur-sm'
+                ? 'bg-slate-900/95'
+                : 'bg-white/95 backdrop-blur-sm'
             }`}
           >
             <h1 className="text-xl sm:text-2xl font-black leading-tight drop-shadow-xs">
               {merchant.name}
             </h1>
-            <p className="text-xs text-slate-400 font-medium mt-1">
+            <p className="text-xs font-bold mt-1" style={{ color: accent }}>
               {merchant.kind}
             </p>
 
@@ -396,35 +408,38 @@ export const RestaurantDetailView: React.FC<{
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <Clock className="w-3.5 h-3.5" style={{ color: accent }} />
                 <span>{merchant.time} min</span>
               </span>
               <span>•</span>
-              <span
-                className={`font-black ${
-                  isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
-                }`}
-              >
+              <span className="font-black" style={{ color: accent }}>
                 {merchant.fee === 0 ? 'Envío gratis' : money(merchant.fee)}
               </span>
             </div>
 
             {/* Aviso de horario con detección en tiempo real */}
             <div
-              className={`mt-3 p-3 rounded-2xl flex items-center justify-between gap-3 text-xs ${
+              style={
                 isOpen
-                  ? isDarkMode
-                    ? 'bg-emerald-950/40 border border-emerald-800/60 text-emerald-300'
-                    : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                  ? {
+                      backgroundColor: `${accent}18`,
+                      borderColor: `${accent}45`,
+                      color: isDarkMode ? '#F8FAFC' : '#0F172A',
+                    }
+                  : undefined
+              }
+              className={`mt-3 p-3 rounded-2xl border flex items-center justify-between gap-3 text-xs ${
+                isOpen
+                  ? ''
                   : isDarkMode
-                  ? 'bg-rose-950/40 border border-rose-800/60 text-rose-300'
-                  : 'bg-rose-50 border border-rose-200 text-rose-800'
+                  ? 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Clock className="w-4 h-4 shrink-0" />
+                <Clock className="w-4 h-4 shrink-0" style={isOpen ? { color: accent } : undefined} />
                 <div className="min-w-0">
-                  <span className="font-black block leading-tight">
+                  <span className="font-black block leading-tight" style={isOpen ? { color: accent } : undefined}>
                     {isOpen ? '¡Abierto para domicilios!' : 'Restaurante cerrado en este momento'}
                   </span>
                   <span className="text-[11px] opacity-80 truncate block">
@@ -446,17 +461,20 @@ export const RestaurantDetailView: React.FC<{
       {/* Catálogo de platos y especialidades */}
       <div className="p-4 space-y-4">
         <div className="flex items-center justify-between pt-1">
-          <div>
-            <h2
-              className={`text-base font-black uppercase tracking-wider ${
-                isDarkMode ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              Menú y Especialidades
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              {restaurantDishes.length} platos disponibles para ordenar
-            </p>
+          <div className="flex items-center gap-2.5">
+            <span className="h-6 w-1.5 rounded-full shrink-0" style={{ backgroundColor: accent }} />
+            <div>
+              <h2
+                className={`text-base font-black uppercase tracking-wider ${
+                  isDarkMode ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                Menú y Especialidades
+              </h2>
+              <p className="text-xs text-slate-400 font-medium">
+                {restaurantDishes.length} platos disponibles para ordenar
+              </p>
+            </div>
           </div>
         </div>
 
@@ -477,14 +495,17 @@ export const RestaurantDetailView: React.FC<{
               const qty = cartItems[dish.id] || 0;
               const isLiked = !!likedDishes[dish.id];
 
-              return (
+  return (
                 <div
                   key={`menu-dish-${dish.id}`}
                   onClick={() => onSelectDish(dish)}
+                  style={{
+                    borderColor: qty > 0 ? accent : `${accent}35`,
+                  }}
                   className={`tap flex items-center gap-3 p-3.5 rounded-2xl border shadow-sm transition-all cursor-pointer ${
                     isDarkMode
-                      ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
+                      ? 'bg-slate-900'
+                      : 'bg-white'
                   }`}
                 >
                   {/* Foto con botón de Me Gusta */}
@@ -494,6 +515,7 @@ export const RestaurantDetailView: React.FC<{
                         src={dish.img}
                         alt={dish.name}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -526,11 +548,7 @@ export const RestaurantDetailView: React.FC<{
                       {dish.desc}
                     </p>
                     <div className="flex items-center gap-2 mt-1.5">
-                      <span
-                        className={`text-xs font-black ${
-                          isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
-                        }`}
-                      >
+                      <span className="text-xs font-black" style={{ color: accent }}>
                         {money(dish.price)}
                       </span>
                       {dish.original_price && (
@@ -546,9 +564,10 @@ export const RestaurantDetailView: React.FC<{
                     type="button"
                     onClick={(e) => onAddToCart(dish.id, dish.name, e)}
                     disabled={!isOpen}
+                    style={isOpen ? { backgroundColor: accent } : undefined}
                     className={`tap relative h-10 w-10 rounded-2xl grid place-items-center shrink-0 shadow-md transition-all ${
                       isOpen
-                        ? 'bg-teal-600 hover:bg-teal-700 text-white cursor-pointer active:scale-95'
+                        ? 'text-white cursor-pointer active:scale-95'
                         : 'bg-slate-300 dark:bg-slate-800 text-slate-400 cursor-not-allowed opacity-60'
                     }`}
                     title={isOpen ? 'Agregar al pedido' : 'Restaurante cerrado'}
@@ -574,11 +593,15 @@ export const RestaurantDetailView: React.FC<{
           <button
             type="button"
             onClick={onOpenCart}
-            className="tap w-full h-14 rounded-2xl bg-slate-950 text-white shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-between px-4 sm:px-5 border border-emerald-500/30 cursor-pointer active:scale-98 transition-all"
+            style={{ borderColor: `${accent}70` }}
+            className="tap w-full h-14 rounded-2xl bg-slate-950 text-white shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-between px-4 sm:px-5 border cursor-pointer active:scale-98 transition-all"
           >
             <div className="flex items-center gap-3">
               <div className="relative">
-                <div className="h-9 w-9 rounded-xl bg-emerald-500 text-slate-950 grid place-items-center font-black">
+                <div
+                  style={{ backgroundColor: accent }}
+                  className="h-9 w-9 rounded-xl text-white grid place-items-center font-black"
+                >
                   <ShoppingCart className="w-4 h-4" />
                 </div>
                 <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-rose-500 text-white font-black text-[9px] grid place-items-center shadow-xs">
@@ -594,7 +617,7 @@ export const RestaurantDetailView: React.FC<{
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="font-black text-sm text-emerald-400">
+              <span className="font-black text-sm" style={{ color: accent }}>
                 {money(cartTotal)}
               </span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -618,10 +641,9 @@ export const SectionHeader: React.FC<{
   isDarkMode: boolean;
   actionText?: string;
   onAction?: () => void;
-}> = ({ title, subtitle, icon, badge, isDarkMode, actionText, onAction }) => (
+}> = ({ title, subtitle, badge, isDarkMode, actionText, onAction }) => (
   <div className="flex items-center justify-between mb-3 px-0.5">
     <div className="flex items-center gap-2">
-      {icon}
       <div>
         <div className="flex items-center gap-2">
           <h2
@@ -632,8 +654,8 @@ export const SectionHeader: React.FC<{
             {title}
           </h2>
           {badge && (
-            <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full">
-              {badge}
+            <span className="text-[11px] font-semibold text-slate-400">
+              · {badge}
             </span>
           )}
         </div>
@@ -692,6 +714,7 @@ export interface DomiciliosViewProps {
   likedDishes: { [id: string]: boolean };
   onToggleLike: (dishId: string, e: React.MouseEvent) => void;
   onOpenMenu?: () => void;
+  onSwitchToRide?: () => void;
   cartCount?: number;
   cartTotal?: number;
   onOpenCart?: () => void;
@@ -727,19 +750,27 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   userOrders = [],
   isLoading,
   onMerchantActiveChange,
+  onSwitchToRide,
 }) => {
-  // Estado de carga para suavizar la transición desde otras pestañas (Motos, Carros)
+  // Estado de carga para pintar la vista instantáneamente con skeletons antes de renderizar tarjetas
   const [internalLoading, setInternalLoading] = useState<boolean>(true);
+  const [bannersLoading, setBannersLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    // Si isLoading se proporciona explícitamente desde props, no forzamos timer
-    const timer = setTimeout(() => {
-      setInternalLoading(false);
-    }, 280);
-    return () => clearTimeout(timer);
+    let raf2: number | undefined;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setInternalLoading(false);
+      });
+    });
+
+  return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2 !== undefined) cancelAnimationFrame(raf2);
+    };
   }, []);
 
-  const showSkeletons = isLoading !== undefined ? isLoading : internalLoading;
+  const showSkeletons = Boolean(isLoading) || internalLoading;
 
   // Restaurante seleccionado para la vista independiente
   const [internalMerchant, setInternalMerchant] = useState<Merchant | null>(null);
@@ -785,6 +816,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         }
       } catch (err) {
         console.warn("Aviso al consultar banners en Supabase:", err);
+      } finally {
+        if (isMounted) setBannersLoading(false);
       }
     };
 
@@ -802,7 +835,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       )
       .subscribe();
 
-    return () => {
+  return () => {
       isMounted = false;
       supabase.removeChannel(channel);
     };
@@ -836,68 +869,17 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       });
     }, 3000);
 
-    return () => clearInterval(interval);
+  return () => clearInterval(interval);
   }, [promoBanners.length]);
 
   // ==========================================
-  // CARRUSEL INFINITO DE CATEGORÍAS (BUCLE CONTINUO 360°)
+  // CARRUSEL DE CATEGORÍAS CON TOPE AL INICIO Y AL FINAL
   // ==========================================
   const categoriesScrollRef = useRef<HTMLDivElement>(null);
-  const singleSetRef = useRef<HTMLDivElement>(null);
-  const isAdjustingScrollRef = useRef<boolean>(false);
   const isMouseDownCategoriesRef = useRef<boolean>(false);
   const startXCategoriesRef = useRef<number>(0);
   const startScrollLeftCategoriesRef = useRef<number>(0);
   const hasDraggedCategoriesRef = useRef<boolean>(false);
-
-  // Inicializar posición de scroll en el bloque central para permitir scroll infinito en ambas direcciones
-  useEffect(() => {
-    if (foodSearch.trim()) return;
-
-    const container = categoriesScrollRef.current;
-    const setEl = singleSetRef.current;
-    if (!container || !setEl) return;
-
-    const initScroll = () => {
-      const w = setEl.offsetWidth;
-      if (w > 0) {
-        container.scrollLeft = w * 2;
-      }
-    };
-
-    initScroll();
-    const raf = requestAnimationFrame(initScroll);
-    const timer = setTimeout(initScroll, 120);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-    };
-  }, [foodSearch]);
-
-  // Manejador de scroll con reajuste transparente instantáneo (sin salto visual ni topes)
-  const handleCategoriesScroll = () => {
-    const container = categoriesScrollRef.current;
-    const setEl = singleSetRef.current;
-    if (!container || !setEl || isAdjustingScrollRef.current) return;
-
-    const w = setEl.offsetWidth;
-    if (w <= 0) return;
-
-    if (container.scrollLeft >= w * 3) {
-      isAdjustingScrollRef.current = true;
-      container.scrollLeft -= w;
-      requestAnimationFrame(() => {
-        isAdjustingScrollRef.current = false;
-      });
-    } else if (container.scrollLeft <= w) {
-      isAdjustingScrollRef.current = true;
-      container.scrollLeft += w;
-      requestAnimationFrame(() => {
-        isAdjustingScrollRef.current = false;
-      });
-    }
-  };
 
   // Soporte fluido de arrastre con mouse (desktop drag-to-scroll)
   const handleCategoriesMouseDown = (e: React.MouseEvent) => {
@@ -939,73 +921,82 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   const isMatchesCategory = (dish: Dish, cat: string) => {
     if (cat === 'todas') return true;
     const catLower = cat.toLowerCase();
+    if (catLower === 'guardadas') return !!likedDishes[dish.id];
+
     const dishCat = (dish.dishCategory || dish.category || '').toLowerCase();
-    const nameLower = dish.name.toLowerCase();
+    const text = `${dish.name} ${dish.desc || ''} ${dish.restaurant_name || ''}`.toLowerCase();
 
     if (catLower === 'almuerzos') {
-      return (
+
+  return (
         dishCat.includes('almuerzo') ||
-        dishCat.includes('pollo') ||
         dishCat.includes('tradicional') ||
-        dishCat === 'comida_rapida' ||
-        nameLower.includes('pollo') ||
-        nameLower.includes('almuerzo') ||
-        nameLower.includes('arepa') ||
-        nameLower.includes('bife') ||
-        nameLower.includes('smash')
+        dishCat.includes('gourmet') ||
+        /\b(pollo|almuerzo|carne|cerdo|pechuga|churrasco|lomito|lomo|costilla|arroz|bandeja|ceviche|sopa|picada)\b/.test(text)
       );
     }
     if (catLower === 'cenas') {
-      return (
+
+  return (
         dishCat.includes('cena') ||
-        dishCat.includes('pizza') ||
-        dishCat.includes('sushi') ||
         dishCat.includes('gourmet') ||
-        nameLower.includes('pizza') ||
-        nameLower.includes('sushi') ||
-        nameLower.includes('burger') ||
-        nameLower.includes('tacos') ||
-        nameLower.includes('pasta')
+        dishCat === 'comida_rapida' ||
+        /\b(pizza|hamburguesa|burger|perro|salchipapa|lasaña|lasana|desgranado|picada|patac[oó]n|asado|sushi)\b/.test(text)
+      );
+    }
+    if (catLower === 'desayunos') {
+
+  return (
+        dishCat.includes('desayuno') ||
+        /\b(desayuno|arepa|huevo|calentado|caf[eé]|capuccino|croissant|dedito|pan|empanada)\b/.test(text)
       );
     }
     if (catLower === 'hamburguesas') {
-      return dishCat.includes('hamburguesa') || dishCat === 'comida_rapida' || nameLower.includes('burger') || nameLower.includes('hamburguesa');
+      return dishCat.includes('hamburguesa') || /\b(hamburguesa|burger|cheeseburger|smash)\b/.test(text);
     }
     if (catLower === 'pizza') {
-      return dishCat.includes('pizza') || nameLower.includes('pizza');
+      return dishCat.includes('pizza') || /\b(pizza|calzone)\b/.test(text);
     }
     if (catLower === 'sushi') {
-      return dishCat.includes('sushi') || dishCat === 'gourmet' || nameLower.includes('sushi') || nameLower.includes('zen');
+      return dishCat.includes('sushi') || /\b(sushi|roll|makis|nigiri)\b/.test(text);
     }
     if (catLower === 'pollo') {
-      return dishCat.includes('pollo') || nameLower.includes('pollo') || nameLower.includes('alitas');
+      return dishCat.includes('pollo') || /\b(pollo|pechuga|alitas|ala|broaster|salchipollo|nugget)\b/.test(text);
     }
     if (catLower === 'arepas') {
-      return dishCat.includes('arepa') || dishCat === 'tradicional' || nameLower.includes('arepa');
+      return dishCat.includes('arepa') || /\b(arepa|patac[oó]n|empanada)\b/.test(text);
     }
     if (catLower === 'saludable') {
-      return dishCat.includes('saludable') || nameLower.includes('poke') || nameLower.includes('ensalada');
+      return dishCat.includes('saludable') || /\b(saludable|ensalada|poke|bowl|fit|verde)\b/.test(text);
     }
     if (catLower === 'postres') {
-      return dishCat.includes('postre') || nameLower.includes('cheesecake') || nameLower.includes('brownie') || nameLower.includes('helado');
+
+  return (
+        dishCat.includes('postre') ||
+        dishCat === 'postres_bebidas' ||
+        /\b(postre|helado|torta|cheesecake|brownie|fresa|copa|malteada|sundae|banana|waffle|oblea|cholado|chamoy)\b/.test(text)
+      );
     }
     if (catLower === 'bebidas') {
-      return dishCat.includes('bebida') || nameLower.includes('café') || nameLower.includes('malteada');
-    }
-    if (catLower === 'desayunos') {
-      return dishCat.includes('desayuno') || nameLower.includes('desayuno') || nameLower.includes('huevos') || nameLower.includes('arepa');
+
+  return (
+        dishCat.includes('bebida') ||
+        dishCat === 'postres_bebidas' ||
+        /\b(bebida|jugo|limonada|malteada|caf[eé]|capuccino|granizado|michelada|soda|gaseosa|agua)\b/.test(text)
+      );
     }
     if (catLower === 'mercado') {
-      return dishCat.includes('tienda') || dishCat.includes('mercado') || (dish.restaurant_name ? dish.restaurant_name.includes('Express') : false);
+      return dishCat.includes('tienda') || dishCat.includes('mercado') || /\b(express|supermercado|tienda|panader[ií]a)\b/.test(text);
     }
     if (catLower === 'licores') {
-      return dishCat.includes('licor') || nameLower.includes('vino') || nameLower.includes('cerveza') || nameLower.includes('corona');
+      return dishCat.includes('licor') || /\b(licor|cerveza|michelada|corona|vino|aguardiente|ron|whisky|c[oó]ctel|smirnoff)\b/.test(text);
     }
     return dishCat === catLower;
   };
 
-  // Filtrar platos según texto de búsqueda y categoría
+  // Filtrar platos según texto de búsqueda y categoría (omitido en el primer frame de skeletons)
   const searchFilteredDishes = useMemo(() => {
+    if (showSkeletons) return [];
     return dishes.filter((dish) => {
       const q = foodSearch.trim().toLowerCase();
       const matchesText =
@@ -1022,7 +1013,13 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       // Filtro de categoría cuando no hay búsqueda de texto
       return isMatchesCategory(dish, selectedCategory);
     });
-  }, [dishes, foodSearch, selectedCategory]);
+  }, [dishes, foodSearch, selectedCategory, showSkeletons, likedDishes]);
+
+  // 0. Platos marcados como "Me encanta" (Favoritos)
+  const likedDishesList = useMemo(() => {
+    if (showSkeletons) return [];
+    return dishes.filter((d) => !!likedDishes[d.id]);
+  }, [dishes, likedDishes, showSkeletons]);
 
   // 1. "Más vendidos" (Top 6)
   const bestSellersList = useMemo(() => {
@@ -1036,33 +1033,75 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
     return new Set(bestSellersList.map((d) => d.id));
   }, [bestSellersList]);
 
-  // 2. "Platos recomendados" (Deduplicados: SIN los de Más Vendidos solo cuando no hay búsqueda activa)
+  // 2. "Platos recomendados" y filtros (intercalados por restaurante para variedad)
   const recommendedDishesList = useMemo(() => {
-    if (foodSearch.trim()) {
-      return searchFilteredDishes;
+    const base =
+      foodSearch.trim() || selectedCategory !== 'todas'
+        ? searchFilteredDishes
+        : searchFilteredDishes.filter((d) => !bestSellersIds.has(d.id));
+
+    if (base.length <= 1) return base;
+
+    const buckets = new Map<string, Dish[]>();
+    for (const d of base) {
+      const key = String(d.restaurant_id || d.restaurant_name || 'other');
+      const arr = buckets.get(key);
+      if (arr) arr.push(d);
+      else buckets.set(key, [d]);
     }
-    return searchFilteredDishes.filter((d) => !bestSellersIds.has(d.id));
-  }, [searchFilteredDishes, bestSellersIds, foodSearch]);
+
+    const interleaved: Dish[] = [];
+    const queues = Array.from(buckets.values());
+    let idx = 0;
+    let added = true;
+    while (added) {
+      added = false;
+      for (const q of queues) {
+        if (idx < q.length) {
+          interleaved.push(q[idx]);
+          added = true;
+        }
+      }
+      idx++;
+    }
+    return interleaved;
+  }, [searchFilteredDishes, bestSellersIds, foodSearch, selectedCategory]);
+
+  // Paginación explícita con botón "Ver más" (sin scroll infinito automático)
+  const DISHES_PAGE_SIZE = 8;
+  const [visibleDishesCount, setVisibleDishesCount] = useState(DISHES_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleDishesCount(DISHES_PAGE_SIZE);
+  }, [foodSearch, selectedCategory]);
+
+  const paginatedDishes = useMemo(() => {
+    return recommendedDishesList.slice(0, visibleDishesCount);
+  }, [recommendedDishesList, visibleDishesCount]);
 
   // 3. Restaurantes "Cerca de ti · 20–30 min"
   const nearbyRestaurants = useMemo(() => {
+    if (showSkeletons) return [];
     return merchants
       .filter((m) => m.cat === 'comida')
       .slice(0, 6);
-  }, [merchants]);
+  }, [merchants, showSkeletons]);
 
-  // 4. "Todos los restaurantes" con scroll infinito
+  // 4. "Todos los restaurantes" ordenados por más utilizados / calificación (enumerados #1..N)
   const allRestaurantsFiltered = useMemo(() => {
+    if (showSkeletons) return [];
     const q = foodSearch.trim().toLowerCase();
-    return merchants.filter((m) => {
-      const matchesQ =
-        !q ||
-        m.name.toLowerCase().includes(q) ||
-        m.kind.toLowerCase().includes(q) ||
-        m.menu.some((it) => it.name.toLowerCase().includes(q));
-      return matchesQ;
-    });
-  }, [merchants, foodSearch]);
+    return merchants
+      .filter((m) => {
+        const matchesQ =
+          !q ||
+          m.name.toLowerCase().includes(q) ||
+          m.kind.toLowerCase().includes(q) ||
+          m.menu.some((it) => it.name.toLowerCase().includes(q));
+        return matchesQ;
+      })
+      .sort((a, b) => (b.rating || 0) - (a.rating || 0) || a.name.localeCompare(b.name));
+  }, [merchants, foodSearch, showSkeletons]);
 
   // Paginación de restaurantes visibles
   const paginatedRestaurants = useMemo(() => {
@@ -1085,7 +1124,8 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
   // Si el usuario seleccionó un restaurante, mostramos su vista independiente con su menú
   if (currentMerchant) {
-    return (
+
+  return (
       <RestaurantDetailView
         merchant={currentMerchant}
         dishes={dishes}
@@ -1102,6 +1142,54 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       />
     );
   }
+
+  const handleBannerClick = (banner: Banner, idx: number) => {
+    setActiveBannerIdx(idx);
+    const linkUrl = (banner as any).link_url as string | undefined;
+    if (linkUrl && /^https?:\/\//i.test(linkUrl)) {
+      window.open(linkUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const text = `${banner.title || ''} ${banner.subtitle || ''} ${banner.tag || ''}`.toLowerCase();
+
+    if (text.includes('motocarro') || text.includes('transporte')) {
+      onSwitchToRide?.();
+      return;
+    }
+
+    const matchedMerchant = merchants.find((m) =>
+      text.includes(m.name.toLowerCase())
+    );
+    if (matchedMerchant) {
+      handleSelectMerchant(matchedMerchant);
+      return;
+    }
+
+    const catKeywords: Array<[string, string[]]> = [
+      ['postres', ['postre', 'reposter', 'dulce', 'helado', 'torta']],
+      ['pizza', ['pizza']],
+      ['hamburguesas', ['hamburguesa', 'burger']],
+      ['sushi', ['sushi']],
+      ['pollo', ['pollo', 'alitas']],
+      ['arepas', ['arepa']],
+      ['bebidas', ['bebida', 'café', 'cafe', 'jugo']],
+      ['licores', ['licor', 'cerveza', 'michelada']],
+      ['desayunos', ['desayuno']],
+      ['almuerzos', ['almuerzo']],
+      ['cenas', ['cena']],
+    ];
+    for (const [catId, words] of catKeywords) {
+      if (words.some((w) => text.includes(w))) {
+        onSearchChange('');
+        onSelectCategory(catId);
+        return;
+      }
+    }
+
+    if (banner.title) {
+      onSearchChange(banner.title);
+    }
+  };
 
   return (
     <div
@@ -1145,6 +1233,59 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               </button>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSearchChange('');
+              onSelectCategory(selectedCategory === 'guardadas' ? 'todas' : 'guardadas');
+            }}
+            className={`tap relative h-11 w-11 rounded-2xl border grid place-items-center shrink-0 transition-all cursor-pointer ${
+              selectedCategory === 'guardadas'
+                ? 'bg-rose-500 border-rose-500 text-white shadow-md'
+                : isDarkMode
+                ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-rose-400 hover:border-slate-700'
+                : 'bg-slate-100/90 border-slate-200 text-slate-600 hover:text-rose-500 hover:bg-white'
+            }`}
+            title="Ver platos que te encantan"
+          >
+            <Heart
+              className={`w-5 h-5 ${
+                selectedCategory === 'guardadas'
+                  ? 'fill-white text-white'
+                  : likedDishesList.length > 0
+                  ? 'fill-rose-500 text-rose-500'
+                  : ''
+              }`}
+            />
+            {likedDishesList.length > 0 && selectedCategory !== 'guardadas' && (
+              <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-rose-500 text-white font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-950 shadow-xs">
+                {likedDishesList.length}
+              </span>
+            )}
+          </button>
+
+          {onOpenCart && (
+            <button
+              type="button"
+              onClick={onOpenCart}
+              className={`tap relative h-11 w-11 rounded-2xl border grid place-items-center shrink-0 transition-all cursor-pointer ${
+                cartCount > 0
+                  ? 'bg-emerald-500 border-emerald-500 text-slate-950 shadow-md'
+                  : isDarkMode
+                  ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                  : 'bg-slate-100/90 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
+              }`}
+              title="Ver carrito"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-slate-950 text-white font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-950 shadow-xs">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </header>
 
@@ -1217,7 +1358,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 2. PROMOCIONES: CARRUSEL DE BANNERS (ARRIBA) */}
         {/* ======================================================== */}
-        {!foodSearch.trim() && (
+        {!foodSearch.trim() && selectedCategory === 'todas' && (
           <div className="space-y-3">
             {/* Carrusel de Banners Promocionales */}
             <div
@@ -1248,7 +1389,16 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 }}
                 className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1 md:grid md:grid-cols-3"
               >
-                {promoBanners.map((banner, idx) => {
+                {(internalLoading || (bannersLoading && promoBanners.length === 0)) ? (
+                  [1, 2, 3].map((i) => (
+                    <div
+                      key={`banner-skeleton-${i}`}
+                      className={`snap-center shrink-0 w-[88%] sm:w-[340px] md:w-auto md:shrink aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl animate-pulse border ${
+                        isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-200 border-slate-200'
+                      }`}
+                    />
+                  ))
+                ) : promoBanners.map((banner, idx) => {
                   const bannerImage =
                     (banner as any).image_url ||
                     (banner as any).image ||
@@ -1259,17 +1409,10 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     "#10B981";
                   const tagText = banner.tag ? banner.tag.trim() : "";
 
-                  return (
+  return (
                     <div
                       key={banner.id || idx}
-                      onClick={() => {
-                        setActiveBannerIdx(idx);
-                        const container = bannerScrollRef.current;
-                        if (container) {
-                          const itemWidth = container.clientWidth * 0.88 + 12;
-                          container.scrollTo({ left: idx * itemWidth, behavior: 'smooth' });
-                        }
-                      }}
+                      onClick={() => handleBannerClick(banner, idx)}
                       className="tap snap-center shrink-0 w-[88%] sm:w-[340px] md:w-auto md:shrink aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end border border-slate-800/80 group"
                     >
                       {/* Imagen ocupando el 100% del espacio, sin ningún cuadro al costado */}
@@ -1338,9 +1481,19 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 3. CATEGORÍAS CON CARRUSEL INFINITO 360° (BUCLE CONTINUO) */}
+        {/* 3. CATEGORÍAS CON CARRUSEL INFINITO 360° (OCULTAS EN FAVORITOS) */}
         {/* ======================================================== */}
-        {!foodSearch.trim() && (
+        {!foodSearch.trim() && selectedCategory !== 'guardadas' && (
+          internalLoading ? (
+            <div className="flex gap-2.5 overflow-hidden py-1">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div key={`cat-skeleton-${i}`} className="shrink-0 flex flex-col items-center gap-1.5 p-2 min-w-[70px] animate-pulse">
+                  <div className={`h-13 w-13 rounded-2xl ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`} />
+                  <div className={`h-2.5 w-12 rounded ${isDarkMode ? 'bg-slate-900' : 'bg-slate-200'}`} />
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="relative group/categories">
             {/* Botón flecha izquierda (solo desktop con hover para mayor comodidad) */}
             <button
@@ -1352,10 +1505,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               <ChevronLeft className="h-4 w-4" />
             </button>
 
-            {/* Contenedor de scroll infinito nativo */}
+            {/* Contenedor de scroll horizontal normal (se detiene al inicio y al final) */}
             <div
               ref={categoriesScrollRef}
-              onScroll={handleCategoriesScroll}
               onMouseDown={handleCategoriesMouseDown}
               onMouseMove={handleCategoriesMouseMove}
               onMouseUp={handleCategoriesMouseUp}
@@ -1363,21 +1515,15 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               className="flex overflow-x-auto no-scrollbar py-1 select-none cursor-grab active:cursor-grabbing touch-pan-x"
               style={{
                 WebkitOverflowScrolling: 'touch',
-                scrollBehavior: 'auto',
+                scrollBehavior: 'smooth',
               }}
             >
-              <div className="flex shrink-0">
-                {Array.from({ length: 5 }).map((_, setIdx) => (
-                  <div
-                    key={`cat-set-${setIdx}`}
-                    ref={setIdx === 0 ? singleSetRef : undefined}
-                    className="flex gap-2.5 pr-2.5 shrink-0"
-                  >
+              <div className="flex gap-2.5 shrink-0">
                     {FOOD_CATEGORIES.map((cat) => {
                       const isSelected = selectedCategory === cat.id;
                       return (
                         <button
-                          key={`${setIdx}-${cat.id}`}
+                          key={cat.id}
                           type="button"
                           onClick={() => {
                             if (!hasDraggedCategoriesRef.current) {
@@ -1421,8 +1567,6 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                         </button>
                       );
                     })}
-                  </div>
-                ))}
               </div>
             </div>
 
@@ -1436,6 +1580,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
+          )
         )}
 
         {/* ======================================================== */}
@@ -1497,107 +1642,105 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
-        {/* 5. "RESTAURANTES MÁS UTILIZADOS" (TOP VENTAS Y POPULARES) */}
+        {/* 5. "TODOS LOS RESTAURANTES" (ENUMERADOS POR MÁS UTILIZADOS) */}
         {/* ======================================================== */}
-        {nearbyRestaurants.length > 0 && !foodSearch.trim() && (
+        {!foodSearch.trim() && selectedCategory === 'todas' && (
           <div>
             <SectionHeader
-              title="Restaurantes más utilizados"
-              subtitle="Los favoritos con mayor volumen de pedidos y entregas en tu zona"
-              icon={<Flame className="w-4 h-4 text-emerald-500" />}
+              title="Todos los restaurantes"
+              subtitle="Ordenados por los más utilizados del #1 en adelante"
+              icon={<Store className="w-4 h-4 text-emerald-500" />}
+              badge={showSkeletons ? 'Cargando...' : `${allRestaurantsFiltered.length} locales`}
               isDarkMode={isDarkMode}
             />
 
             {showSkeletons ? (
-              <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <RestaurantCardSkeleton
-                    key={`skeleton-nearby-${i}`}
-                    variant="compact"
+                    key={`skeleton-all-${i}`}
+                    variant="vertical"
                     isDarkMode={isDarkMode}
                   />
                 ))}
               </div>
             ) : (
-              <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1 fade-in">
-                {nearbyRestaurants.map((merchant, idx) => {
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 fade-in">
+                {paginatedRestaurants.map((merchant, idx) => {
                   const { isOpen, statusText } = checkRestaurantOpen(merchant);
+                  const rankNumber = idx + 1;
 
-                  return (
+  return (
                     <div
-                      key={`nearby-${merchant.id}`}
+                      key={`all-rest-${merchant.id}`}
                       onClick={() => {
                         handleSelectMerchant(merchant);
                       }}
-                      className={`tap shrink-0 w-[185px] sm:w-[200px] lg:w-auto rounded-2xl p-2.5 border shadow-sm cursor-pointer transition-all flex flex-col justify-between ${
+                      className={`tap rounded-2xl border shadow-sm cursor-pointer overflow-hidden transition-all flex flex-col justify-between ${
                         isDarkMode
                           ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
                           : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      <div>
-                        {/* Contenedor con altura fija y color de fondo para evitar CLS (Cumulative Layout Shift) */}
-                        <div
-                          className={`relative h-28 rounded-xl overflow-hidden mb-2 ${
-                            isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
-                          }`}
-                        >
-                          <img
-                            src={merchant.img}
-                            alt={merchant.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover"
-                          />
-                          {/* Badge Top N */}
-                          <span className="absolute top-1.5 left-1.5 bg-slate-950/90 text-amber-400 border border-amber-400/30 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
-                            <Flame className="w-2.5 h-2.5 fill-amber-400 text-amber-400" /> Top {idx + 1}
-                          </span>
+                      <div
+                        className={`relative h-28 sm:h-32 w-full overflow-hidden ${
+                          isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
+                        }`}
+                      >
+                        <img
+                          src={merchant.img}
+                          alt={merchant.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-black/20 to-transparent" />
 
-                          {/* Badge Abierto / Cerrado dinámico según hora actual */}
-                          <span
-                            className={`absolute top-1.5 right-1.5 text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs ${
-                              isOpen
-                                ? 'bg-emerald-500 text-slate-950'
-                                : 'bg-rose-500 text-white'
-                            }`}
-                          >
-                            {statusText}
+                        <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-bold bg-black/60 backdrop-blur-xs text-white px-2 py-0.5 rounded-md">
+                            #{rankNumber}
                           </span>
-
-                          {merchant.promo && (
-                            <span className="absolute bottom-1.5 left-1.5 bg-slate-950/85 backdrop-blur-xs text-amber-400 font-black text-[9px] px-2 py-0.5 rounded-full">
-                              {merchant.promo}
+                          {!isOpen && (
+                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-md bg-black/75 text-white">
+                              {statusText}
                             </span>
                           )}
                         </div>
 
-                        <h4 className="text-xs font-black truncate">{merchant.name}</h4>
-                        <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
-                          {merchant.kind}
-                        </p>
-                      </div>
+                        <div className="absolute bottom-2 left-2.5 right-2.5 flex items-end justify-between gap-1.5 text-white">
+                          <div className="min-w-0">
+                            <h3 className="font-black text-xs sm:text-sm leading-tight truncate drop-shadow-sm">
+                              {merchant.name}
+                            </h3>
+                            <p className="text-[10px] text-slate-200 font-medium truncate mt-0.5">
+                              {merchant.kind}
+                            </p>
+                          </div>
 
-                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500">
-                        <span className="flex items-center gap-0.5 text-amber-500">
-                          <Star className="w-3 h-3 fill-amber-400" /> {merchant.rating}
-                        </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-0.5">
-                          <Clock className="w-3 h-3 text-slate-400" /> {merchant.time} min
-                        </span>
-                        <span>•</span>
-                        <span
-                          className={`font-black ${
-                            isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
-                          }`}
-                        >
-                          {merchant.fee === 0 ? 'Gratis' : money(merchant.fee)}
-                        </span>
+                          <div className="flex items-center gap-0.5 bg-slate-950/80 backdrop-blur-xs px-1.5 py-0.5 rounded-lg font-bold text-[10px] shrink-0">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            <span>{merchant.rating}</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {!showSkeletons && visibleRestaurantsCount < allRestaurantsFiltered.length && (
+              <div className="text-center pt-3">
+                <button
+                  type="button"
+                  onClick={handleLoadMoreRestaurants}
+                  disabled={isLoadingMoreRestaurants}
+                  className="tap px-6 py-2.5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-black text-xs shadow-md transition-all cursor-pointer"
+                >
+                  {isLoadingMoreRestaurants
+                    ? 'Cargando más locales...'
+                    : `Ver más restaurantes (${allRestaurantsFiltered.length - visibleRestaurantsCount} restantes)`}
+                </button>
               </div>
             )}
           </div>
@@ -1606,7 +1749,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 8. "MÁS VENDIDOS" (PRODUCTOS CON FOTO, PRECIO Y BOTÓN +) */}
         {/* ======================================================== */}
-        {bestSellersList.length > 0 && !foodSearch.trim() && (
+        {(showSkeletons || bestSellersList.length > 0) && !foodSearch.trim() && selectedCategory === 'todas' && (
           <div>
             <SectionHeader
               title="Más vendidos"
@@ -1615,12 +1758,21 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               isDarkMode={isDarkMode}
             />
 
+            {showSkeletons ? (
+              <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={`skeleton-bs-${i}`} className="shrink-0 w-[175px] sm:w-[190px] lg:w-auto">
+                    <ProductSkeleton isDarkMode={isDarkMode} />
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-6 no-scrollbar pb-1">
               {bestSellersList.map((dish, idx) => {
                 const qty = cartItems[dish.id] || 0;
                 const isLiked = !!likedDishes[dish.id];
 
-                return (
+  return (
                   <div
                     key={`bestseller-${dish.id}`}
                     onClick={() => onSelectDish(dish)}
@@ -1670,16 +1822,22 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                       </div>
 
                       <h4 className="text-xs font-black truncate leading-tight">{dish.name}</h4>
-                      <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
-                        {dish.restaurant_name}
-                      </p>
-
-                      <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400 font-semibold">
-                        <span className="flex items-center gap-0.5 text-amber-500">
-                          <Star className="w-3 h-3 fill-amber-400" /> {dish.rating || 4.8}
+                      <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                        <p className="text-[10px] text-slate-400 font-medium truncate">
+                          {dish.restaurant_name}
+                        </p>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold shrink-0 text-amber-500">
+                          <Star
+                            className={`w-3 h-3 ${
+                              dish.rating && dish.rating > 0
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-400'
+                            }`}
+                          />
+                          <span className={dish.rating && dish.rating > 0 ? 'text-amber-500' : 'text-slate-400'}>
+                            {dish.rating && dish.rating > 0 ? Number(dish.rating).toFixed(1) : '0'}
+                          </span>
                         </span>
-                        <span>•</span>
-                        <span>{dish.prep_time || '15-20 min'}</span>
                       </div>
                     </div>
 
@@ -1717,32 +1875,49 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
         )}
 
         {/* ======================================================== */}
         {/* 9. "PLATOS RECOMENDADOS" O RESULTADOS DE BÚSQUEDA */}
         {/* ======================================================== */}
-        <div>
+        <div
+          key={`dishes-section-${selectedCategory}-${foodSearch ? 'search' : 'browse'}`}
+          className="animate-in fade-in slide-in-from-bottom-2 duration-200 ease-out"
+        >
           <SectionHeader
             title={
               foodSearch.trim()
                 ? `Platos encontrados para "${foodSearch.trim()}"`
                 : selectedCategory === 'guardadas'
-                ? 'Platos Guardados'
+                ? 'Tus platos favoritos'
+                : selectedCategory !== 'todas'
+                ? FOOD_CATEGORIES.find((c) => c.id === selectedCategory)?.label || 'Platos filtrados'
                 : 'Platos recomendados'
             }
             subtitle={
               foodSearch.trim()
                 ? `Mostrando ${recommendedDishesList.length} platos disponibles`
+                : selectedCategory === 'guardadas'
+                ? 'Platos que marcaste con Me encanta'
+                : selectedCategory !== 'todas'
+                ? `${recommendedDishesList.length} platos en esta categoría`
                 : 'Platos seleccionados por chefs y cocinas de autor'
             }
-            icon={foodSearch.trim() ? <Utensils className="w-4 h-4 text-emerald-500" /> : <Sparkles className="w-4 h-4 text-emerald-500" />}
-            badge={`${recommendedDishesList.length} platos`}
+            badge={showSkeletons ? 'Cargando...' : `${recommendedDishesList.length} platos`}
+            actionText={selectedCategory !== 'todas' ? 'Ver todos' : undefined}
+            onAction={selectedCategory !== 'todas' ? () => onSelectCategory('todas') : undefined}
             isDarkMode={isDarkMode}
           />
 
-          {recommendedDishesList.length === 0 ? (
+          {showSkeletons ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <ProductSkeleton key={`skeleton-rec-${i}`} isDarkMode={isDarkMode} />
+              ))}
+            </div>
+          ) : recommendedDishesList.length === 0 ? (
             <div
               className={`text-center py-12 px-4 rounded-3xl border ${
                 isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'
@@ -1767,11 +1942,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-              {recommendedDishesList.map((dish) => {
+              {paginatedDishes.map((dish) => {
                 const qty = cartItems[dish.id] || 0;
                 const isLiked = !!likedDishes[dish.id];
 
-                return (
+  return (
                   <div
                     key={`rec-${dish.id}`}
                     onClick={() => onSelectDish(dish)}
@@ -1792,6 +1967,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           src={dish.img}
                           alt={dish.name}
                           loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -1839,6 +2015,18 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                         >
                           {money(dish.price)}
                         </span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold">
+                          <Star
+                            className={`w-3 h-3 ${
+                              dish.rating && dish.rating > 0
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-400'
+                            }`}
+                          />
+                          <span className={dish.rating && dish.rating > 0 ? 'text-amber-500' : 'text-slate-400'}>
+                            {dish.rating && dish.rating > 0 ? Number(dish.rating).toFixed(1) : '0'}
+                          </span>
+                        </span>
                         {dish.original_price && (
                           <span className="text-[10px] text-slate-400 line-through">
                             {money(dish.original_price)}
@@ -1865,179 +2053,27 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               })}
             </div>
           )}
-        </div>
-
-        {/* ======================================================== */}
-        {/* 10. "TODOS LOS RESTAURANTES" (LISTA VERTICAL CON PAGINACIÓN) */}
-        {/* ======================================================== */}
-        {!foodSearch.trim() && (
-          <div>
-          <SectionHeader
-            title="Todos los restaurantes"
-            subtitle="Explora todos los comercios afiliados en tu zona"
-            icon={<Store className="w-4 h-4 text-emerald-500" />}
-            badge={`${allRestaurantsFiltered.length} locales`}
-            isDarkMode={isDarkMode}
-          />
-
-          {showSkeletons ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <RestaurantCardSkeleton
-                  key={`skeleton-all-${i}`}
-                  variant="vertical"
-                  isDarkMode={isDarkMode}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 fade-in">
-              {paginatedRestaurants.map((merchant) => {
-                const { isOpen, statusText } = checkRestaurantOpen(merchant);
-
-                return (
-                  <div
-                    key={`all-rest-${merchant.id}`}
-                    onClick={() => {
-                      handleSelectMerchant(merchant);
-                    }}
-                    className={`tap rounded-3xl border shadow-sm cursor-pointer overflow-hidden transition-all ${
-                      isDarkMode
-                        ? 'bg-slate-900 border-slate-800 hover:border-slate-700'
-                        : 'bg-white border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    {/* Portada con altura fija y color de fondo para evitar CLS */}
-                    <div
-                      className={`relative h-36 sm:h-44 w-full overflow-hidden ${
-                        isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
-                      }`}
-                    >
-                      <img
-                        src={merchant.img}
-                        alt={merchant.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-
-                      {/* Badges superiores */}
-                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                        <span
-                          className={`text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-sm ${
-                            isOpen
-                              ? 'bg-emerald-500 text-slate-950'
-                              : 'bg-rose-500 text-white'
-                          }`}
-                        >
-                          {statusText}
-                        </span>
-                        {merchant.promo && (
-                          <span className="text-[10px] font-black bg-rose-500 text-white px-2 py-0.5 rounded-full shadow-sm">
-                            {merchant.promo}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Rating sobre la imagen */}
-                      <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white">
-                        <div>
-                          <h3 className="font-black text-sm sm:text-base leading-tight drop-shadow-sm">
-                            {merchant.name}
-                          </h3>
-                          <p className="text-[11px] text-slate-200 font-medium truncate mt-0.5">
-                            {merchant.kind}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-1 bg-slate-950/80 backdrop-blur-xs px-2.5 py-1 rounded-xl font-bold text-xs">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          <span>{merchant.rating}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Info inferior */}
-                    <div className="p-3 flex items-center justify-between text-xs text-slate-500 font-bold">
-                      <div className="flex items-center gap-3">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{merchant.time} min</span>
-                        </span>
-                        <span>•</span>
-                        <span
-                          className={`font-black ${
-                            isDarkMode ? 'text-emerald-400' : 'text-emerald-600'
-                          }`}
-                        >
-                          {merchant.fee === 0 ? 'Envío gratis' : `Envío ${money(merchant.fee)}`}
-                        </span>
-                      </div>
-
-                      <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-0.5">
-                        Ver menú <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Botón Cargar Más / Paginación Infinita */}
-          {visibleRestaurantsCount < allRestaurantsFiltered.length && (
-            <div className="text-center pt-3">
+          {visibleDishesCount < recommendedDishesList.length && (
+            <div className="flex justify-center pt-4">
               <button
                 type="button"
-                onClick={handleLoadMoreRestaurants}
-                disabled={isLoadingMoreRestaurants}
-                className="tap px-6 py-2.5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-black text-xs shadow-md transition-all cursor-pointer"
+                onClick={() =>
+                  setVisibleDishesCount((prev) =>
+                    Math.min(prev + DISHES_PAGE_SIZE, recommendedDishesList.length)
+                  )
+                }
+                className={`tap px-5 py-2.5 rounded-2xl border text-xs font-black transition-all cursor-pointer ${
+                  isDarkMode
+                    ? 'bg-slate-900 border-slate-800 text-slate-200 hover:border-slate-700'
+                    : 'bg-white border-slate-200 text-slate-800 hover:border-slate-300 shadow-xs'
+                }`}
               >
-                {isLoadingMoreRestaurants ? 'Cargando más locales...' : 'Ver más restaurantes'}
+                Ver más platos ({recommendedDishesList.length - visibleDishesCount} disponibles)
               </button>
             </div>
           )}
         </div>
-        )}
       </div>
-
-      {/* ======================================================== */}
-      {/* 11. CARRITO FLOTANTE (SOBRE LA NAVEGACIÓN INFERIOR) */}
-      {/* ======================================================== */}
-      {cartCount > 0 && onOpenCart && (
-        <div className="fixed bottom-24 left-4 right-4 z-40 max-w-lg mx-auto pointer-events-auto">
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="tap w-full h-14 rounded-2xl bg-slate-950 text-white shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-between px-4 sm:px-5 border border-emerald-500/30 cursor-pointer active:scale-98 transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="h-9 w-9 rounded-xl bg-emerald-500 text-slate-950 grid place-items-center font-black">
-                  <ShoppingCart className="w-4 h-4" />
-                </div>
-                <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-rose-500 text-white font-black text-[9px] grid place-items-center shadow-xs">
-                  {cartCount}
-                </span>
-              </div>
-              <div className="text-left">
-                <span className="text-xs font-black block leading-tight">Ver carrito</span>
-                <span className="text-[10px] text-slate-400">
-                  {cartCount} {cartCount === 1 ? 'producto' : 'productos'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="font-black text-sm text-emerald-400">
-                {money(cartTotal)}
-              </span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </div>
-          </button>
-        </div>
-      )}
     </div>
   );
 };

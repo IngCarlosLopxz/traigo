@@ -156,6 +156,11 @@ function sanitizeUrl(url?: string | null): string {
   return url.replace(/[\r\n\s]+/g, "");
 }
 
+const settingsListeners = new Set<(settings: SystemSettings) => void>();
+let settingsChannel: ReturnType<typeof supabase.channel> | null = null;
+let settingsChannelSeq = 0;
+let settingsCleanupWindow: (() => void) | null = null;
+
 export const adminService = {
   getLocalSettings(): SystemSettings {
     return getLocal("system_settings", DEFAULT_SETTINGS);
@@ -196,47 +201,65 @@ export const adminService = {
   },
 
   subscribeToSettings(callback: (settings: SystemSettings) => void): () => void {
-    const channel = supabase
-      .channel("system_settings_realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "system_settings" },
-        (payload) => {
-          if (payload.new && typeof payload.new === "object") {
-            const updated = { ...DEFAULT_SETTINGS, ...payload.new } as SystemSettings;
-            setLocal("system_settings", updated);
-            callback(updated);
+    settingsListeners.add(callback);
+
+    if (!settingsChannel) {
+      const notifyAll = (next: SystemSettings) => {
+        settingsListeners.forEach((cb) => cb(next));
+      };
+
+      settingsChannel = supabase
+        .channel(`system_settings_realtime_${++settingsChannelSeq}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "system_settings" },
+          (payload) => {
+            if (payload.new && typeof payload.new === "object") {
+              const updated = { ...DEFAULT_SETTINGS, ...payload.new } as SystemSettings;
+              setLocal("system_settings", updated);
+              notifyAll(updated);
+            }
           }
+        )
+        .subscribe();
+
+      const handleStorage = (e: StorageEvent) => {
+        if (e.key === "traigo_system_settings" && e.newValue) {
+          try {
+            const parsed = JSON.parse(e.newValue);
+            notifyAll({ ...DEFAULT_SETTINGS, ...parsed });
+          } catch {}
         }
-      )
-      .subscribe();
+      };
 
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === "traigo_system_settings" && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          callback({ ...DEFAULT_SETTINGS, ...parsed });
-        } catch {}
+      const handleCustom = (e: Event) => {
+        const customEvent = e as CustomEvent<SystemSettings>;
+        if (customEvent.detail) {
+          notifyAll(customEvent.detail);
+        }
+      };
+
+      if (typeof window !== "undefined") {
+        window.addEventListener("storage", handleStorage);
+        window.addEventListener("traigo_settings_updated", handleCustom);
+        settingsCleanupWindow = () => {
+          window.removeEventListener("storage", handleStorage);
+          window.removeEventListener("traigo_settings_updated", handleCustom);
+        };
       }
-    };
-
-    const handleCustom = (e: Event) => {
-      const customEvent = e as CustomEvent<SystemSettings>;
-      if (customEvent.detail) {
-        callback(customEvent.detail);
-      }
-    };
-
-    if (typeof window !== "undefined") {
-      window.addEventListener("storage", handleStorage);
-      window.addEventListener("traigo_settings_updated", handleCustom);
     }
 
     return () => {
-      supabase.removeChannel(channel);
-      if (typeof window !== "undefined") {
-        window.removeEventListener("storage", handleStorage);
-        window.removeEventListener("traigo_settings_updated", handleCustom);
+      settingsListeners.delete(callback);
+      if (settingsListeners.size === 0) {
+        if (settingsChannel) {
+          supabase.removeChannel(settingsChannel);
+          settingsChannel = null;
+        }
+        if (settingsCleanupWindow) {
+          settingsCleanupWindow();
+          settingsCleanupWindow = null;
+        }
       }
     };
   },
