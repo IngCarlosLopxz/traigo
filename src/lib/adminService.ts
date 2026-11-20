@@ -315,14 +315,14 @@ export const adminService = {
         .select("*")
         .order("ranking_position", { ascending: true });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         setLocal("guilds", data);
         return data as Guild[];
       }
     } catch (e) {
-      console.warn("Supabase guilds no disponible, usando fallback local:", e);
+      console.warn("Supabase guilds no disponible:", e);
     }
-    return getLocal("guilds", DEFAULT_GUILDS);
+    return [];
   },
 
   async saveGuild(guild: Partial<Guild>): Promise<Guild> {
@@ -335,7 +335,7 @@ export const adminService = {
       if (idx !== -1) guilds[idx] = updatedGuild;
     } else {
       updatedGuild = {
-        id: `g-${Date.now()}`,
+        id: crypto.randomUUID(),
         code: guild.code?.toUpperCase() || `GREMIO-${Date.now()}`,
         name: guild.name || "Nuevo Gremio",
         city: guild.city || "Sincelejo",
@@ -378,7 +378,7 @@ export const adminService = {
         .select("*")
         .order("sort_order", { ascending: true });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         setLocal("banners", data);
         try {
           localStorage.setItem("traigo_banners_cache", JSON.stringify(data));
@@ -386,9 +386,9 @@ export const adminService = {
         return data as Banner[];
       }
     } catch (e) {
-      console.warn("Supabase banners no disponible, usando fallback local:", e);
+      console.warn("Supabase banners no disponible:", e);
     }
-    return getLocal("banners", DEFAULT_BANNERS);
+    return [];
   },
 
   async saveBanner(banner: Partial<Banner>): Promise<Banner> {
@@ -508,14 +508,14 @@ export const adminService = {
   async getRestaurants(): Promise<Restaurant[]> {
     try {
       const { data, error } = await supabase.from("restaurants").select("*");
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data.map((r: any) => ({
           ...r,
           image_url: sanitizeUrl(r.image_url),
         })) as Restaurant[];
       }
     } catch {}
-    return getLocal("restaurants_cache", []);
+    return [];
   },
 
   async saveRestaurant(restaurant: Partial<Restaurant>): Promise<Restaurant> {
@@ -640,37 +640,9 @@ export const adminService = {
         .from("promotions")
         .select("*")
         .order("created_at", { ascending: false });
-      if (!error && data && data.length > 0) return data as Promotion[];
+      if (!error && data) return data as Promotion[];
     } catch {}
-    return [
-      {
-        id: "p-1",
-        code: "VIAJE50",
-        title: "Tiquete 50% DCTO en Viajes",
-        description: "Válido para servicio de transporte en motocarro.",
-        discount_percent: 50,
-        service_type: "viajes",
-        is_active: true,
-      },
-      {
-        id: "p-2",
-        code: "ENVIOGRATIS",
-        title: "Tiquete Domicilio 100% Gratis",
-        description: "Aplica en pedidos de comida superiores a $20.000.",
-        discount_percent: 100,
-        service_type: "comida",
-        is_active: true,
-      },
-      {
-        id: "p-3",
-        code: "TRAIGO10K",
-        title: "Vale $10.000 COP de Bienvenida",
-        description: "Bono directo para tu primera compra o carrera.",
-        discount_amount: 10000,
-        service_type: "all",
-        is_active: true,
-      },
-    ];
+    return [];
   },
 
   async savePromotion(promo: Partial<Promotion>): Promise<Promotion> {
@@ -741,71 +713,163 @@ export const adminService = {
   },
 
   // ----------------------------------------------------------------------------
-  // 7. MÉTRICAS Y ESTADÍSTICAS DEL SISTEMA
+  // 7. MÉTRICAS Y ESTADÍSTICAS DEL SISTEMA (100% REALES DESDE SUPABASE)
   // ----------------------------------------------------------------------------
   async getMetrics(): Promise<{
     totalUsers: number;
     totalClients: number;
     totalDrivers: number;
+    connectedDrivers: number;
     totalCouriers: number;
     totalOrders: number;
     totalRides: number;
     completedOrders: number;
     activeOrders: number;
     totalGrossCop: number;
+    avgRideCop: number;
     totalMessagesCount: number;
+    weeklyData: Array<{ day: string; motos: number; food: number; hM: string; hF: string }>;
+    distribution: { motocarroPct: number; foodPct: number; deliveryPct: number };
+    peakHours: { morningPct: number; middayPct: number; nightPct: number };
   }> {
     let users: Profile[] = [];
     let orders: Order[] = [];
 
     try {
-      const { data: u } = await supabase.from("profiles").select("id, role");
+      const { data: u } = await supabase.from("profiles").select("id, role, is_available");
       if (u) users = u as Profile[];
     } catch {}
 
     try {
       const { data: o } = await supabase
         .from("orders")
-        .select("id, order_type, status, amount");
+        .select("id, order_type, status, amount, created_at");
       if (o) orders = o as Order[];
     } catch {}
 
-    const totalUsers = users.length || 12;
-    const totalClients = users.filter((u) => u.role === "cliente").length || 8;
-    const totalDrivers =
-      users.filter((u) => u.role === "conductor_motocarro").length || 3;
-    const totalCouriers =
-      users.filter((u) => u.role === "repartidor").length || 1;
+    const totalUsers = users.length;
+    const totalClients = users.filter((u) => u.role === "cliente").length;
+    const totalDrivers = users.filter(
+      (u) => u.role === "conductor_motocarro" || u.role === "repartidor"
+    ).length;
+    const connectedDrivers = users.filter(
+      (u) =>
+        (u.role === "conductor_motocarro" || u.role === "repartidor") &&
+        Boolean(u.is_available)
+    ).length;
+    const totalCouriers = users.filter((u) => u.role === "repartidor").length;
 
-    const totalOrders = orders.length || 24;
-    const totalRides =
-      orders.filter((o) => o.order_type === "motocarro").length || 15;
-    const completedOrders =
-      orders.filter((o) => o.status === "finalizado").length || 18;
-    const activeOrders =
-      orders.filter((o) =>
-        ["solicitado", "confirmado", "en_camino", "en_sitio"].includes(o.status)
-      ).length || 2;
+    const totalOrders = orders.filter((o) => o.order_type === "domicilio").length;
+    const totalRides = orders.filter((o) => o.order_type === "motocarro").length;
+    const completedOrders = orders.filter((o) => o.status === "finalizado").length;
+    const activeOrders = orders.filter((o) =>
+      ["solicitado", "confirmado", "en_camino", "en_sitio"].includes(o.status)
+    ).length;
 
     const totalGrossCop = orders.reduce(
       (sum, o) => (o.status === "finalizado" ? sum + (Number(o.amount) || 0) : sum),
       0
-    ) || 348500;
+    );
 
-    // Conteo estimado de mensajes acumulados
-    const totalMessagesCount = getLocal("messages_counter", 86);
+    const finalizedRides = orders.filter(
+      (o) => o.order_type === "motocarro" && o.status === "finalizado"
+    );
+    const avgRideCop =
+      finalizedRides.length > 0
+        ? Math.round(
+            finalizedRides.reduce((sum, o) => sum + (Number(o.amount) || 0), 0) /
+              finalizedRides.length
+          )
+        : 0;
+
+    // Gráfica semanal real (Lun-Dom de los últimos 7 días)
+    const dayLabels = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const orderedDayIndices = [1, 2, 3, 4, 5, 6, 0];
+    const countsByDay: Record<number, { motos: number; food: number }> = {
+      0: { motos: 0, food: 0 },
+      1: { motos: 0, food: 0 },
+      2: { motos: 0, food: 0 },
+      3: { motos: 0, food: 0 },
+      4: { motos: 0, food: 0 },
+      5: { motos: 0, food: 0 },
+      6: { motos: 0, food: 0 },
+    };
+
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    for (const o of orders) {
+      if (!o.created_at) continue;
+      const ts = new Date(o.created_at).getTime();
+      if (Number.isNaN(ts) || ts < sevenDaysAgo) continue;
+      const dayIdx = new Date(ts).getDay();
+      if (o.order_type === "motocarro") {
+        countsByDay[dayIdx].motos += 1;
+      } else {
+        countsByDay[dayIdx].food += 1;
+      }
+    }
+
+    const maxWeeklyCount = Math.max(
+      1,
+      ...orderedDayIndices.flatMap((d) => [countsByDay[d].motos, countsByDay[d].food])
+    );
+
+    const weeklyData = orderedDayIndices.map((dayIdx) => {
+      const motos = countsByDay[dayIdx].motos;
+      const food = countsByDay[dayIdx].food;
+      return {
+        day: dayLabels[dayIdx],
+        motos,
+        food,
+        hM: motos > 0 ? `${Math.round((motos / maxWeeklyCount) * 100)}%` : "0%",
+        hF: food > 0 ? `${Math.round((food / maxWeeklyCount) * 100)}%` : "0%",
+      };
+    });
+
+    // Distribución de ingresos/servicios real
+    const totalAllOrders = orders.length;
+    const motocarroPct =
+      totalAllOrders > 0 ? Math.round((totalRides / totalAllOrders) * 100) : 0;
+    const foodPct =
+      totalAllOrders > 0 ? Math.round((totalOrders / totalAllOrders) * 100) : 0;
+    const deliveryPct =
+      totalAllOrders > 0 ? Math.max(0, 100 - motocarroPct - foodPct) : 0;
+
+    // Horas pico reales
+    let morningCount = 0;
+    let middayCount = 0;
+    let nightCount = 0;
+    for (const o of orders) {
+      if (!o.created_at) continue;
+      const h = new Date(o.created_at).getHours();
+      if (h >= 6 && h < 11) morningCount += 1;
+      else if (h >= 11 && h < 16) middayCount += 1;
+      else if (h >= 17 && h < 22) nightCount += 1;
+    }
+    const maxPeak = Math.max(1, morningCount, middayCount, nightCount);
+    const peakHours = {
+      morningPct: morningCount > 0 ? Math.round((morningCount / maxPeak) * 100) : 0,
+      middayPct: middayCount > 0 ? Math.round((middayCount / maxPeak) * 100) : 0,
+      nightPct: nightCount > 0 ? Math.round((nightCount / maxPeak) * 100) : 0,
+    };
+
+    const totalMessagesCount = 0;
 
     return {
       totalUsers,
       totalClients,
       totalDrivers,
+      connectedDrivers,
       totalCouriers,
       totalOrders,
       totalRides,
       completedOrders,
       activeOrders,
       totalGrossCop,
+      avgRideCop,
       totalMessagesCount,
+      weeklyData,
+      distribution: { motocarroPct, foodPct, deliveryPct },
+      peakHours,
     };
   },
 
