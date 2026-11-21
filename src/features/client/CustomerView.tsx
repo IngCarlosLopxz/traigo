@@ -24,7 +24,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { AlertService } from "../../lib/alertService";
 import { BottomNavBar, type NavTab } from "../../components/BottomNavBar";
-import { adminService } from "../../lib/adminService";
+import { adminService, getActiveDeliveryFee } from "../../lib/adminService";
 import type { SystemSettings } from "../../types/database.types";
 import { DomiciliosView } from "../../components/DomiciliosView";
 import { CarrosView } from "../../components/CarrosView";
@@ -35,7 +35,14 @@ import { LocationPermissionModal } from "../../components/LocationPermissionModa
 import { TukTukIcon } from "../../components/TukTukIcon";
 import { FloatingStreakBadge } from "../../components/FloatingStreakBadge";
 import { recordTodayOrder, syncStreakFromOrders } from "../../lib/streakService";
-import { getSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
+import { getSavedThemeIsDark, setSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
+import {
+  MAX_REVIEW_WORDS,
+  MAX_REVIEW_CHARS,
+  countReviewWords,
+  validateProductReview,
+  type ProductReviewItem,
+} from "../../lib/reviewValidation";
 
 import {
   Menu,
@@ -49,6 +56,7 @@ import {
   User,
   Bike,
   AlertCircle,
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   History,
@@ -218,27 +226,18 @@ export function CustomerView() {
     return {};
   });
   
-  // Modo oscuro / modo claro (respeta tema del sistema y preferencia manual guardada)
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => getSavedThemeIsDark());
+  // Modo claro por defecto siempre; modo oscuro únicamente si el usuario actual lo activó en su configuración
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => getSavedThemeIsDark(user?.id));
 
   useEffect(() => {
-    applyAppTheme(isDarkMode);
-  }, [isDarkMode]);
+    const savedForUser = getSavedThemeIsDark(user?.id);
+    setIsDarkMode(savedForUser);
+    applyAppTheme(savedForUser, user?.id);
+  }, [user?.id]);
 
-  // Escuchar cambios reactivos en el tema del sistema operativo (solo si el usuario no ha fijado una preferencia manual)
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
-      const manual = localStorage.getItem("traigo_theme_manual") === "true";
-      if (!manual) {
-        setIsDarkMode(e.matches);
-        applyAppTheme(e.matches);
-      }
-    };
-    mediaQuery.addEventListener("change", handleSystemThemeChange);
-    return () => mediaQuery.removeEventListener("change", handleSystemThemeChange);
-  }, []);
+    applyAppTheme(isDarkMode, user?.id);
+  }, [isDarkMode, user?.id]);
 
   // Ubicación del usuario: null por defecto (ninguna ubicación premarcada sin autorización del usuario)
   // Si el usuario la acepta, queda guardada permanentemente en localStorage
@@ -277,7 +276,9 @@ export function CustomerView() {
   const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
   const [rideStartTime, setRideStartTime] = useState<number | null>(null);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
-  const [is3DMap, setIs3DMap] = useState(true);
+  // Siempre inicia en 2D al entrar a la aplicación (incluso si en una sesión anterior se activó 3D)
+  const [is3DMap, setIs3DMap] = useState(false);
+  const is3DMapRef = useRef(false);
   const [foodSearch, setFoodSearch] = useState<string>("");
 
   // Instancias de búsqueda difusa inteligente (Fuzzy search) con Fuse.js (solo indexa cuando hay búsqueda)
@@ -313,14 +314,11 @@ export function CustomerView() {
   // Platos filtrados mediante Fuse.js y categoría seleccionada
   const searchedDishes = useMemo(() => {
     const query = foodSearch.trim();
-    if (!query || !dishFuse) {
-      if (selectedFoodType === "todas") return dishes;
-      return dishes.filter((d) => d.category === selectedFoodType);
-    }
+    if (!query || !dishFuse) return [];
     const results = dishFuse.search(query).map((res) => res.item);
     if (selectedFoodType === "todas") return results;
     return results.filter((d) => d.category === selectedFoodType);
-  }, [foodSearch, selectedFoodType, dishes, dishFuse]);
+  }, [foodSearch, selectedFoodType, dishFuse]);
 
   // Tiendas/Restaurantes coincidentes por Fuse.js
   const searchedMerchants = useMemo(() => {
@@ -330,6 +328,8 @@ export function CustomerView() {
   }, [foodSearch, merchantFuse]);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [activeDrawerView, setActiveDrawerView] = useState<string | null>(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
+  const [faqCategory, setFaqCategory] = useState<"todos" | "viajes" | "comida" | "cuenta">("todos");
   const [toastText, setToastText] = useState<string | null>(null);
   const [userPoints, setUserPoints] = useState<number>(0);
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
@@ -479,9 +479,13 @@ export function CustomerView() {
     const unsubP = adminService.subscribeToProducts(() => {
       fetchDbData();
     });
+    const unsubPr = adminService.subscribeToTable("promotions", () => {
+      fetchDbData();
+    });
     return () => {
       unsubR();
       unsubP();
+      unsubPr();
     };
   }, [fetchDbData]);
 
@@ -506,10 +510,168 @@ export function CustomerView() {
   };
 
   useEffect(() => {
-    if (user) {
-      fetchUserPoints();
-    }
+    if (!user) return;
+    fetchUserPoints();
+
+    const channel = supabase
+      .channel(`user_points_realtime_${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "user_points",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const nextBal = (payload.new as any)?.balance;
+          if (typeof nextBal === "number") {
+            setUserPoints(nextBal);
+          } else {
+            fetchUserPoints();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user]);
+
+  // Pedido pendiente de domicilio: DESHABILITADO por petición del usuario ("domicilio en camino quítalo")
+  const [pendingFoodOrder] = useState<PendingOrder | null>(null);
+
+  // Pedido activo de domicilio: sincronizado con Supabase y persistido en localStorage para que no se borre
+  const [activeFoodOrder, setActiveFoodOrder] = useState<ActiveFoodOrder | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("traigo_active_food_order");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.id && parsed.dbStatus !== "finalizado" && parsed.dbStatus !== "cancelado") {
+            return parsed as ActiveFoodOrder;
+          }
+        }
+      } catch {}
+    }
+    return null;
+  });
+
+  const buildActiveFoodOrderFromDb = useCallback(
+    async (dbOrder: any, existingOrder?: ActiveFoodOrder | null): Promise<ActiveFoodOrder> => {
+      let cachedItems: ActiveFoodOrderItem[] = existingOrder?.items || [];
+      if (!cachedItems.length && typeof window !== "undefined") {
+        try {
+          const raw = localStorage.getItem("traigo_active_food_order");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed?.items) && parsed.items.length > 0) {
+              cachedItems = parsed.items;
+            }
+          }
+        } catch {}
+      }
+
+      const codeMatch =
+        typeof dbOrder.description === "string"
+          ? dbOrder.description.match(/\[COD:([A-Z0-9-]+)\]/i)
+          : null;
+      const trackingCode =
+        codeMatch?.[1]?.toUpperCase() ||
+        existingOrder?.trackingCode ||
+        String(dbOrder.id).slice(0, 8).toUpperCase();
+
+      if (!cachedItems.length && typeof dbOrder.description === "string") {
+        const cleanDesc = dbOrder.description
+          .replace(/\[COD:[A-Z0-9-]+\]\s*/i, "")
+          .replace(/^Pedido de Comida:\s*/i, "");
+        cachedItems = cleanDesc
+          .split(",")
+          .map((part: string) => part.trim())
+          .filter(Boolean)
+          .map((part: string) => {
+            const match = part.match(/^(\d+)x\s+(.+)$/i);
+            return {
+              name: match ? match[2].trim() : part,
+              qty: match ? Number(match[1]) || 1 : 1,
+              img: "",
+              price: 0,
+            };
+          });
+      }
+
+      const dbStatus = (dbOrder.status || "solicitado") as ActiveFoodOrder["dbStatus"];
+      const isAccepted = Boolean(
+        dbOrder.driver_id && (dbStatus === "confirmado" || dbStatus === "en_camino" || dbStatus === "en_sitio")
+      );
+
+      let driverName = existingOrder?.driverName;
+      let driverPhone = existingOrder?.driverPhone;
+      let driverAvatar = existingOrder?.driverAvatar;
+      let driverRating = existingOrder?.driverRating;
+      let courierCoords: [number, number] | undefined = existingOrder?.courierCoords;
+
+      const baseCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+      const nearby = getNearbyLocations(baseCoords);
+
+      if (isAccepted && dbOrder.driver_id) {
+        try {
+          const { data: drv } = await supabase
+            .from("profiles")
+            .select("id, full_name, phone, avatar_url, driver_rating, current_lat, current_lng")
+            .eq("id", dbOrder.driver_id)
+            .maybeSingle();
+
+          if (drv) {
+            driverName = drv.full_name || "Domiciliario Traigo";
+            driverPhone = drv.phone || undefined;
+            driverAvatar = drv.avatar_url || undefined;
+            driverRating = Number(drv.driver_rating) || 4.9;
+            if (typeof drv.current_lng === "number" && typeof drv.current_lat === "number") {
+              courierCoords = [drv.current_lng, drv.current_lat];
+            }
+          }
+        } catch {}
+
+        if (!courierCoords) {
+          if (typeof dbOrder.pickup_lng === "number" && typeof dbOrder.pickup_lat === "number" && dbStatus === "confirmado") {
+            courierCoords = [dbOrder.pickup_lng, dbOrder.pickup_lat];
+          } else {
+            courierCoords = dbStatus === "confirmado" ? nearby.restaurantCoords : nearby.courierCoords;
+          }
+        }
+      }
+
+      const statusLabel = !isAccepted
+        ? "Buscando domiciliario..."
+        : dbStatus === "confirmado"
+        ? "Recogiendo tu pedido"
+        : dbStatus === "en_sitio"
+        ? "El domiciliario llegó"
+        : "En camino a tu ubicación";
+
+      return {
+        id: String(dbOrder.id),
+        trackingCode,
+        items: cachedItems,
+        restaurantName: dbOrder.pickup_address || existingOrder?.restaurantName || "Restaurante Aliado",
+        total: Number(dbOrder.amount) || existingOrder?.total || 0,
+        status: statusLabel,
+        dbStatus,
+        createdAt: existingOrder?.createdAt || "Pedido activo",
+        startTime: dbOrder.created_at ? new Date(dbOrder.created_at).getTime() : existingOrder?.startTime || Date.now(),
+        deliveryAddress: dbOrder.dropoff_address || existingOrder?.deliveryAddress,
+        driverId: dbOrder.driver_id || null,
+        driverName: isAccepted ? driverName || "Domiciliario Traigo" : undefined,
+        driverPhone: isAccepted ? driverPhone : undefined,
+        driverAvatar: isAccepted ? driverAvatar : undefined,
+        driverRating: isAccepted ? driverRating || 4.9 : undefined,
+        courierCoords: isAccepted ? courierCoords : undefined,
+      };
+    },
+    [userCoords]
+  );
 
   const fetchOrders = async () => {
     if (!user) return;
@@ -531,6 +693,26 @@ export function CustomerView() {
           items: o.items || o.description,
         }));
         setUserOrders(normalized as unknown as Order[]);
+
+        // Sincronizar pedido activo de domicilio desde la base de datos para que no se borre
+        const activeDbDomicilio = data.find(
+          (o: any) =>
+            o.order_type === "domicilio" &&
+            ["solicitado", "confirmado", "en_camino", "en_sitio"].includes(o.status)
+        );
+
+        if (activeDbDomicilio) {
+          const syncedOrder = await buildActiveFoodOrderFromDb(activeDbDomicilio, activeFoodOrder);
+          setActiveFoodOrder(syncedOrder);
+          try {
+            localStorage.setItem("traigo_active_food_order", JSON.stringify(syncedOrder));
+          } catch {}
+        } else {
+          setActiveFoodOrder(null);
+          try {
+            localStorage.removeItem("traigo_active_food_order");
+          } catch {}
+        }
       }
     } catch (err) {
       console.warn("Aviso fetch orders:", err);
@@ -552,19 +734,6 @@ export function CustomerView() {
       fetchOrders();
     }
   }, [drawerOpen, activeDrawerView]);
-
-  // Pedido pendiente de domicilio: DESHABILITADO por petición del usuario ("domicilio en camino quítalo")
-  const [pendingFoodOrder] = useState<PendingOrder | null>(null);
-
-  // Pedido activo de domicilio: limpio por defecto para no mostrar pedidos simulados ni cacheados
-  const [activeFoodOrder, setActiveFoodOrder] = useState<ActiveFoodOrder | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem("traigo_active_food_order");
-      } catch {}
-    }
-    return null;
-  });
 
   const handleDismissFoodOrder = () => {
     setActiveFoodOrder(null);
@@ -615,8 +784,91 @@ export function CustomerView() {
     }
   });
 
-  const handleRateDish = useCallback(async (dishId: string | number, stars: number) => {
+  const [dishReviews, setDishReviews] = useState<ProductReviewItem[]>([]);
+  const [isLoadingReviews, setIsLoadingReviews] = useState<boolean>(false);
+  const [isReviewComposerOpen, setIsReviewComposerOpen] = useState<boolean>(false);
+  const [reviewDraftRating, setReviewDraftRating] = useState<number>(0);
+  const [reviewDraftText, setReviewDraftText] = useState<string>("");
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
+
+  const syncProductRatingInState = useCallback((productId: string, rating: number, ratingCount: number) => {
+    setDishes((prev) =>
+      prev.map((d) =>
+        String(d.id) === productId
+          ? { ...d, rating, rating_count: ratingCount }
+          : d
+      )
+    );
+    setViewingDish((prev) =>
+      prev && String(prev.id) === productId
+        ? { ...prev, rating, rating_count: ratingCount }
+        : prev
+    );
+  }, []);
+
+  const fetchDishReviews = useCallback(async (dishId: string | number) => {
     const key = String(dishId);
+    setIsLoadingReviews(true);
+    try {
+      const { data, error } = await supabase
+        .from("product_ratings")
+        .select("id, user_id, product_id, rating, review, reviewer_name, created_at, updated_at")
+        .eq("product_id", key)
+        .order("updated_at", { ascending: false });
+
+      if (error) {
+        // Fallback if remote DB hasn't applied the review/reviewer_name columns yet
+        const { data: fallbackRows } = await supabase
+          .from("product_ratings")
+          .select("id, user_id, product_id, rating, created_at, updated_at")
+          .eq("product_id", key)
+          .order("updated_at", { ascending: false });
+
+        const mappedFallback: ProductReviewItem[] = (fallbackRows || []).map((row: any) => ({
+          id: String(row.id),
+          user_id: String(row.user_id),
+          product_id: String(row.product_id),
+          rating: Number(row.rating) || 0,
+          review: null,
+          reviewer_name: null,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        }));
+        setDishReviews(mappedFallback);
+        const own = user?.id ? mappedFallback.find((r) => r.user_id === user.id) : undefined;
+        setReviewDraftRating(own?.rating || dishRatings[key] || 0);
+        setReviewDraftText(own?.review || "");
+        return;
+      }
+
+      const mapped: ProductReviewItem[] = (data || []).map((row: any) => ({
+        id: String(row.id),
+        user_id: String(row.user_id),
+        product_id: String(row.product_id),
+        rating: Number(row.rating) || 0,
+        review: typeof row.review === "string" ? row.review : null,
+        reviewer_name: typeof row.reviewer_name === "string" ? row.reviewer_name : null,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      }));
+      setDishReviews(mapped);
+      const own = user?.id ? mapped.find((r) => r.user_id === user.id) : undefined;
+      setReviewDraftRating(own?.rating || dishRatings[key] || 0);
+      setReviewDraftText(own?.review || "");
+    } catch (err) {
+      console.warn("Error cargando reseñas del producto:", err);
+      setDishReviews([]);
+    } finally {
+      setIsLoadingReviews(false);
+    }
+  }, [user?.id, dishRatings]);
+
+  const handleRateDish = useCallback(async (dishId: string | number, stars: number) => {
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) return;
+    const key = String(dishId);
+    setReviewDraftRating(stars);
+    setReviewError(null);
     setDishRatings((prev) => {
       const next = { ...prev, [key]: stars };
       try {
@@ -630,9 +882,29 @@ export function CustomerView() {
       const { data: authData } = await supabase.auth.getUser();
       const uid = authData?.user?.id;
       if (uid) {
-        await supabase
+        const displayName = (profile?.full_name || authData?.user?.user_metadata?.full_name || "Cliente Traigo").trim();
+        const { error: upsertErr } = await supabase
           .from("product_ratings")
-          .upsert({ user_id: uid, product_id: key, rating: stars, updated_at: new Date().toISOString() }, { onConflict: "user_id,product_id" });
+          .upsert(
+            {
+              user_id: uid,
+              product_id: key,
+              rating: stars,
+              reviewer_name: displayName,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id,product_id" }
+          );
+
+        if (upsertErr) {
+          // Fallback without reviewer_name if migration isn't on remote yet
+          await supabase
+            .from("product_ratings")
+            .upsert(
+              { user_id: uid, product_id: key, rating: stars, updated_at: new Date().toISOString() },
+              { onConflict: "user_id,product_id" }
+            );
+        }
 
         const { data: prodRow } = await supabase
           .from("products")
@@ -641,23 +913,103 @@ export function CustomerView() {
           .single();
 
         if (prodRow) {
-          setDishes((prev) =>
-            prev.map((d) =>
-              String(d.id) === key
-                ? {
-                    ...d,
-                    rating: Number(prodRow.rating) || 0,
-                    rating_count: Number(prodRow.rating_count) || 0,
-                  }
-                : d
-            )
-          );
+          syncProductRatingInState(key, Number(prodRow.rating) || 0, Number(prodRow.rating_count) || 0);
         }
+        void fetchDishReviews(key);
       }
     } catch (err) {
       console.warn("Error guardando calificación en Supabase:", err);
     }
-  }, []);
+  }, [profile?.full_name, syncProductRatingInState, fetchDishReviews]);
+
+  const handleSubmitDishReview = useCallback(async (dishId: string | number) => {
+    const key = String(dishId);
+    const validation = validateProductReview(reviewDraftRating, reviewDraftText, { requireText: true });
+    if (!validation.valid) {
+      setReviewError(validation.error || "Revisa los datos de tu reseña.");
+      return;
+    }
+
+    setReviewError(null);
+    setIsSubmittingReview(true);
+
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (!uid) {
+        setReviewError("Inicia sesión para publicar una reseña.");
+        return;
+      }
+
+      // Verificar que solo exista una reseña por cuenta para este producto
+      const alreadyPublished = dishReviews.some(
+        (r) => r.user_id === uid && Boolean(r.review && r.review.trim().length > 0)
+      );
+      if (alreadyPublished) {
+        setReviewError("Solo puedes publicar una reseña por cuenta en este plato.");
+        return;
+      }
+
+      const displayName = (
+        profile?.full_name ||
+        authData?.user?.user_metadata?.full_name ||
+        "Cliente Traigo"
+      ).trim();
+
+      const { error: upsertErr } = await supabase
+        .from("product_ratings")
+        .upsert(
+          {
+            user_id: uid,
+            product_id: key,
+            rating: reviewDraftRating,
+            review: validation.cleanedReview,
+            reviewer_name: displayName,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,product_id" }
+        );
+
+      if (upsertErr) {
+        console.warn("Error guardando reseña en Supabase:", upsertErr);
+        setReviewError(
+          upsertErr.code === "42501"
+            ? "Ya publicaste tu reseña para este plato."
+            : "No se pudo guardar la reseña en este momento. Intenta nuevamente."
+        );
+        return;
+      }
+
+      setDishRatings((prev) => {
+        const next = { ...prev, [key]: reviewDraftRating };
+        try {
+          localStorage.setItem("traigo_dish_ratings", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+
+      const { data: prodRow } = await supabase
+        .from("products")
+        .select("rating, rating_count")
+        .eq("id", key)
+        .single();
+
+      if (prodRow) {
+        syncProductRatingInState(key, Number(prodRow.rating) || 0, Number(prodRow.rating_count) || 0);
+      }
+
+      setIsReviewComposerOpen(false);
+      setReviewDraftText("");
+      await fetchDishReviews(key);
+      showToast("¡Reseña publicada con éxito!");
+    } catch (err) {
+      console.warn("Error enviando reseña:", err);
+      setReviewError("Ocurrió un error al publicar tu reseña.");
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  }, [reviewDraftRating, reviewDraftText, dishReviews, profile?.full_name, syncProductRatingInState, fetchDishReviews]);
+
   const [selectedMerchant, setSelectedMerchant] = useState<Merchant | null>(null);
   const [isRestaurantDetailOpen, setIsRestaurantDetailOpen] = useState<boolean>(false);
   const [viewingCart, setViewingCart] = useState<boolean>(false);
@@ -667,8 +1019,20 @@ export function CustomerView() {
 
   useEffect(() => {
     setDishImageIndex(0);
+    setReviewError(null);
+    setIsReviewComposerOpen(false);
     if (dishCarouselRef.current) {
       dishCarouselRef.current.scrollLeft = 0;
+    }
+    if (viewingDish?.id) {
+      const key = String(viewingDish.id);
+      setReviewDraftRating(dishRatings[key] || 0);
+      setReviewDraftText("");
+      void fetchDishReviews(viewingDish.id);
+    } else {
+      setDishReviews([]);
+      setReviewDraftRating(0);
+      setReviewDraftText("");
     }
   }, [viewingDish?.id]);
 
@@ -686,11 +1050,39 @@ export function CustomerView() {
   };
 
   const handleCancelActiveOrder = async (orderId?: string) => {
-    if (orderElapsedSeconds >= 120) {
+    const targetId = orderId || activeFoodOrder?.id;
+    let hasAssignedDriver = Boolean(activeFoodOrder?.driverId);
+    let currentDbStatus = (activeFoodOrder?.dbStatus || "").toLowerCase();
+
+    // Verificar estado real en Supabase si es una orden persistida
+    if (user && targetId && !String(targetId).startsWith("DOM-")) {
+      try {
+        const { data: realOrder } = await supabase
+          .from("orders")
+          .select("driver_id, status")
+          .eq("id", targetId)
+          .maybeSingle();
+
+        if (realOrder) {
+          hasAssignedDriver = Boolean(realOrder.driver_id);
+          currentDbStatus = String(realOrder.status || "").toLowerCase();
+        }
+      } catch {}
+    }
+
+    const isUnaccepted =
+      !hasAssignedDriver ||
+      !currentDbStatus ||
+      currentDbStatus === "solicitado" ||
+      currentDbStatus.includes("pendiente");
+
+    if (!isUnaccepted && orderElapsedSeconds >= 120) {
       showToast("⚠️ Han pasado más de 2 minutos. El restaurante ya preparó tu pedido y no es posible cancelarlo.");
       return;
     }
     try {
+      setOrderDetailsModalOpen(false);
+      setSelectedOrderDetails(null);
       setActiveFoodOrder(null);
       if (typeof window !== "undefined") {
         try {
@@ -698,7 +1090,7 @@ export function CustomerView() {
         } catch {}
       }
       if (user) {
-        if (orderId && !orderId.startsWith("DOM-")) {
+        if (orderId && !String(orderId).startsWith("DOM-")) {
           await supabase.from("orders").update({ status: "cancelado" }).eq("id", orderId);
         } else {
           await supabase
@@ -709,10 +1101,12 @@ export function CustomerView() {
         }
         fetchOrders();
       }
-      if (mapInstance.current) {
-        toggleFoodRouteLine(mapInstance.current, false);
-        toggleFoodMarkers(mapInstance.current, false);
-      }
+      try {
+        if (mapInstance.current) {
+          toggleFoodRouteLine(mapInstance.current, false);
+          toggleFoodMarkers(mapInstance.current, false);
+        }
+      } catch {}
       showToast("Pedido cancelado correctamente");
     } catch (err: any) {
       console.warn("Aviso al cancelar pedido:", err);
@@ -792,8 +1186,8 @@ export function CustomerView() {
           }
           return;
         }
-      } catch (err) {
-        console.warn("Aviso autoLocate nativo:", err);
+      } catch {
+        // Fallback a geolocation web si el nativo no está disponible
       }
 
       if (!locationAcquired && "geolocation" in navigator) {
@@ -807,8 +1201,7 @@ export function CustomerView() {
               localStorage.setItem("traigo_accepted_coords", JSON.stringify(coords));
             }
           },
-          (err) => {
-            console.warn("Aviso autoLocate fallback:", err);
+          () => {
             // Cuando no capte la ubicación al entrar a la app, mostrar el modal de configuraciones
             setTimeout(() => {
               setShowLocationPromptModal(true);
@@ -866,6 +1259,12 @@ export function CustomerView() {
     const item = getDishById(itemId);
     return sum + (item ? item.price * qty : 0);
   }, 0);
+  const activeDeliveryFee = useMemo(
+    () => getActiveDeliveryFee(systemSettings),
+    [systemSettings]
+  );
+  const deliveryFeeAmount = Math.max(0, Number(activeDeliveryFee.amount) || 0);
+  const finalCartTotal = cartTotal + (cartCount > 0 ? deliveryFeeAmount : 0);
 
   const addToCart = (dishId: string, _dishName?: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -1285,6 +1684,7 @@ export function CustomerView() {
 
   // Sincronizar posición del sheet al cambiar modo, estado de confirmación o resize
   useEffect(() => {
+    if (mode !== "ride") return;
     setSheetSnap(snap, false);
     const onResize = () => setSheetSnap(snap, false);
     window.addEventListener("resize", onResize);
@@ -1300,17 +1700,57 @@ export function CustomerView() {
     }
   }, [chatOpen]);
 
+  // Calcula LngLatBounds seguros [SW, NE] para que MapLibre nunca invierta longitudes y mande la cámara a otro continente
+  const getSafeBounds = (
+    a: [number, number],
+    b: [number, number]
+  ): [[number, number], [number, number]] => [
+    [Math.min(a[0], b[0]), Math.min(a[1], b[1])],
+    [Math.max(a[0], b[0]), Math.max(a[1], b[1])],
+  ];
+
+  // Traza la ruta vial real desde el domiciliario hasta el punto exacto del usuario (llegando hasta el puntico verde)
+  const updateFoodRouteToUser = async (
+    map: Map,
+    fromCoords: [number, number],
+    toUserCoords: [number, number]
+  ) => {
+    const foodStreetCoords = await getStreetRoute(fromCoords, toUserCoords);
+    const foodRouteSource = map.getSource("food-route") as any;
+    if (foodRouteSource) {
+      if (foodStreetCoords && foodStreetCoords.length >= 2) {
+        foodRouteSource.setData({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: foodStreetCoords,
+          },
+        });
+      } else {
+        foodRouteSource.setData({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: [],
+          },
+        });
+      }
+    }
+  };
+
   // Actualizar fuentes de rutas en el mapa cuando cambie la posición del usuario
-  const updateMapRoutes = async (map: Map, coords: [number, number]) => {
+  const updateMapRoutes = async (map: Map, coords: [number, number], courierFromCoords?: [number, number]) => {
     const nearby = getNearbyLocations(coords);
-    console.log(`[Customer Map] Actualizando rutas viales para usuario en: [${coords}]`);
+    const effectiveCourierCoords = courierFromCoords || activeFoodOrder?.courierCoords || nearby.courierCoords;
 
     await Promise.all([
       // Obtener ruta vial real para el viaje (conductor -> usuario)
       getStreetRoute(nearby.driverCoords, coords).then((streetCoords) => {
         const routeSource = map.getSource("route") as any;
         if (routeSource) {
-          if (streetCoords && streetCoords.length > 2) {
+          if (streetCoords && streetCoords.length >= 2) {
             routeSource.setData({
               type: "Feature",
               properties: {},
@@ -1333,31 +1773,8 @@ export function CustomerView() {
         }
       }),
 
-      // Obtener ruta vial real para domicilios (restaurante -> usuario)
-      getStreetRoute(nearby.restaurantCoords, coords).then((foodStreetCoords) => {
-        const foodRouteSource = map.getSource("food-route") as any;
-        if (foodRouteSource) {
-          if (foodStreetCoords && foodStreetCoords.length > 2) {
-            foodRouteSource.setData({
-              type: "Feature",
-              properties: {},
-              geometry: {
-                type: "LineString",
-                coordinates: foodStreetCoords,
-              },
-            });
-          } else {
-            foodRouteSource.setData({
-              type: "Feature",
-              properties: {},
-              geometry: {
-                type: "LineString",
-                coordinates: [],
-              },
-            });
-          }
-        }
-      }),
+      // Obtener ruta vial real para domicilios (domiciliario -> punto exacto del usuario)
+      updateFoodRouteToUser(map, effectiveCourierCoords, coords),
     ]);
   };
 
@@ -1428,8 +1845,13 @@ export function CustomerView() {
     }
   };
 
-  // Marcadores de Domicilios: Restaurante y Domiciliario en moto
-  const toggleFoodMarkers = (map: Map, show: boolean, coords: [number, number] = userCoords || DEFAULT_ORIGIN) => {
+  // Marcador de Domicilios: ÚNICAMENTE el Domiciliario en moto (NUNCA mostrar marcador del restaurante en el mapa)
+  const toggleFoodMarkers = (
+    map: Map,
+    show: boolean,
+    userOrBaseCoords: [number, number] = userCoords || DEFAULT_ORIGIN,
+    explicitCourierCoords?: [number, number]
+  ) => {
     if (foodCourierMarkerRef.current) {
       foodCourierMarkerRef.current.remove();
       foodCourierMarkerRef.current = null;
@@ -1440,26 +1862,10 @@ export function CustomerView() {
     }
 
     if (show) {
-      const nearby = getNearbyLocations(coords);
+      const nearby = getNearbyLocations(userOrBaseCoords);
+      const targetCourierCoords = explicitCourierCoords || activeFoodOrder?.courierCoords || nearby.courierCoords;
 
-      // Marcador de la Tienda / Restaurante
-      const restName = activeFoodOrder?.restaurantName || "Restaurante";
-      const rEl = document.createElement("div");
-      rEl.className = "flex flex-col items-center select-none cursor-pointer";
-      rEl.innerHTML = `
-        <div style="background: rgba(15,23,42,0.92); border: 1.5px solid #f59e0b; color: #fbbf24; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); margin-bottom: 4px; white-space: nowrap;">
-          🍽️ ${restName}
-        </div>
-        <div class="h-10 w-10 rounded-2xl bg-amber-500 border-2 border-white shadow-xl grid place-items-center text-white">
-          <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path d="M18 2h-3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3z"/>
-            <path d="M6 2H3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h3a3 3 0 0 0 3-3V5a3 3 0 0 0-3-3z"/>
-          </svg>
-        </div>
-      `;
-      restaurantMarkerRef.current = new Marker({ element: rEl }).setLngLat(nearby.restaurantCoords).addTo(map);
-
-      // Marcador del Domiciliario en moto
+      // Marcador único del Domiciliario en moto (solo cuando ya aceptó el pedido)
       const cEl = document.createElement("div");
       cEl.className = "flex flex-col items-center select-none cursor-pointer";
       cEl.innerHTML = `
@@ -1475,7 +1881,7 @@ export function CustomerView() {
           </svg>
         </div>
       `;
-      foodCourierMarkerRef.current = new Marker({ element: cEl }).setLngLat(nearby.courierCoords).addTo(map);
+      foodCourierMarkerRef.current = new Marker({ element: cEl }).setLngLat(targetCourierCoords).addTo(map);
     }
   };
 
@@ -1508,19 +1914,28 @@ export function CustomerView() {
   ) => {
     const effectiveCoords = coords || DEFAULT_ORIGIN;
     const nearby = getNearbyLocations(effectiveCoords);
+    const isFoodAccepted = Boolean(
+      activeFoodOrder &&
+        activeFoodOrder.driverId &&
+        (activeFoodOrder.dbStatus === "confirmado" ||
+          activeFoodOrder.dbStatus === "en_camino" ||
+          activeFoodOrder.dbStatus === "en_sitio")
+    );
+    const isFoodSearching = Boolean(activeFoodOrder && !isFoodAccepted);
+    const courierCoords = activeFoodOrder?.courierCoords || nearby.courierCoords;
 
     // Solo dibujar marcador de usuario si este ya lo aceptó y existe
     if (coords) {
-      renderUserMarker(map, rideStatus === "loading", coords);
+      renderUserMarker(map, rideStatus === "loading" || isFoodSearching, coords);
     } else if (userMarkerRef.current) {
       userMarkerRef.current.remove();
       userMarkerRef.current = null;
     }
 
     if (currentMode === "ride") {
-      if (activeFoodOrder) {
+      if (isFoodAccepted) {
         toggleFoodRouteLine(map, true);
-        toggleFoodMarkers(map, true, effectiveCoords);
+        toggleFoodMarkers(map, true, effectiveCoords, courierCoords);
       } else {
         toggleFoodRouteLine(map, false);
         toggleFoodMarkers(map, false);
@@ -1529,16 +1944,16 @@ export function CustomerView() {
       if (rideStatus === "done") {
         toggleRouteLine(map, true);
         toggleDriverMarker(map, true, effectiveCoords);
-        map.fitBounds([effectiveCoords, nearby.driverCoords], {
+        map.fitBounds(getSafeBounds(effectiveCoords, nearby.driverCoords), {
           padding: { top: 120, bottom: 270, left: 50, right: 50 },
           duration: 800,
           maxZoom: 16.0,
           minZoom: 13.0,
         });
-      } else if (activeFoodOrder) {
+      } else if (isFoodAccepted) {
         toggleRouteLine(map, false);
         toggleDriverMarker(map, false);
-        map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
+        map.fitBounds(getSafeBounds(courierCoords, effectiveCoords), {
           padding: { top: 120, bottom: 290, left: 60, right: 60 },
           duration: 900,
           maxZoom: 15.8,
@@ -1547,7 +1962,7 @@ export function CustomerView() {
       } else {
         toggleRouteLine(map, false);
         toggleDriverMarker(map, false);
-        // Enfocar ÚNICAMENTE si existen coordenadas reales del usuario
+        // Enfocar ÚNICAMENTE en la ubicación del usuario (incluyendo mientras busca domiciliario)
         if (coords) {
           map.flyTo({ center: coords, zoom: 15.5, duration: 800, essential: true });
         }
@@ -1557,10 +1972,10 @@ export function CustomerView() {
       toggleRouteLine(map, false);
       toggleDriverMarker(map, false);
 
-      if (pendingOrder || activeFoodOrder) {
+      if (pendingOrder || isFoodAccepted) {
         toggleFoodRouteLine(map, true);
-        toggleFoodMarkers(map, true, effectiveCoords);
-        map.fitBounds([nearby.restaurantCoords, effectiveCoords], {
+        toggleFoodMarkers(map, true, effectiveCoords, courierCoords);
+        map.fitBounds(getSafeBounds(courierCoords, effectiveCoords), {
           padding: { top: 120, bottom: 310, left: 60, right: 60 },
           duration: 900,
           maxZoom: 15.8,
@@ -1629,8 +2044,8 @@ export function CustomerView() {
       });
     }
 
-    // Capa catastral 3D de La Jagua de Ibirico (todas las casas y límite municipal, sin nomenclatura)
-    addLaJagua3DLayers(map, { isDark, beforeId: "route-casing" });
+    // Capa catastral de La Jagua de Ibirico (respeta estado 2D/3D activo de la sesión, 2D por defecto al iniciar)
+    addLaJagua3DLayers(map, { isDark, is3D: is3DMapRef.current, beforeId: "route-casing" });
 
     // 2. Capa de ruta del domicilio en camino
     if (!map.getSource("food-route")) {
@@ -1696,9 +2111,9 @@ export function CustomerView() {
       style: initialStyle,
       center: userCoords || DEFAULT_ORIGIN,
       zoom: userCoords ? 16.5 : 15.5,
-      pitch: LA_JAGUA_PITCH,
+      pitch: is3DMapRef.current ? LA_JAGUA_PITCH : 0,
       maxPitch: 85,
-      bearing: LA_JAGUA_BEARING,
+      bearing: is3DMapRef.current ? LA_JAGUA_BEARING : 0,
       attributionControl: false,
       pitchWithRotate: true,
     });
@@ -1973,7 +2388,7 @@ export function CustomerView() {
                 updateMapRoutes(map, currentActiveCoords).finally(() => {
                   toggleRouteLine(map, true);
                 });
-                map.fitBounds([currentActiveCoords, [driverLng, driverLat]], {
+                map.fitBounds(getSafeBounds(currentActiveCoords, [driverLng, driverLat]), {
                   padding: { top: 130, bottom: 270, left: 60, right: 60 },
                   duration: 1000,
                   maxZoom: 16.0,
@@ -1990,6 +2405,126 @@ export function CustomerView() {
       supabase.removeChannel(channel);
     };
   }, [activeRideOrder?.id]);
+
+  // Escuchar en tiempo real (y sincronizar con base de datos) el estado del pedido de domicilio activo
+  useEffect(() => {
+    if (!activeFoodOrder?.id || activeFoodOrder.id.startsWith("DOM-")) return;
+
+    const applyFoodOrderUpdate = async (dbRow: any) => {
+      if (!dbRow) return;
+      if (dbRow.status === "finalizado" || dbRow.status === "cancelado") {
+        setActiveFoodOrder(null);
+        try {
+          localStorage.removeItem("traigo_active_food_order");
+        } catch {}
+        if (mapInstance.current) {
+          const map = mapInstance.current;
+          toggleFoodRouteLine(map, false);
+          toggleFoodMarkers(map, false);
+          const currentActiveCoords = userCoordsRef.current || userCoords;
+          if (currentActiveCoords) {
+            renderUserMarker(map, false, currentActiveCoords);
+            map.flyTo({ center: currentActiveCoords, zoom: 16, duration: 800, essential: true });
+          }
+        }
+        if (dbRow.status === "finalizado") {
+          showToast("✅ ¡Tu pedido ha sido entregado con éxito!");
+        }
+        fetchOrders();
+        return;
+      }
+
+      const nextFoodOrder = await buildActiveFoodOrderFromDb(dbRow, activeFoodOrder);
+      setActiveFoodOrder((prev) => {
+        const wasAccepted = Boolean(
+          prev?.driverId && (prev.dbStatus === "confirmado" || prev.dbStatus === "en_camino" || prev.dbStatus === "en_sitio")
+        );
+        const nowAccepted = Boolean(
+          nextFoodOrder.driverId &&
+            (nextFoodOrder.dbStatus === "confirmado" ||
+              nextFoodOrder.dbStatus === "en_camino" ||
+              nextFoodOrder.dbStatus === "en_sitio")
+        );
+
+        if (!wasAccepted && nowAccepted) {
+          showToast(`🛵 ¡${nextFoodOrder.driverName || "Un domiciliario"} aceptó tu pedido y va por él!`);
+        } else if (prev?.dbStatus === "confirmado" && nextFoodOrder.dbStatus === "en_camino") {
+          showToast("🛵 ¡El domiciliario ya recogió tu pedido y viene hacia tu ubicación!");
+        }
+        return nextFoodOrder;
+      });
+
+      try {
+        localStorage.setItem("traigo_active_food_order", JSON.stringify(nextFoodOrder));
+      } catch {}
+
+      if (mapInstance.current) {
+        const map = mapInstance.current;
+        const currentActiveCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+        const isAccepted = Boolean(
+          nextFoodOrder.driverId &&
+            (nextFoodOrder.dbStatus === "confirmado" ||
+              nextFoodOrder.dbStatus === "en_camino" ||
+              nextFoodOrder.dbStatus === "en_sitio")
+        );
+
+        if (isAccepted) {
+          const nearby = getNearbyLocations(currentActiveCoords);
+          const courierCoords = nextFoodOrder.courierCoords || nearby.courierCoords;
+          renderUserMarker(map, false, currentActiveCoords);
+          toggleFoodMarkers(map, true, currentActiveCoords, courierCoords);
+          updateFoodRouteToUser(map, courierCoords, currentActiveCoords).finally(() => {
+            toggleFoodRouteLine(map, true);
+          });
+          map.fitBounds(getSafeBounds(courierCoords, currentActiveCoords), {
+            padding: { top: 130, bottom: 290, left: 60, right: 60 },
+            duration: 900,
+            maxZoom: 16.0,
+            minZoom: 13.0,
+          });
+        } else {
+          // Mientras sigue en 'solicitado' (Buscando domiciliario): NO mostrar restaurante ni domiciliario ni ruta
+          renderUserMarker(map, true, currentActiveCoords);
+          toggleFoodMarkers(map, false);
+          toggleFoodRouteLine(map, false);
+        }
+      }
+    };
+
+    const channel = supabase
+      .channel(`passenger-food-order-${activeFoodOrder.id}_${Date.now()}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "orders",
+          filter: `id=eq.${activeFoodOrder.id}`,
+        },
+        (payload) => {
+          void applyFoodOrderUpdate(payload.new);
+        }
+      )
+      .subscribe();
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const { data: row } = await supabase
+          .from("orders")
+          .select("*")
+          .eq("id", activeFoodOrder.id)
+          .maybeSingle();
+        if (row) {
+          void applyFoodOrderUpdate(row);
+        }
+      } catch {}
+    }, 4000);
+
+    return () => {
+      clearInterval(pollInterval);
+      supabase.removeChannel(channel);
+    };
+  }, [activeFoodOrder?.id, buildActiveFoodOrderFromDb]);
 
   // Cancelar viaje para volver al estado inicial (con regla de 2 minutos tras aceptación)
   const handleCancelRide = async () => {
@@ -2025,6 +2560,9 @@ export function CustomerView() {
   const handleConfirmOrder = async () => {
     if (cartCount === 0) return;
 
+    const currentActiveCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+    const nearby = getNearbyLocations(currentActiveCoords);
+
     const itemsSummary = Object.entries(cartItems)
       .map(([id, qty]) => {
         const dish = getDishById(id);
@@ -2045,14 +2583,59 @@ export function CustomerView() {
     const firstDish = getDishById(Object.keys(cartItems)[0]);
     const restName = selectedMerchant?.name || firstDish?.restaurant_name || "Restaurante Aliado Traigo";
 
+    const trackingCode = `TRG-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+    let createdOrderId = `DOM-${Date.now().toString().slice(-4)}`;
+    let createdStartTime = Date.now();
+
+    if (user) {
+      try {
+        const feeTag =
+          deliveryFeeAmount === 0
+            ? `Envío (${activeDeliveryFee.label}): Gratis`
+            : `Envío (${activeDeliveryFee.label}): ${money(deliveryFeeAmount)}`;
+        const { data: insertedOrder, error: insertErr } = await supabase
+          .from("orders")
+          .insert({
+            order_type: "domicilio",
+            client_id: user.id,
+            description: `[COD:${trackingCode}] Pedido de Comida: ${itemsSummary} · ${feeTag}`,
+            pickup_address: restName,
+            dropoff_address: "Ubicación GPS del cliente",
+            pickup_lng: nearby.restaurantCoords[0],
+            pickup_lat: nearby.restaurantCoords[1],
+            dropoff_lng: currentActiveCoords[0],
+            dropoff_lat: currentActiveCoords[1],
+            contact_phone: profile?.phone || "300 123 4567",
+            status: "solicitado",
+            amount: finalCartTotal,
+            payment_method: "efectivo",
+          })
+          .select("*")
+          .single();
+
+        if (!insertErr && insertedOrder?.id) {
+          createdOrderId = String(insertedOrder.id);
+          if (insertedOrder.created_at) {
+            createdStartTime = new Date(insertedOrder.created_at).getTime();
+          }
+        }
+        recordTodayOrder();
+      } catch (err: any) {
+        console.warn("Aviso al guardar orden:", err?.message);
+      }
+    }
+
     const newOrderObj: ActiveFoodOrder = {
-      id: `DOM-${Date.now().toString().slice(-4)}`,
+      id: createdOrderId,
+      trackingCode,
       items: orderItemsList,
       restaurantName: restName,
-      total: cartTotal,
-      status: "En camino",
+      total: finalCartTotal,
+      status: "Buscando domiciliario...",
+      dbStatus: "solicitado",
+      driverId: null,
       createdAt: "Hace un momento",
-      startTime: Date.now(),
+      startTime: createdStartTime,
     };
 
     setActiveFoodOrder(newOrderObj);
@@ -2060,29 +2643,13 @@ export function CustomerView() {
       localStorage.setItem("traigo_active_food_order", JSON.stringify(newOrderObj));
     } catch {}
 
-    showToast("🛵 ¡Pedido confirmado! Tu domicilio va en camino");
-
     if (user) {
-      try {
-        await supabase.from("orders").insert({
-          order_type: "domicilio",
-          client_id: user.id,
-          description: `Pedido de Comida: ${itemsSummary}`,
-          pickup_address: restName,
-          dropoff_address: "Cra. 11 #93-07",
-          contact_phone: profile?.phone || "300 123 4567",
-          status: "solicitado",
-          amount: cartTotal,
-          payment_method: "efectivo",
-        });
-        recordTodayOrder();
-        fetchOrders();
-      } catch (err: any) {
-        console.warn("Aviso al guardar orden:", err?.message);
-      }
+      fetchOrders();
     }
 
-    const earnedPoints = Math.round(cartTotal);
+    showToast("🔍 Pedido confirmado. Buscando domiciliario cercano...");
+
+    const earnedPoints = Math.round(finalCartTotal);
     setUserPoints((p) => p + earnedPoints);
     setCartItems({});
     setViewingCart(false);
@@ -2093,26 +2660,21 @@ export function CustomerView() {
     setMode("ride");
     setSheetSnap("mid", true, "ride");
 
-    // Enfocar y trazar la ruta del domicilio en el mapa principal
-    const currentActiveCoords = userCoordsRef.current || userCoords || DEFAULT_ORIGIN;
+    // Mantener el mapa centrado exactamente en la ubicación del usuario mientras busca domiciliario
+    // (sin mostrar marcador de restaurante ni ruta hasta que el domiciliario acepte en la base de datos)
     if (mapInstance.current) {
       const map = mapInstance.current;
-      const nearby = getNearbyLocations(currentActiveCoords);
-      renderUserMarker(map, false, currentActiveCoords);
+      renderUserMarker(map, true, currentActiveCoords);
       toggleRouteLine(map, false);
       toggleDriverMarker(map, false);
-      toggleFoodRouteLine(map, true);
-      toggleFoodMarkers(map, true, currentActiveCoords);
+      toggleFoodRouteLine(map, false);
+      toggleFoodMarkers(map, false);
 
-      updateMapRoutes(map, currentActiveCoords).finally(() => {
-        toggleFoodRouteLine(map, true);
-      });
-
-      map.fitBounds([nearby.restaurantCoords, currentActiveCoords], {
-        padding: { top: 130, bottom: 290, left: 60, right: 60 },
-        duration: 1000,
-        maxZoom: 15.8,
-        minZoom: 13.0,
+      map.flyTo({
+        center: currentActiveCoords,
+        zoom: 16,
+        duration: 850,
+        essential: true,
       });
     }
   };
@@ -2539,14 +3101,22 @@ export function CustomerView() {
           </div>
         </header>
 
-        {/* CONTROLES FLOTANTES A LA DERECHA (A LA MITAD): GPS + 3D/2D */}
+        {/* CONTROLES FLOTANTES A LA DERECHA (A LA MITAD): RACHA + GPS + 3D/2D (ADAPTABLES A CUALQUIER PANTALLA) */}
         {mode === "ride" && (
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2.5">
+          <div className="absolute right-2.5 sm:right-4 top-[46%] sm:top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-[clamp(6px,1.4dvh,10px)]">
+            {systemSettings.streak_module_enabled !== false && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
+              <FloatingStreakBadge
+                inline
+                isDarkMode={isDarkMode}
+                onIgnited={() => showToast("🔥 ¡Racha de pedidos encendida! +1 día consecutivo")}
+              />
+            )}
+
             <button
               id="btn-gps"
               onClick={handleRecenter}
               disabled={locateState === "loading"}
-              className={`tap h-12 w-12 rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
+              className={`tap w-[clamp(38px,10.5vw,48px)] h-[clamp(38px,10.5vw,48px)] max-w-[6.2dvh] max-h-[6.2dvh] rounded-full shadow-float grid place-items-center transition-all duration-300 active:scale-90 cursor-pointer ${
                 locateState === "success"
                   ? isDarkMode
                     ? "bg-slate-800 text-emerald-400 ring-2 ring-emerald-500/50 border border-emerald-500/40"
@@ -2565,11 +3135,11 @@ export function CustomerView() {
               }
             >
               {locateState === "loading" ? (
-                <Loader2 className="h-5 w-5 animate-spin text-brand-500" />
+                <Loader2 className="w-[42%] h-[42%] animate-spin text-brand-500" />
               ) : locateState === "success" ? (
-                <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
+                <Check className="w-[45%] h-[45%] text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
               ) : (
-                <LocateFixed className="h-5 w-5 text-brand-500" />
+                <LocateFixed className="w-[42%] h-[42%] text-brand-500" />
               )}
             </button>
 
@@ -2577,12 +3147,13 @@ export function CustomerView() {
               id="btn-3d-toggle"
               onClick={() => {
                 const next3D = !is3DMap;
+                is3DMapRef.current = next3D;
                 setIs3DMap(next3D);
                 if (mapInstance.current) {
                   setMap3DMode(mapInstance.current, next3D);
                 }
               }}
-              className={`tap h-12 w-12 rounded-full shadow-float grid place-items-center text-xs font-extrabold tracking-wide transition-all duration-300 active:scale-90 cursor-pointer ${
+              className={`tap w-[clamp(38px,10.5vw,48px)] h-[clamp(38px,10.5vw,48px)] max-w-[6.2dvh] max-h-[6.2dvh] rounded-full shadow-float grid place-items-center text-[clamp(10px,2.8vw,12px)] font-extrabold tracking-wide transition-all duration-300 active:scale-90 cursor-pointer ${
                 is3DMap
                   ? isDarkMode
                     ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50 hover:bg-emerald-500/30"
@@ -2619,34 +3190,75 @@ export function CustomerView() {
                   : "bg-white border-slate-200/90 text-slate-900 shadow-[0_16px_40px_rgba(15,23,42,0.12)]"
               }`}
             >
-              {/* Fila superior: Repartidor, Restaurante, Total y Cronómetro */}
+              {/* Fila superior: Estado de búsqueda o Repartidor asignado, Restaurante, Total y Cronómetro */}
               <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative shrink-0">
-                    <img
-                      src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80"
-                      alt="Carlos Ramírez"
-                      className="h-10 w-10 rounded-xl object-cover border border-white dark:border-slate-700 shadow-2xs"
-                    />
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-1.5 ring-white dark:ring-slate-900" />
-                    </span>
-                  </div>
+                  {activeFoodOrder.driverId &&
+                  (activeFoodOrder.dbStatus === "confirmado" ||
+                    activeFoodOrder.dbStatus === "en_camino" ||
+                    activeFoodOrder.dbStatus === "en_sitio") ? (
+                    <>
+                      <div className="relative shrink-0">
+                        {activeFoodOrder.driverAvatar ? (
+                          <img
+                            src={activeFoodOrder.driverAvatar}
+                            alt={activeFoodOrder.driverName || "Domiciliario"}
+                            className="h-10 w-10 rounded-xl object-cover border border-white dark:border-slate-700 shadow-2xs"
+                          />
+                        ) : (
+                          <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white font-black text-sm flex items-center justify-center border border-white dark:border-slate-700 shadow-2xs">
+                            <Bike className="h-5 w-5" />
+                          </div>
+                        )}
+                        <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-1.5 ring-white dark:ring-slate-900" />
+                        </span>
+                      </div>
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className={`font-black text-sm leading-none ${isDarkMode ? "text-white" : "text-slate-900"}`}>
-                        Carlos Ramírez
-                      </p>
-                      <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> 4.9
-                      </span>
-                    </div>
-                    <p className={`text-xs font-semibold mt-1 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
-                      {activeFoodOrder.restaurantName} · <strong className="text-emerald-500 dark:text-emerald-400 font-bold">{money(activeFoodOrder.total)}</strong>
-                    </p>
-                  </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className={`font-black text-sm leading-none truncate ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                            {activeFoodOrder.driverName || "Domiciliario Traigo"}
+                          </p>
+                          <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5 shrink-0">
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {activeFoodOrder.driverRating || 4.9}
+                          </span>
+                        </div>
+                        <p className={`text-xs font-semibold mt-1 truncate ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                          <span className="text-emerald-600 dark:text-emerald-400 font-extrabold">
+                            {activeFoodOrder.status}
+                          </span>{" "}
+                          · {activeFoodOrder.restaurantName} ·{" "}
+                          <strong className="text-emerald-500 dark:text-emerald-400 font-bold">
+                            {money(activeFoodOrder.total)}
+                          </strong>
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="relative shrink-0 h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500">
+                        <Loader2 className="h-5 w-5 animate-spin text-emerald-500" />
+                        <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 ring-1.5 ring-white dark:ring-slate-900" />
+                        </span>
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className={`font-black text-sm leading-none ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                            Buscando domiciliario...
+                          </p>
+                        </div>
+                        <p className={`text-xs font-semibold mt-1 truncate ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
+                          {activeFoodOrder.restaurantName} ·{" "}
+                          <strong className="text-emerald-500 dark:text-emerald-400 font-bold">
+                            {money(activeFoodOrder.total)}
+                          </strong>
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Cronómetro en vivo */}
@@ -2683,34 +3295,27 @@ export function CustomerView() {
                     <ChevronRight className="h-3.5 w-3.5 text-white" stroke="#ffffff" />
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={orderElapsedSeconds >= 120}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (orderElapsedSeconds >= 120) {
-                        showToast("⚠️ Han pasado más de 2 minutos. Tu pedido ya está en preparación y no puede cancelarse.");
-                        return;
-                      }
-                      handleCancelActiveOrder(activeFoodOrder.id);
-                    }}
-                    className={`tap h-8 px-2.5 rounded-xl text-xs flex items-center justify-center transition-colors cursor-pointer shadow-sm font-extrabold ${
-                      orderElapsedSeconds >= 120
-                        ? "bg-slate-700 text-slate-400 opacity-60 cursor-not-allowed"
-                        : "bg-rose-600 hover:bg-rose-700 text-white"
-                    }`}
-                    title={orderElapsedSeconds >= 120 ? "Superó el límite de 2 minutos" : "Cancelar pedido"}
-                  >
-                    {orderElapsedSeconds >= 120 ? "En cocina" : "Cancelar"}
-                  </button>
+                  {(!activeFoodOrder.driverId || orderElapsedSeconds < 120) && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCancelActiveOrder(activeFoodOrder.id);
+                      }}
+                      className="tap h-8 px-2.5 rounded-xl text-xs flex items-center justify-center transition-colors cursor-pointer shadow-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white"
+                      title="Cancelar pedido"
+                    >
+                      Cancelar
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
           </motion.div>
         )}
 
-        {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES */}
-        {(mode === "food" || (mode === "ride" && confirmState === "done")) && (
+        {/* BOTTOM SHEET ADAPTABLE CON FRAMER-MOTION Y SNAP POINTS REALES (SOLO PARA VIAJE ACTIVO) */}
+        {mode === "ride" && confirmState === "done" && (
           <motion.div
             ref={sheetRef}
             id="sheet"
@@ -2863,10 +3468,9 @@ export function CustomerView() {
             )}
 
             {/* ============================================================== */}
+            {/* VISTA 2: DOMICILIOS & RESTAURANTES (MANEJADA EN DOMICILIOSVIEW) */}
             {/* ============================================================== */}
-            {/* VISTA 2: DOMICILIOS & RESTAURANTES                              */}
-            {/* ============================================================== */}
-            {mode === "food" && systemSettings.food_module_enabled !== false && (
+            {Boolean(false) && systemSettings.food_module_enabled !== false && (
               <div className="fade-in">
 
                 {/* SUBVISTA 2.A: VISTA DE CARRITO DENTRO DEL PANEL */}
@@ -2972,23 +3576,30 @@ export function CustomerView() {
                             <span>Subtotal productos ({cartCount} {cartCount === 1 ? "ítem" : "ítems"})</span>
                             <span className={`font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{money(cartTotal)}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span>Tarifa de entrega</span>
-                            <span className="font-bold text-brand-500">Gratis</span>
+                          <div className="flex justify-between items-center gap-2">
+                            <span className="flex items-center gap-1.5 flex-wrap">
+                              <span>Tarifa de entrega</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                                {activeDeliveryFee.label}
+                              </span>
+                            </span>
+                            <span className="font-bold text-brand-500">
+                              {deliveryFeeAmount === 0 ? "Gratis" : money(deliveryFeeAmount)}
+                            </span>
                           </div>
                           <div className="flex justify-between pt-2 border-t border-slate-200/40 text-sm font-extrabold">
-                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Total a pagar</span>
-                            <span className="text-brand-500 text-base">{money(cartTotal)}</span>
+                            <span className={isDarkMode ? "text-white" : "text-slate-900"}>Total</span>
+                            <span className="text-brand-500 text-base">{money(finalCartTotal)}</span>
                           </div>
                         </div>
 
-                        {/* Botón Confirmar y Pagar Pedido (Guarda en Supabase) */}
+                        {/* Botón Confirmar Pedido (Guarda en Supabase) */}
                         <button
                           onClick={handleConfirmOrder}
                           className="tap w-full h-14 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
                         >
                           <CircleCheck className="h-5 w-5" />
-                          <span>Confirmar y Pagar ({money(cartTotal)})</span>
+                          <span>Confirmar ({money(finalCartTotal)})</span>
                         </button>
                       </>
                     )}
@@ -3216,33 +3827,53 @@ export function CustomerView() {
 
                         {/* Botones de acción directa */}
                         <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenOrderDetails(activeFoodOrder)}
-                            className="tap flex-1 h-9 rounded-xl bg-black hover:bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                          >
-                            <span>Ver seguimiento</span>
-                            <ChevronRight className="h-3.5 w-3.5 text-white" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={orderElapsedSeconds >= 120}
-                            onClick={() => {
-                              if (orderElapsedSeconds >= 120) {
-                                showToast("⚠️ Han pasado más de 2 minutos. El restaurante ya preparó tu pedido y no puede cancelarse.");
-                                return;
-                              }
-                              handleCancelActiveOrder(activeFoodOrder.id);
-                            }}
-                            className={`tap h-9 px-3.5 rounded-xl text-xs flex items-center justify-center transition-colors cursor-pointer font-extrabold shadow-sm ${
-                              orderElapsedSeconds >= 120
-                                ? "bg-slate-700 text-slate-400 opacity-60 cursor-not-allowed"
-                                : "bg-rose-600 hover:bg-rose-700 text-white"
-                            }`}
-                            title={orderElapsedSeconds >= 120 ? "Superó el límite de 2 minutos" : "Cancelar pedido"}
-                          >
-                            {orderElapsedSeconds >= 120 ? "En cocina" : "Cancelar"}
-                          </button>
+                          {(() => {
+                            const dbStat = (activeFoodOrder.dbStatus || "").toLowerCase();
+                            const isOrderAccepted = Boolean(
+                              activeFoodOrder.driverId ||
+                                (dbStat && dbStat !== "solicitado" && !dbStat.includes("pendiente"))
+                            );
+                            const canCancelNow = !isOrderAccepted || orderElapsedSeconds < 120;
+                            return (
+                              <>
+                                {isOrderAccepted ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenOrderDetails(activeFoodOrder)}
+                                    className="tap flex-1 h-9 rounded-xl bg-black hover:bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                                  >
+                                    <span>Ver seguimiento</span>
+                                    <ChevronRight className="h-3.5 w-3.5 text-white" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenOrderDetails(activeFoodOrder)}
+                                    className={`tap flex-1 h-9 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors border ${
+                                      isDarkMode
+                                        ? "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800"
+                                        : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/80"
+                                    }`}
+                                  >
+                                    <Clock className="h-3.5 w-3.5" />
+                                    <span>Sin aceptar</span>
+                                  </button>
+                                )}
+                                {canCancelNow && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleCancelActiveOrder(activeFoodOrder.id);
+                                    }}
+                                    className="tap h-9 px-3.5 rounded-xl text-xs flex items-center justify-center transition-colors cursor-pointer font-extrabold shadow-sm bg-rose-600 hover:bg-rose-700 text-white"
+                                    title="Cancelar pedido"
+                                  >
+                                    Cancelar
+                                  </button>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
                     )}
@@ -3814,10 +4445,19 @@ export function CustomerView() {
 
         {/* TOAST */}
         {toastText && (
-          <div id="toast" className="absolute left-1/2 top-24 -translate-x-1/2 z-50 transition-all duration-300">
-            <div className="flex items-center gap-2 bg-slate-900 text-white text-sm font-semibold rounded-full px-4 py-2.5 shadow-float whitespace-nowrap">
-              <CircleCheck className="h-4 w-4 text-brand-500" />
-              <span id="toast-text">{toastText}</span>
+          <div
+            id="toast"
+            className="fixed left-1/2 top-20 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-2rem)] px-2 pointer-events-none transition-all duration-300"
+          >
+            <div className="flex items-center gap-2.5 bg-slate-900/95 backdrop-blur-md text-white text-xs sm:text-sm font-semibold rounded-2xl px-4 py-2.5 shadow-xl border border-white/10">
+              {toastText.startsWith("⚠️") ? (
+                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+              ) : (
+                <CircleCheck className="h-4 w-4 text-brand-500 shrink-0" />
+              )}
+              <span id="toast-text" className="leading-snug">
+                {toastText.replace(/^⚠️\s*/, "")}
+              </span>
             </div>
           </div>
         )}
@@ -3901,9 +4541,24 @@ export function CustomerView() {
                     </div>
 
                     {ordersLoading ? (
-                      <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
-                        <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
-                        <span>Cargando viajes desde la base de datos...</span>
+                      <div className="space-y-2.5 animate-pulse" aria-busy="true" aria-label="Cargando viajes">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                              isDarkMode ? "bg-slate-800/80 border-slate-700/70" : "bg-slate-50 border-slate-100"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className={`h-3.5 w-2/3 rounded ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                              <div className={`h-3.5 w-16 rounded ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className={`h-2.5 w-24 rounded ${isDarkMode ? "bg-slate-700/70" : "bg-slate-200/70"}`} />
+                              <div className={`h-4 w-16 rounded-full ${isDarkMode ? "bg-slate-700/70" : "bg-slate-200/70"}`} />
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     ) : userOrders.filter((o) => o.order_type === "motocarro").length > 0 ? (
                       userOrders
@@ -3965,9 +4620,24 @@ export function CustomerView() {
                     </div>
 
                     {ordersLoading ? (
-                      <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
-                        <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
-                        <span>Cargando pedidos desde la base de datos...</span>
+                      <div className="space-y-2.5 animate-pulse" aria-busy="true" aria-label="Cargando pedidos">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                          <div
+                            key={i}
+                            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                              isDarkMode ? "bg-slate-800/80 border-slate-700/70" : "bg-slate-50 border-slate-100"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className={`h-3.5 w-2/3 rounded ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                              <div className={`h-3.5 w-16 rounded ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className={`h-2.5 w-24 rounded ${isDarkMode ? "bg-slate-700/70" : "bg-slate-200/70"}`} />
+                              <div className={`h-4 w-16 rounded-full ${isDarkMode ? "bg-slate-700/70" : "bg-slate-200/70"}`} />
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     ) : userOrders.filter((o) => o.order_type === "domicilio").length > 0 ? (
                       userOrders
@@ -4097,90 +4767,243 @@ export function CustomerView() {
                   </div>
                 )}
 
-                {/* 4. AYUDA Y SOPORTE (WHATSAPP DIRECTO) */}
-                {activeDrawerView === "Ayuda y Soporte" && (
-                  <div className="space-y-4">
-                    <div className={`p-4 rounded-3xl border space-y-3 ${
-                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
-                    }`}>
-                      <div className="flex items-center gap-2">
-                        <div className="h-10 w-10 rounded-2xl bg-emerald-500/20 text-emerald-400 grid place-items-center">
-                          <MessageCircle className="h-5 w-5" />
+                {/* 4. AYUDA Y SOPORTE (DISEÑO LIMPIO Y ORDENADO) */}
+                {activeDrawerView === "Ayuda y Soporte" && (() => {
+                  const supportPhone = systemSettings?.support_phone || "+57 318 159 8293";
+                  const faqItems: { id: number; cat: "viajes" | "comida" | "cuenta"; q: string; a: string }[] = [
+                    {
+                      id: 1,
+                      cat: "viajes",
+                      q: "¿Cómo pedir un viaje en motocarro o carro?",
+                      a: "Selecciona el modo Motos o Carros, indica tu punto de partida y destino, elige la cantidad de pasajeros y pulsa Pedir viaje. Un conductor cercano aceptará tu solicitud.",
+                    },
+                    {
+                      id: 2,
+                      cat: "comida",
+                      q: "¿Cómo funcionan los pedidos de comida?",
+                      a: "Explora los restaurantes y platos en la sección Comida, agrega lo que quieras a tu bolsa y confirma tu pedido para recibirlo rápidamente en tu ubicación.",
+                    },
+                    {
+                      id: 3,
+                      cat: "cuenta",
+                      q: "¿Qué son y cómo acumulo Puntos Go?",
+                      a: "Con cada viaje completado ganas +50 Puntos Go fijos y con cada orden de comida acumulas puntos según el valor de tu pedido, que luego puedes canjear por descuentos.",
+                    },
+                    {
+                      id: 4,
+                      cat: "cuenta",
+                      q: "¿Cuáles son los métodos de pago disponibles?",
+                      a: "Puedes pagar en efectivo al recibir tu pedido o al finalizar el viaje, o acordar transferencia digital (Nequi / Daviplata) directamente.",
+                    },
+                    {
+                      id: 5,
+                      cat: "viajes",
+                      q: "¿Cómo me comunico con mi conductor o repartidor?",
+                      a: "Mientras tu servicio esté activo, toca el botón de chat o el icono de llamada en la tarjeta del viaje para escribirle o llamarlo directamente.",
+                    },
+                    {
+                      id: 6,
+                      cat: "viajes",
+                      q: "¿Cómo cancelar un viaje o pedido?",
+                      a: "Desde la tarjeta de tu servicio en curso pulsa Cancelar. Hazlo lo antes posible para evitar traslados innecesarios al conductor.",
+                    },
+                    {
+                      id: 7,
+                      cat: "comida",
+                      q: "¿Cómo canjear un cupón o tiquete?",
+                      a: "Abre Promociones y Tiquetes en el menú, copia el código que quieras usar y pégalo en el campo de cupón antes de confirmar tu pedido.",
+                    },
+                    {
+                      id: 8,
+                      cat: "cuenta",
+                      q: "¿Cuál es el horario y la seguridad del servicio?",
+                      a: "Traigo opera 24/7 según disponibilidad de conductores en tu zona. Todos los conductores y repartidores están verificados y tu información se mantiene protegida.",
+                    },
+                  ];
+
+                  const filteredFaqs = faqCategory === "todos"
+                    ? faqItems
+                    : faqItems.filter((item) => item.cat === faqCategory);
+
+                  const categories: { id: "todos" | "viajes" | "comida" | "cuenta"; label: string }[] = [
+                    { id: "todos", label: "Todas" },
+                    { id: "viajes", label: "Viajes" },
+                    { id: "comida", label: "Comida" },
+                    { id: "cuenta", label: "Pagos y cuenta" },
+                  ];
+
+                  return (
+                    <div className="space-y-5 pb-4">
+                      {/* Tarjeta principal de atención directa */}
+                      <div className={`rounded-3xl p-5 border space-y-4 ${
+                        isDarkMode
+                          ? "bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-900 border-emerald-500/20 text-white"
+                          : "bg-gradient-to-br from-emerald-50/90 via-white to-white border-emerald-200/70 text-slate-900 shadow-xs"
+                      }`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className={`h-11 w-11 rounded-2xl grid place-items-center shrink-0 ${
+                              isDarkMode ? "bg-emerald-500/20 text-emerald-400" : "bg-emerald-100 text-emerald-600"
+                            }`}>
+                              <MessageCircle className="h-5 w-5" />
+                            </div>
+                            <div className="space-y-0.5">
+                              <h5 className="font-black text-[15px] leading-snug">
+                                ¿En qué podemos ayudarte?
+                              </h5>
+                              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-500">
+                                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>Soporte en línea · 24/7</span>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <h5 className="font-extrabold text-sm">Soporte Traigo en WhatsApp</h5>
-                          <p className="text-[11px] text-emerald-500 font-bold">Respuesta inmediata 24/7</p>
+
+                        <p className={`text-[12.5px] leading-relaxed ${
+                          isDarkMode ? "text-slate-300" : "text-slate-600"
+                        }`}>
+                          ¿Problemas con un viaje, un pedido o un pago? Escríbenos por WhatsApp y un agente te atenderá de inmediato.
+                        </p>
+
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={handleOpenWhatsApp}
+                            className="tap w-full h-12 px-4 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-extrabold text-[13px] flex items-center justify-center gap-2.5 shadow-sm hover:shadow-md cursor-pointer transition-all active:scale-[0.98]"
+                          >
+                            <MessageCircle className="h-4 w-4 text-white fill-white/20 shrink-0" />
+                            <span>Chatear por WhatsApp</span>
+                          </button>
+
+                          <div className="flex items-center justify-center gap-2 text-[11px] font-semibold">
+                            <span className={isDarkMode ? "text-slate-400" : "text-slate-500"}>
+                              Línea de soporte: {supportPhone}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(supportPhone);
+                                showToast("Número de soporte copiado");
+                              }}
+                              className={`tap inline-flex items-center gap-1 px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
+                                isDarkMode
+                                  ? "text-emerald-400 hover:bg-slate-800"
+                                  : "text-emerald-600 hover:bg-emerald-50"
+                              }`}
+                              title="Copiar número"
+                            >
+                              <Copy className="h-3 w-3" />
+                              <span>Copiar</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
 
-                      <p className={`text-xs leading-relaxed ${isDarkMode ? "text-slate-300" : "text-slate-600"}`}>
-                        ¿Tienes dudas con un viaje, un pedido de restaurante o un pago? Nuestro equipo de atención al cliente está en línea en WhatsApp para ayudarte al instante.
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={handleOpenWhatsApp}
-                        className="tap w-full min-h-[50px] py-2.5 px-4 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-3 shadow-md hover:shadow-lg cursor-pointer transition-all active:scale-[0.98]"
-                      >
-                        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                          <MessageCircle className="h-4 w-4 text-white fill-white/20" />
+                      {/* Sección de Preguntas Frecuentes ordenada y espaciada */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between px-1">
+                          <h6 className={`text-xs font-extrabold uppercase tracking-wider ${
+                            isDarkMode ? "text-slate-300" : "text-slate-700"
+                          }`}>
+                            Preguntas frecuentes
+                          </h6>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            {filteredFaqs.length} temas
+                          </span>
                         </div>
-                        <span className="text-center leading-tight">
-                          Abrir chat de WhatsApp ({systemSettings?.support_phone || "+57 318 159 8293"})
-                        </span>
-                      </button>
-                    </div>
 
-                    <div className={`p-4 rounded-3xl border space-y-2 text-xs ${
-                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-600"
-                    }`}>
-                      <h6 className="font-extrabold text-slate-900 dark:text-white text-xs uppercase tracking-wider mb-2">Preguntas frecuentes (FAQ)</h6>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">1. ¿Cómo pedir un viaje en motocarro?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Pasa al modo 'Motos' o 'Carros', indica tu punto de partida y destino, selecciona la cantidad de pasajeros y pulsa 'Pedir viaje'. Un conductor cercano aceptará tu servicio.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">2. ¿Cómo funcionan los pedidos de comida?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Explora restaurantes aliados o comidas en tendencia en la sección 'Comida', agrega productos a tu bolsa y confirma con entrega rápida.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">3. ¿Qué son y cómo acumulo Puntos Go?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Con cada motocarro completado recibes +50 Puntos Go fijos y con cada orden de comida acumulas 1 punto por cada $1 COP gastado según el precio de la comida. Puedes canjearlos por descuentos en la app.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">4. ¿Cuáles son los métodos de pago?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Puedes pagar directamente en efectivo al recibir tu comida o al finalizar tu viaje, o realizar transferencia bancaria acordada (Nequi / Daviplata).</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">5. ¿Cómo me comunico con mi conductor o repartidor?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Cuando tu viaje o pedido esté activo, toca el botón de chat o el icono de llamada en la parte superior derecha de la tarjeta para comunicarte directamente.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">6. ¿Cómo cancelar un viaje o pedido?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">En la pantalla de tu servicio en curso, pulsa el botón 'Cancelar'. Te sugerimos hacerlo de inmediato para no ocasionar traslados innecesarios al conductor.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">7. ¿Cómo canjear un cupón o tiquete?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Ve al menú lateral, entra a 'Promociones y Tiquetes', copia el código deseado y pégalo en la casilla de cupón antes de confirmar tu pedido.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">8. ¿Cuál es el horario y zona de cobertura?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Traigo opera las 24 horas del día, los 7 días de la semana en el área metropolitana y municipios aliados según disponibilidad de conductores.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5 border-b border-slate-200/40">
-                        <summary className="font-bold">9. ¿Mi información y viajes son seguros?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Todos los conductores de motocarro y repartidores están verificados con documentación al día. Tu información se mantiene confidencial y protegida.</p>
-                      </details>
-                      <details className="cursor-pointer py-1.5">
-                        <summary className="font-bold">10. ¿Cómo recibir atención de soporte?</summary>
-                        <p className="mt-1 text-[11px] text-slate-400">Pulsa el botón 'Abrir chat de WhatsApp' arriba para recibir asistencia en tiempo real con uno de nuestros agentes de soporte.</p>
-                      </details>
-                    </div>
-                  </div>
-                )}
+                        {/* Filtros por categoría */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar [&::-webkit-scrollbar]:hidden">
+                          {categories.map((cat) => {
+                            const active = faqCategory === cat.id;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => {
+                                  setFaqCategory(cat.id);
+                                  setOpenFaqIndex(null);
+                                }}
+                                className={`tap px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
+                                  active
+                                    ? "bg-emerald-500 text-white shadow-xs"
+                                    : isDarkMode
+                                    ? "bg-slate-800/90 text-slate-300 hover:bg-slate-800"
+                                    : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
+                                }`}
+                              >
+                                {cat.label}
+                              </button>
+                            );
+                          })}
+                        </div>
 
-                {/* 5. VISTA DE PUNTOS ABO PASS (DETALLE DE PUNTOS GANADOS EN VIAJES Y PEDIDOS) */}
-                {activeDrawerView === "Puntos Go" && (
+                        {/* Lista de tarjetas acordeón limpias y con aire */}
+                        <div className="space-y-2">
+                          {filteredFaqs.map((item) => {
+                            const isOpen = openFaqIndex === item.id;
+                            return (
+                              <div
+                                key={item.id}
+                                className={`rounded-2xl border transition-colors overflow-hidden ${
+                                  isDarkMode
+                                    ? isOpen
+                                      ? "bg-slate-800/90 border-emerald-500/30"
+                                      : "bg-slate-900/60 border-slate-800 hover:border-slate-700"
+                                    : isOpen
+                                    ? "bg-white border-emerald-300/80 shadow-xs"
+                                    : "bg-white border-slate-200/80 hover:border-slate-300"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenFaqIndex(isOpen ? null : item.id)}
+                                  className="tap w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer"
+                                  aria-expanded={isOpen}
+                                >
+                                  <span className={`text-[13px] font-bold leading-snug ${
+                                    isDarkMode ? "text-slate-100" : "text-slate-800"
+                                  }`}>
+                                    {item.q}
+                                  </span>
+                                  <ChevronRight
+                                    className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                                      isOpen
+                                        ? "rotate-90 text-emerald-500"
+                                        : isDarkMode
+                                        ? "text-slate-500"
+                                        : "text-slate-400"
+                                    }`}
+                                  />
+                                </button>
+                                {isOpen && (
+                                  <div className={`px-4 pb-4 pt-0.5 text-[12.5px] leading-relaxed border-t ${
+                                    isDarkMode
+                                      ? "text-slate-300 border-slate-700/60"
+                                      : "text-slate-600 border-slate-100"
+                                  }`}>
+                                    <p className="pt-2.5">{item.a}</p>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 5. VISTA DE PUNTOS GO (CONECTADA EN TIEMPO REAL A SYSTEM_SETTINGS Y USER_POINTS) */}
+                {activeDrawerView === "Puntos Go" && (() => {
+                  const ptsPerThousand = Math.max(0, Number(systemSettings.points_per_thousand_cop ?? 10));
+                  const ptValueCop = Math.max(0, Number(systemSettings.point_exchange_value_cop ?? 10));
+                  const minRedemption = Math.max(0, Number(systemSettings.min_points_redemption ?? 500));
+                  const equivalentCop = Math.round(userPoints * ptValueCop);
+                  const canRedeem = minRedemption > 0 ? userPoints >= minRedemption : userPoints > 0;
+                  const remainingPts = Math.max(0, minRedemption - userPoints);
+
+                  return (
                   <div className="space-y-4">
                     {/* Tarjeta Resumen de Puntos */}
                     <div className={`p-4 rounded-3xl border relative overflow-hidden ${
@@ -4189,32 +5012,40 @@ export function CustomerView() {
                         : "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border-slate-800 text-white shadow-soft"
                     }`}>
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
-                          <Award className="h-4 w-4" /> Puntos Go Rewards
+                        <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Award className="h-4 w-4" /> Puntos Traigo
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">
-                          Nivel Oro
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          canRedeem
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-white/10 text-slate-300"
+                        }`}>
+                          {canRedeem ? "Listo para canjear" : `Faltan ${remainingPts.toLocaleString("es-CO")} pts`}
                         </span>
                       </div>
 
                       <div className="mt-3">
-                        <p className="text-3xl font-black tracking-tight text-white flex items-baseline gap-1.5">
-                          {userPoints.toLocaleString()} <span className="text-sm font-bold text-amber-400">pts</span>
+                        <p className="text-3xl font-black tracking-tight text-white flex items-baseline gap-1.5 tabular-nums">
+                          {userPoints.toLocaleString("es-CO")} <span className="text-sm font-bold text-emerald-400">pts</span>
                         </p>
-                        <p className="text-[11px] text-slate-300 mt-0.5">
-                          Acumulas puntos con cada mototaxi y cada comida solicitada en Traigo.
+                        <p className="text-[11px] text-slate-300 mt-0.5 tabular-nums">
+                          Equivalen a ${equivalentCop.toLocaleString("es-CO")} COP en descuentos.
                         </p>
                       </div>
 
-                      {/* Reglas de acumulación */}
-                      <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[11px]">
+                      {/* Reglas de acumulación en tiempo real desde el panel Admin */}
+                      <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-3 gap-2 text-[11px] tabular-nums">
                         <div className="bg-white/5 rounded-xl p-2">
-                          <p className="text-slate-400 font-medium">Por cada viaje</p>
-                          <p className="font-extrabold text-emerald-400">+50 pts fijos</p>
+                          <p className="text-slate-400 text-[10px] font-medium">Acumulas</p>
+                          <p className="font-extrabold text-emerald-400">{ptsPerThousand} pts / $1.000</p>
                         </div>
                         <div className="bg-white/5 rounded-xl p-2">
-                          <p className="text-slate-400 font-medium">Por comida</p>
-                          <p className="font-extrabold text-amber-400">1 pt / $1 COP</p>
+                          <p className="text-slate-400 text-[10px] font-medium">Valor punto</p>
+                          <p className="font-extrabold text-white">${ptValueCop.toLocaleString("es-CO")} COP</p>
+                        </div>
+                        <div className="bg-white/5 rounded-xl p-2">
+                          <p className="text-slate-400 text-[10px] font-medium">Mín. canje</p>
+                          <p className="font-extrabold text-white">{minRedemption.toLocaleString("es-CO")} pts</p>
                         </div>
                       </div>
                     </div>
@@ -4226,7 +5057,10 @@ export function CustomerView() {
                           Actividad que ha sumado puntos
                         </span>
                         <button
-                          onClick={fetchOrders}
+                          onClick={() => {
+                            fetchOrders();
+                            fetchUserPoints();
+                          }}
                           className="tap flex items-center gap-1 text-[11px] font-bold text-brand-500 hover:underline"
                         >
                           <RefreshCw className={`h-3 w-3 ${ordersLoading ? "animate-spin" : ""}`} /> Actualizar
@@ -4234,15 +5068,33 @@ export function CustomerView() {
                       </div>
 
                       {ordersLoading ? (
-                        <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
-                          <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
-                          <span>Cargando puntos de viajes y pedidos...</span>
+                        <div className="space-y-2.5 animate-pulse" aria-busy="true" aria-label="Cargando actividad de puntos">
+                          {Array.from({ length: 4 }).map((_, i) => (
+                            <div
+                              key={i}
+                              className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                                isDarkMode ? "bg-slate-800/80 border-slate-700/70" : "bg-slate-50 border-slate-200/70"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <div className={`h-10 w-10 rounded-xl shrink-0 ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                                <div className="space-y-1.5 flex-1 min-w-0">
+                                  <div className={`h-3 w-3/4 rounded ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                                  <div className={`h-2.5 w-1/2 rounded ${isDarkMode ? "bg-slate-700/70" : "bg-slate-200/70"}`} />
+                                </div>
+                              </div>
+                              <div className={`h-5 w-14 rounded-lg shrink-0 ${isDarkMode ? "bg-slate-700" : "bg-slate-200"}`} />
+                            </div>
+                          ))}
                         </div>
                       ) : userOrders.length > 0 ? (
                         <div className="space-y-2.5">
                           {userOrders.map((order) => {
                             const isMototaxi = order.order_type === "motocarro";
-                            const earned = isMototaxi ? 50 : Math.round(Number(order.amount || 0));
+                            const earned =
+                              order.status === "cancelado"
+                                ? 0
+                                : Math.floor((Number(order.amount || 0) / 1000) * ptsPerThousand);
                             return (
                               <div
                                 key={order.id}
@@ -4256,7 +5108,7 @@ export function CustomerView() {
                                   <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 ${
                                     isMototaxi
                                       ? "bg-slate-900 text-white dark:bg-slate-700"
-                                      : "bg-amber-500/20 text-amber-500"
+                                      : "bg-emerald-500/15 text-emerald-600"
                                   }`}>
                                     {isMototaxi ? <CarFront className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
                                   </div>
@@ -4280,7 +5132,11 @@ export function CustomerView() {
                                 </div>
 
                                 <div className="text-right shrink-0">
-                                  <span className="inline-flex items-center gap-0.5 text-xs font-black text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg">
+                                  <span className={`inline-flex items-center gap-0.5 text-xs font-black px-2 py-0.5 rounded-lg tabular-nums ${
+                                    earned > 0
+                                      ? "text-emerald-600 bg-emerald-500/10"
+                                      : "text-slate-400 bg-slate-200/60 dark:bg-slate-700/60"
+                                  }`}>
                                     +{earned} pts
                                   </span>
                                   <p className="text-[10px] text-slate-400 uppercase font-bold mt-0.5">
@@ -4294,17 +5150,18 @@ export function CustomerView() {
                       ) : (
                         <div className="py-12 flex flex-col items-center justify-center text-center px-4">
                           <div className={`w-14 h-14 rounded-2xl grid place-items-center mb-3 ${isDarkMode ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-400"}`}>
-                            <Award className="w-7 h-7 text-amber-500" />
+                            <Award className="w-7 h-7 text-emerald-500" />
                           </div>
                           <p className={`font-bold text-sm ${isDarkMode ? "text-white" : "text-slate-900"}`}>Sin actividad de puntos aún</p>
                           <p className="text-xs text-slate-400 max-w-xs mt-1">
-                            Gana +50 Puntos Go con cada viaje en motocarro y 1 Punto Go por cada $1 COP en pedidos de comida.
+                            Acumula {ptsPerThousand} puntos por cada $1.000 COP en viajes y pedidos.
                           </p>
                         </div>
                       )}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* 6. CONFIGURACIÓN (PERFIL + MODO OSCURO / CLARO) */}
                 {activeDrawerView === "Configuración" && (
@@ -4330,8 +5187,8 @@ export function CustomerView() {
                         onClick={() => {
                           const next = !isDarkMode;
                           setIsDarkMode(next);
-                          localStorage.setItem("traigo_theme_manual", "true");
-                          localStorage.setItem("traigo_theme", next ? "dark" : "light");
+                          setSavedThemeIsDark(next, user?.id);
+                          applyAppTheme(next, user?.id);
                         }}
                         className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none ${
                           isDarkMode ? "bg-slate-900 border-slate-600" : "bg-slate-200 border-transparent"
@@ -4537,8 +5394,7 @@ export function CustomerView() {
                     </div>
 
                     <div className="p-3 text-center text-[11px] text-slate-400">
-                      <p className="font-bold">Traigo App v1.2.0</p>
-                      <p>© 2026 Traigo Tech. Todos los derechos reservados.</p>
+                      <p className="font-bold">Traigo 2026</p>
                     </div>
                   </div>
                 )}
@@ -5062,11 +5918,11 @@ export function CustomerView() {
                   duration: 0.42,
                   ease: [0.16, 1, 0.3, 1], // Curva suave y fluida estilo iOS/Android nativo
                 }}
-                drag="y"
+                drag={isReviewComposerOpen ? false : "y"}
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0.05, bottom: 0.6 }}
                 onDragEnd={(_e, info) => {
-                  if (info.offset.y > 100 || info.velocity.y > 400) {
+                  if (!isReviewComposerOpen && (info.offset.y > 100 || info.velocity.y > 400)) {
                     setViewingDish(null);
                   }
                 }}
@@ -5076,7 +5932,7 @@ export function CustomerView() {
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Zona de agarre táctil para deslizar hacia abajo en teléfono */}
-                <div className={`w-full flex justify-center pt-2.5 pb-2 sm:hidden cursor-grab active:cursor-grabbing transition-colors ${
+                <div className={`w-full flex justify-center pt-2.5 pb-2 sm:hidden cursor-grab active:cursor-grabbing transition-colors shrink-0 ${
                   isDarkMode ? "bg-slate-900" : "bg-white"
                 }`}>
                   <div className={`w-12 h-1.5 rounded-full transition-colors ${
@@ -5084,8 +5940,40 @@ export function CustomerView() {
                   }`} />
                 </div>
 
+                {/* Cabecera compacta cuando se está escribiendo reseña (evita que la foto tape el teclado en móvil) */}
+                {isReviewComposerOpen && (
+                  <div className={`flex items-center justify-between gap-3 px-4 py-2.5 border-b shrink-0 ${
+                    isDarkMode ? "border-slate-800 bg-slate-900" : "border-slate-200/80 bg-white"
+                  }`}>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                        {viewingDish.restaurant_name}
+                      </p>
+                      <h3 className={`text-sm font-black truncate ${
+                        isDarkMode ? "text-white" : "text-slate-900"
+                      }`}>
+                        {viewingDish.name}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewingDish(null)}
+                      className={`tap h-8 w-8 rounded-full grid place-items-center shrink-0 cursor-pointer ${
+                        isDarkMode
+                          ? "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                      aria-label="Cerrar"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Contenedor scrolleable unificado (foto + detalles + reseñas) para que el teclado móvil nunca aplaste el contenido */}
+                <div className="flex-1 overflow-y-auto overscroll-contain">
                 {/* Contenedor de la Imagen Grande con Scroll Snap Nativo de Alta Fluidez */}
-                {(() => {
+                {!isReviewComposerOpen && (() => {
                   const dishImages = (viewingDish.images && viewingDish.images.length > 0)
                     ? viewingDish.images
                     : [viewingDish.img];
@@ -5135,14 +6023,17 @@ export function CustomerView() {
                               alt={`${viewingDish.name} - foto ${idx + 1}`}
                               className="w-full h-full object-cover select-none pointer-events-none"
                               style={{
-                                maskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
-                                WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 28px, black calc(100% - 44px), transparent 100%)",
+                                maskImage: "linear-gradient(to bottom, transparent 0%, black 24px, black 100%)",
+                                WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 24px, black 100%)",
                               }}
                               draggable={false}
                             />
                           </div>
                         ))}
                       </div>
+
+                      {/* Sombreado negro difuminado inferior para asegurar legibilidad del título sobre imágenes claras */}
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/90 via-black/55 to-transparent z-[5]" />
 
                       {/* Puntos Indicadores del Carrusel (Sincronizados en tiempo real) */}
                       {hasMultipleImages && (
@@ -5248,18 +6139,34 @@ export function CustomerView() {
                           <span className="text-white drop-shadow-xs">{viewingDish.restaurant_name}</span>
                           <ChevronRight className="h-3.5 w-3.5 text-white" />
                         </button>
-                        <h3 className={`text-xl sm:text-2xl font-black leading-tight drop-shadow-sm ${
-                          isDarkMode ? "text-white" : "text-slate-900"
-                        }`}>
+                        <h3 className="text-xl sm:text-2xl font-black leading-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
                           {viewingDish.name}
                         </h3>
+                        <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              viewingDish.rating && viewingDish.rating > 0
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-white/60"
+                            }`}
+                          />
+                          <span>
+                            {viewingDish.rating && viewingDish.rating > 0
+                              ? Number(viewingDish.rating).toFixed(1)
+                              : "0.0"}
+                          </span>
+                          <span className="text-white/80 font-semibold">
+                            · {viewingDish.rating_count || 0}{" "}
+                            {(viewingDish.rating_count || 0) === 1 ? "reseña" : "reseñas"}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
                 })()}
 
-                {/* Contenido / Detalles con scroll independiente */}
-                <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto overscroll-contain">
+                {/* Contenido / Detalles */}
+                <div className="p-4 sm:p-5 space-y-4">
                   {/* Precio y tiempo organizado y compacto */}
                   <div className={`flex items-center justify-between pb-3 border-b ${
                     isDarkMode ? "border-slate-800" : "border-slate-200/80"
@@ -5347,9 +6254,302 @@ export function CustomerView() {
                       </p>
                     )}
                   </div>
+
+                  {/* Sección de Reseñas minimalista: reseñas arriba, botón/enlace "Escribir reseña" abajo */}
+                  {(() => {
+                    const draftWords = countReviewWords(reviewDraftText);
+                    const isOverWordLimit = draftWords > MAX_REVIEW_WORDS;
+                    const isOverCharLimit = reviewDraftText.trim().length > MAX_REVIEW_CHARS;
+                    const writtenReviews = dishReviews.filter((r) => Boolean(r.review && r.review.trim().length > 0));
+                    const ownReview = user?.id ? dishReviews.find((r) => r.user_id === user.id) : undefined;
+                    const hasPublishedReview = Boolean(ownReview?.review && ownReview.review.trim().length > 0);
+                    const totalCount = Math.max(viewingDish.rating_count || 0, dishReviews.length);
+
+                    return (
+                      <div className={`rounded-2xl p-3.5 border space-y-2.5 ${
+                        isDarkMode
+                          ? "bg-slate-800/45 border-slate-700/60"
+                          : "bg-slate-50/90 border-slate-200/80"
+                      }`}>
+                        {/* Cabecera diferenciada (identidad de reseñas con acento ámbar, separada de Descripción/Ingredientes) */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`h-5 w-5 rounded-full grid place-items-center ${
+                              isDarkMode ? "bg-amber-400/15 text-amber-400" : "bg-amber-100 text-amber-600"
+                            }`}>
+                              <Star className="h-3 w-3 fill-current" />
+                            </span>
+                            <h4 className={`text-xs font-extrabold tracking-tight ${
+                              isDarkMode ? "text-white" : "text-slate-900"
+                            }`}>
+                              Reseñas de clientes
+                            </h4>
+                          </div>
+                          <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            isDarkMode
+                              ? "bg-amber-400/15 text-amber-300"
+                              : "bg-amber-100/90 text-amber-700"
+                          }`}>
+                            <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                            <span>
+                              {viewingDish.rating && viewingDish.rating > 0
+                                ? Number(viewingDish.rating).toFixed(1)
+                                : "0.0"}
+                            </span>
+                            <span className="opacity-70 font-semibold">
+                              · {totalCount}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* ARRIBA: Lista minimalista de reseñas con avatar de inicial */}
+                        {isLoadingReviews ? (
+                          <div className="flex items-center gap-1.5 py-2 text-[11px] text-slate-400">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <span>Cargando reseñas...</span>
+                          </div>
+                        ) : writtenReviews.length > 0 ? (
+                          <div className={`divide-y ${
+                            isDarkMode ? "divide-slate-700/60" : "divide-slate-200/70"
+                          }`}>
+                            {writtenReviews.map((rev) => {
+                              const isMine = user?.id === rev.user_id;
+                              const authorName = rev.reviewer_name || "Cliente Traigo";
+                              const authorInitial = authorName.trim().charAt(0).toUpperCase() || "C";
+                              const formattedDate = rev.updated_at
+                                ? new Date(rev.updated_at).toLocaleDateString("es-CO", {
+                                    day: "numeric",
+                                    month: "short",
+                                  })
+                                : "";
+                              return (
+                                <div key={rev.id} className="py-2.5 first:pt-1 last:pb-1">
+                                  <div className="flex items-start gap-2.5">
+                                    <div className={`h-6 w-6 rounded-full grid place-items-center text-[10px] font-extrabold shrink-0 mt-0.5 ${
+                                      isMine
+                                        ? isDarkMode
+                                          ? "bg-amber-400/20 text-amber-300"
+                                          : "bg-amber-100 text-amber-700"
+                                        : isDarkMode
+                                        ? "bg-slate-700 text-slate-200"
+                                        : "bg-slate-200/90 text-slate-700"
+                                    }`}>
+                                      {authorInitial}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1 min-w-0">
+                                          <span className={`text-[12px] font-bold truncate ${
+                                            isDarkMode ? "text-slate-100" : "text-slate-800"
+                                          }`}>
+                                            {authorName}
+                                          </span>
+                                          {isMine && (
+                                            <span className={`text-[10px] font-bold shrink-0 ${
+                                              isDarkMode ? "text-amber-400" : "text-amber-600"
+                                            }`}>
+                                              · Tú
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <div className="inline-flex items-center gap-0.5">
+                                            {[1, 2, 3, 4, 5].map((s) => (
+                                              <Star
+                                                key={s}
+                                                className={`h-2.5 w-2.5 ${
+                                                  s <= rev.rating
+                                                    ? "fill-amber-400 text-amber-400"
+                                                    : isDarkMode
+                                                    ? "text-slate-600"
+                                                    : "text-slate-300"
+                                                }`}
+                                              />
+                                            ))}
+                                          </div>
+                                          {formattedDate && (
+                                            <span className="text-[10px] text-slate-400">
+                                              {formattedDate}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <p className={`mt-1 text-[12px] leading-snug whitespace-pre-line break-words ${
+                                        isDarkMode ? "text-slate-300" : "text-slate-600"
+                                      }`}>
+                                        {rev.review}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className={`text-[11px] py-1 ${
+                            isDarkMode ? "text-slate-400" : "text-slate-500"
+                          }`}>
+                            Aún no hay reseñas escritas.
+                          </p>
+                        )}
+
+                        {/* ABAJO: Enlace minimalista "Escribir reseña" o estado de reseña ya publicada */}
+                        {hasPublishedReview ? (
+                          <p className={`text-[11px] pt-2 border-t ${
+                            isDarkMode
+                              ? "text-slate-400 border-slate-700/60"
+                              : "text-slate-500 border-slate-200/70"
+                          }`}>
+                            Ya publicaste tu reseña para este plato.
+                          </p>
+                        ) : !isReviewComposerOpen ? (
+                          <div className={`pt-2 border-t ${
+                            isDarkMode ? "border-slate-700/60" : "border-slate-200/70"
+                          }`}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewDraftRating(dishRatings[String(viewingDish.id)] || 0);
+                                setReviewError(null);
+                                setIsReviewComposerOpen(true);
+                              }}
+                              className={`tap inline-flex items-center gap-1.5 text-xs font-bold underline underline-offset-4 decoration-current/50 hover:decoration-current transition-opacity cursor-pointer ${
+                                isDarkMode ? "text-amber-400" : "text-amber-600"
+                              }`}
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" />
+                              <span>Escribir reseña</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className={`pt-2 border-t space-y-2 ${
+                            isDarkMode ? "border-slate-800/80" : "border-slate-100"
+                          }`}>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="inline-flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((star) => {
+                                  const active = star <= reviewDraftRating;
+                                  return (
+                                    <button
+                                      key={star}
+                                      type="button"
+                                      onClick={() => {
+                                        setReviewDraftRating(star);
+                                        setReviewError(null);
+                                      }}
+                                      aria-label={`Seleccionar ${star} ${star === 1 ? "estrella" : "estrellas"}`}
+                                      className="tap p-0.5 cursor-pointer transition-transform active:scale-90"
+                                    >
+                                      <Star
+                                        className={`h-4 w-4 transition-colors ${
+                                          active
+                                            ? "fill-amber-400 text-amber-400"
+                                            : isDarkMode
+                                            ? "text-slate-600 hover:text-amber-400"
+                                            : "text-slate-300 hover:text-amber-400"
+                                        }`}
+                                      />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {reviewDraftText.length > 0 && (
+                                  <button
+                                    type="button"
+                                    disabled={isSubmittingReview}
+                                    onClick={() => {
+                                      setReviewDraftText("");
+                                      setReviewError(null);
+                                    }}
+                                    className="tap inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:text-rose-600 cursor-pointer disabled:opacity-50"
+                                    title="Borrar borrador"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                    <span>Eliminar</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsReviewComposerOpen(false);
+                                    setReviewError(null);
+                                  }}
+                                  className={`tap text-[11px] font-semibold cursor-pointer ${
+                                    isDarkMode ? "text-slate-400 hover:text-slate-200" : "text-slate-400 hover:text-slate-600"
+                                  }`}
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+
+                            <textarea
+                              value={reviewDraftText}
+                              onChange={(e) => {
+                                setReviewDraftText(e.target.value);
+                                if (reviewError) setReviewError(null);
+                              }}
+                              onFocus={(e) => {
+                                const target = e.currentTarget;
+                                window.setTimeout(() => {
+                                  target.scrollIntoView({ behavior: "smooth", block: "center" });
+                                }, 180);
+                              }}
+                              rows={2}
+                              maxLength={MAX_REVIEW_CHARS + 50}
+                              placeholder="Tu opinión breve (máx. 100 palabras)..."
+                              className={`w-full rounded-xl px-2.5 py-2 text-xs leading-snug resize-none outline-none border transition-colors ${
+                                isOverWordLimit || isOverCharLimit
+                                  ? "border-rose-500 focus:border-rose-500"
+                                  : isDarkMode
+                                  ? "bg-slate-900/70 border-slate-800 text-white placeholder:text-slate-500 focus:border-slate-600"
+                                  : "bg-slate-50/80 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:border-slate-400"
+                              }`}
+                            />
+
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`text-[10px] font-medium ${
+                                  isOverWordLimit || isOverCharLimit
+                                    ? "text-rose-500 font-bold"
+                                    : "text-slate-400"
+                                }`}
+                              >
+                                {draftWords}/{MAX_REVIEW_WORDS} palabras
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isSubmittingReview || isOverWordLimit || isOverCharLimit}
+                                onClick={() => handleSubmitDishReview(viewingDish.id)}
+                                style={{ backgroundColor: dishAccent }}
+                                className="tap inline-flex items-center gap-1 px-3 py-1 rounded-full text-white text-[11px] font-bold active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                {isSubmittingReview ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Send className="h-3 w-3" />
+                                )}
+                                <span>Publicar</span>
+                              </button>
+                            </div>
+
+                            {reviewError && (
+                              <p className="flex items-center gap-1 text-[11px] font-medium text-rose-500">
+                                <AlertCircle className="h-3 w-3 shrink-0" />
+                                <span>{reviewError}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
                 </div>
 
-                {/* Botón Agregar al Pedido fijo al fondo con safe-area para teléfono */}
+                {/* Botón Agregar al Pedido fijo al fondo con safe-area para teléfono (se oculta mientras escribe reseña para dar espacio al teclado) */}
+                {!isReviewComposerOpen && (
                 <div className={`p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] border-t shrink-0 ${
                   isDarkMode ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white"
                 }`}>
@@ -5367,6 +6567,7 @@ export function CustomerView() {
                     <span>Agregar al pedido</span>
                   </button>
                 </div>
+                )}
               </motion.div>
             </motion.div>
             );
@@ -5514,13 +6715,24 @@ export function CustomerView() {
                           <span>Subtotal productos ({cartCount} {cartCount === 1 ? "ítem" : "ítems"})</span>
                           <span className={`font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>{money(cartTotal)}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span>Tarifa de entrega</span>
-                          <span className="font-bold text-emerald-500">Gratis</span>
+                        <div className="flex justify-between items-center gap-2">
+                          <span className="flex items-center gap-1.5 flex-wrap">
+                            <span>Tarifa de entrega</span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              isDarkMode
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                            }`}>
+                              {activeDeliveryFee.label}
+                            </span>
+                          </span>
+                          <span className="font-bold text-emerald-500 shrink-0">
+                            {deliveryFeeAmount === 0 ? "Gratis" : money(deliveryFeeAmount)}
+                          </span>
                         </div>
                         <div className="flex justify-between pt-2 border-t border-slate-200/40 text-sm font-extrabold">
-                          <span className={isDarkMode ? "text-white" : "text-slate-900"}>Total a pagar</span>
-                          <span className="text-emerald-500 text-base">{money(cartTotal)}</span>
+                          <span className={isDarkMode ? "text-white" : "text-slate-900"}>Total</span>
+                          <span className="text-emerald-500 text-base">{money(finalCartTotal)}</span>
                         </div>
                       </div>
                     </>
@@ -5541,7 +6753,7 @@ export function CustomerView() {
                       className="tap w-full h-13 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-sm shadow-float flex items-center justify-center gap-2 active:scale-98 transition-all cursor-pointer"
                     >
                       <CircleCheck className="h-5 w-5 text-emerald-400" />
-                      <span>Confirmar y Pagar ({money(cartTotal)})</span>
+                      <span>Confirmar ({money(finalCartTotal)})</span>
                     </button>
                   </div>
                 )}
@@ -5567,7 +6779,6 @@ export function CustomerView() {
               setSelectedMerchant(merchant);
               setIsRestaurantDetailOpen(!!merchant);
               setViewingCart(false);
-              setSheetSnap("full", true);
             }}
             onAddToCart={(dishId, dishName, e) => addToCart(dishId, dishName, e)}
             cartItems={cartItems}
@@ -5622,7 +6833,7 @@ export function CustomerView() {
           <BottomNavBar
             activeTab={
               mode === "food"
-                ? "domicilios"
+                ? "comida"
                 : mode === "cars"
                 ? "carros"
                 : mode === "delivery"
@@ -5638,14 +6849,6 @@ export function CustomerView() {
             foodEnabled={systemSettings.food_module_enabled !== false}
             carsEnabled={systemSettings.cars_module_enabled !== false}
             deliveryEnabled={systemSettings.delivery_module_enabled !== false}
-          />
-        )}
-
-        {/* BOTÓN REDONDO DE RACHA: SOLO APARECE EN EL MAPA (MODE === "RIDE") */}
-        {mode === "ride" && systemSettings.streak_module_enabled !== false && !viewingDish && !viewingCart && !messagesModalOpen && !orderDetailsModalOpen && (
-          <FloatingStreakBadge
-            isDarkMode={isDarkMode}
-            onIgnited={() => showToast("🔥 ¡Racha de pedidos encendida! +1 día consecutivo")}
           />
         )}
 

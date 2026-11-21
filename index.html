@@ -20,11 +20,13 @@
             break;
           }
         }
-        var savedTheme = localStorage.getItem("traigo_theme");
-        var manual = localStorage.getItem("traigo_theme_manual") === "true";
-        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        // El login SIEMPRE debe estar en modo blanco. Solo activar oscuro si hay sesión activa en el sistema
-        if (hasAuth && ((manual && savedTheme === "dark") || (!manual && (prefersDark || savedTheme === "dark")))) {
+        // Limpiar claves globales antiguas que activaban modo oscuro por defecto o por SO
+        localStorage.removeItem("traigo_theme");
+        localStorage.removeItem("traigo_theme_manual");
+        var activeUid = localStorage.getItem("traigo_theme_active_uid");
+        var savedTheme = activeUid ? localStorage.getItem("traigo_theme_user_" + activeUid) : null;
+        // El modo claro predomina SIEMPRE por defecto. Solo activar oscuro si hay sesión activa y ese usuario lo configuró explícitamente
+        if (hasAuth && activeUid && savedTheme === "dark") {
           document.documentElement.classList.add("dark");
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", "#0f172a");

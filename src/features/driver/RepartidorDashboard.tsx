@@ -82,7 +82,7 @@ export const RepartidorDashboard: React.FC = () => {
     if (!user) return;
 
     const channel = supabase
-      .channel("repartidor-orders")
+      .channel(`repartidor-orders-${Date.now()}`)
       .on(
         "postgres_changes",
         {
@@ -107,6 +107,23 @@ export const RepartidorDashboard: React.FC = () => {
     setActionLoading(true);
     setMessage(null);
     try {
+      if (typeof navigator !== "undefined" && "geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            supabase
+              .from("profiles")
+              .update({
+                current_lat: pos.coords.latitude,
+                current_lng: pos.coords.longitude,
+              })
+              .eq("id", user.id)
+              .then(() => {});
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 5000 }
+        );
+      }
+
       const { error } = await supabase
         .from("orders")
         .update({

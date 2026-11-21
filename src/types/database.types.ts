@@ -70,6 +70,9 @@ export interface Product {
   is_trending?: boolean;
   is_bestseller?: boolean;
   likes_count: number;
+  rating?: number;
+  rating_count?: number;
+  sales_count?: number;
 }
 
 export interface Promotion {
@@ -111,6 +114,13 @@ export interface Order {
 }
 
 
+export interface DeliveryFeeCategory {
+  id: string;
+  label: string;
+  amount: number;
+  description?: string;
+}
+
 export interface SystemSettings {
   id: string;
   app_active: boolean;
@@ -136,6 +146,9 @@ export interface SystemSettings {
   restaurant_registration_enabled?: boolean;
   restaurant_categories?: Array<{ id: string; label: string }> | null;
   restaurant_registration_token?: string;
+  // Tarifas de entrega categorizadas en tiempo real
+  delivery_fee_categories?: DeliveryFeeCategory[] | null;
+  active_delivery_fee_id?: string | null;
   points_per_thousand_cop: number;
   point_exchange_value_cop: number;
   min_points_redemption: number;
@@ -149,6 +162,7 @@ export interface Guild {
   name: string;
   city: string;
   leader_name?: string;
+  image_url?: string;
   member_count: number;
   rating: number;
   ranking_position: number;

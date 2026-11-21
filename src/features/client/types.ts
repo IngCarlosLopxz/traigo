@@ -11,16 +11,22 @@ export interface ActiveFoodOrderItem {
 
 export interface ActiveFoodOrder {
   id: string;
+  trackingCode?: string;
   items: ActiveFoodOrderItem[];
   restaurantName: string;
   total: number;
   status: string;
+  dbStatus?: "solicitado" | "confirmado" | "en_camino" | "en_sitio" | "finalizado" | "cancelado";
   createdAt: string;
   startTime?: number;
   deliveryAddress?: string;
+  driverId?: string | null;
   driverName?: string;
   driverPhone?: string;
   driverVehicle?: string;
+  driverAvatar?: string;
+  driverRating?: number;
+  courierCoords?: [number, number];
 }
 
 export interface MenuItem {

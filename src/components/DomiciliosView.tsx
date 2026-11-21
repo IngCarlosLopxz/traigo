@@ -208,6 +208,120 @@ const FALLBACK_BANNERS: Banner[] = DEFAULT_BANNERS;
 const money = (n: number) => '$' + n.toLocaleString('es-CO');
 
 /**
+ * Imagen diferida con esqueleto de carga individual:
+ * - No bloquea la transición de pestaña al entrar a Comida (monta el esqueleto en 0ms).
+ * - Solo inicia la descarga de la imagen después de que la vista ya se pintó en pantalla.
+ * - Mantiene el esqueleto animado mientras la imagen descarga y hace fade-in suave al terminar.
+ */
+const DeferredFoodImage: React.FC<{
+  src: string;
+  alt: string;
+  className?: string;
+  containerClassName?: string;
+  isDarkMode?: boolean;
+}> = React.memo(({ src, alt, className = '', containerClassName = '', isDarkMode = false }) => {
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setIsLoaded(false);
+    setHasError(false);
+    if (!src) {
+      setHasError(true);
+      return;
+    }
+
+    let rafId: number | undefined;
+    let observer: IntersectionObserver | undefined;
+
+    const triggerLoad = () => {
+      rafId = requestAnimationFrame(() => {
+        setShouldLoad(true);
+      });
+    };
+
+    if (typeof IntersectionObserver !== 'undefined' && containerRef.current) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            triggerLoad();
+            observer?.disconnect();
+          }
+        },
+        { rootMargin: '180px' }
+      );
+      observer.observe(containerRef.current);
+    } else {
+      triggerLoad();
+    }
+
+    return () => {
+      if (rafId !== undefined) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [src]);
+
+  const hasPositionClass = /\b(absolute|fixed|sticky|static)\b/.test(containerClassName);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`${hasPositionClass ? '' : 'relative'} overflow-hidden ${
+        isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
+      } ${containerClassName}`}
+    >
+      {!isLoaded && !hasError && (
+        <div
+          className={`absolute inset-0 animate-pulse flex items-center justify-center z-0 ${
+            isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
+          }`}
+        >
+          <div
+            className={`h-5 w-5 rounded-full border-2 animate-spin opacity-60 ${
+              isDarkMode
+                ? 'border-slate-700 border-t-emerald-400'
+                : 'border-slate-300 border-t-slate-500'
+            }`}
+          />
+        </div>
+      )}
+      {hasError ? (
+        <div
+          className={`absolute inset-0 flex flex-col items-center justify-center p-2 text-center ${
+            isDarkMode ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-400'
+          }`}
+        >
+          <Utensils className="h-5 w-5 opacity-30 mb-0.5" />
+          <span className="text-[10px] font-bold opacity-60">Sin imagen</span>
+        </div>
+      ) : (
+        shouldLoad && (
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            ref={(el) => {
+              if (el && el.complete && el.naturalWidth > 0) {
+                setIsLoaded(true);
+              }
+            }}
+            onLoad={() => setIsLoaded(true)}
+            onError={() => setHasError(true)}
+            className={`${className} transition-opacity duration-300 ${
+              isLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        )
+      )}
+    </div>
+  );
+});
+DeferredFoodImage.displayName = 'DeferredFoodImage';
+
+/**
  * Valida si un restaurante está abierto en tiempo real.
  * Si tiene horario configurado (open y close en formato 24h), revisa la hora actual local.
  * Soporta horarios normales (ej. 11 a 23) y trasnochadores (ej. 18 a 03).
@@ -312,9 +426,11 @@ export const RestaurantDetailView: React.FC<{
         {/* Portada y datos del comercio */}
         <div className="relative">
         <div className="relative h-64 w-full overflow-hidden bg-slate-900">
-          <img
+          <DeferredFoodImage
             src={merchant.img}
             alt={merchant.name}
+            isDarkMode={isDarkMode}
+            containerClassName="w-full h-full"
             className="w-full h-full object-cover"
           />
           <div
@@ -324,8 +440,8 @@ export const RestaurantDetailView: React.FC<{
             }}
           />
 
-          {/* Botón flotante volver y carrito superior pegados arriba directamente sobre la imagen (sin barra ni blur) */}
-          <div className="absolute top-[max(env(safe-area-inset-top),14px)] left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
+          {/* Botón flotante volver y carrito superior fijos arriba para que siempre estén accesibles */}
+          <div className="fixed top-[max(env(safe-area-inset-top),14px)] left-4 right-4 z-50 max-w-5xl mx-auto flex items-center justify-between pointer-events-none">
             <button
               type="button"
               onClick={onBack}
@@ -335,15 +451,25 @@ export const RestaurantDetailView: React.FC<{
               <ChevronLeft className="w-5 h-5" />
             </button>
 
-            {cartCount > 0 && onOpenCart && (
+            {onOpenCart && (
               <button
                 type="button"
                 onClick={onOpenCart}
-                style={{ backgroundColor: accent }}
-                className="tap h-10 px-3.5 rounded-full text-white font-black text-xs flex items-center gap-1.5 shadow-xl active:scale-95 transition-all cursor-pointer pointer-events-auto border border-white/20"
+                className={`tap relative h-11 w-11 rounded-2xl border grid place-items-center shrink-0 transition-all cursor-pointer pointer-events-auto shadow-xl active:scale-95 ${
+                  cartCount > 0
+                    ? 'bg-emerald-500 border-emerald-500 text-white shadow-md'
+                    : isDarkMode
+                    ? 'bg-slate-900/90 border-slate-700 text-white hover:bg-slate-800'
+                    : 'bg-white/95 border-slate-200 text-slate-700 hover:bg-white'
+                }`}
+                title="Ver carrito"
               >
-                <ShoppingCart className="w-4 h-4" />
-                <span>{cartCount}</span>
+                <ShoppingCart className="w-5 h-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1 rounded-full bg-slate-950 text-white font-black text-[10px] grid place-items-center ring-2 ring-white dark:ring-slate-950 shadow-xs">
+                    {cartCount}
+                  </span>
+                )}
               </button>
             )}
           </div>
@@ -511,11 +637,11 @@ export const RestaurantDetailView: React.FC<{
                   {/* Foto con botón de Me Gusta */}
                   <div className="relative shrink-0">
                     <div className="h-20 w-20 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800">
-                      <img
+                      <DeferredFoodImage
                         src={dish.img}
                         alt={dish.name}
-                        loading="lazy"
-                        decoding="async"
+                        isDarkMode={isDarkMode}
+                        containerClassName="w-full h-full"
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -586,45 +712,6 @@ export const RestaurantDetailView: React.FC<{
         )}
       </div>
       </div>
-
-      {/* Barra flotante de carrito dentro del restaurante */}
-      {cartCount > 0 && onOpenCart && (
-        <div className="fixed bottom-6 left-4 right-4 z-50 max-w-lg mx-auto pointer-events-auto">
-          <button
-            type="button"
-            onClick={onOpenCart}
-            style={{ borderColor: `${accent}70` }}
-            className="tap w-full h-14 rounded-2xl bg-slate-950 text-white shadow-[0_16px_40px_rgba(0,0,0,0.35)] flex items-center justify-between px-4 sm:px-5 border cursor-pointer active:scale-98 transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div
-                  style={{ backgroundColor: accent }}
-                  className="h-9 w-9 rounded-xl text-white grid place-items-center font-black"
-                >
-                  <ShoppingCart className="w-4 h-4" />
-                </div>
-                <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-rose-500 text-white font-black text-[9px] grid place-items-center shadow-xs">
-                  {cartCount}
-                </span>
-              </div>
-              <div className="text-left">
-                <span className="text-xs font-black block leading-tight">Ver pedido</span>
-                <span className="text-[10px] text-slate-400">
-                  {cartCount} {cartCount === 1 ? 'producto' : 'productos'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="font-black text-sm" style={{ color: accent }}>
-                {money(cartTotal)}
-              </span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </div>
-          </button>
-        </div>
-      )}
     </div>
   );
 };
@@ -752,21 +839,23 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   onMerchantActiveChange,
   onSwitchToRide,
 }) => {
-  // Estado de carga para pintar la vista instantáneamente con skeletons antes de renderizar tarjetas
+  // Estado de carga para pintar la vista instantáneamente con skeletons antes de renderizar tarjetas e imágenes
   const [internalLoading, setInternalLoading] = useState<boolean>(true);
-  const [bannersLoading, setBannersLoading] = useState<boolean>(true);
+  const [bannersLoading, setBannersLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    let raf2: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        setInternalLoading(false);
-      });
+      timer = setTimeout(() => {
+        React.startTransition(() => {
+          setInternalLoading(false);
+        });
+      }, 110);
     });
 
-  return () => {
+    return () => {
       cancelAnimationFrame(raf1);
-      if (raf2 !== undefined) cancelAnimationFrame(raf2);
+      if (timer !== undefined) clearTimeout(timer);
     };
   }, []);
 
@@ -799,6 +888,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
   useEffect(() => {
     let isMounted = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
     const fetchBannersFromDb = async () => {
       try {
@@ -821,23 +911,27 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       }
     };
 
-    fetchBannersFromDb();
+    // Diferir consulta y suscripción para que el cambio a la pestaña Comida sea 100% instantáneo
+    const initTimer = setTimeout(() => {
+      if (!isMounted) return;
+      fetchBannersFromDb();
 
-    // Suscripción en tiempo real: sincroniza instantáneamente cambios realizados en el panel Admin
-    const channel = supabase
-      .channel("realtime-client-banners-sync")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "banners" },
-        () => {
-          fetchBannersFromDb();
-        }
-      )
-      .subscribe();
+      channel = supabase
+        .channel("realtime-client-banners-sync")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "banners" },
+          () => {
+            fetchBannersFromDb();
+          }
+        )
+        .subscribe();
+    }, 180);
 
-  return () => {
+    return () => {
       isMounted = false;
-      supabase.removeChannel(channel);
+      clearTimeout(initTimer);
+      if (channel) supabase.removeChannel(channel);
     };
   }, []);
 
@@ -1069,15 +1163,33 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
   // Paginación explícita con botón "Ver más" (sin scroll infinito automático)
   const DISHES_PAGE_SIZE = 8;
+  const FAVORITES_PAGE_SIZE = 8;
   const [visibleDishesCount, setVisibleDishesCount] = useState(DISHES_PAGE_SIZE);
+  const [favoritesPage, setFavoritesPage] = useState(1);
 
   useEffect(() => {
     setVisibleDishesCount(DISHES_PAGE_SIZE);
+    setFavoritesPage(1);
   }, [foodSearch, selectedCategory]);
 
+  const totalFavoritesPages = useMemo(() => {
+    if (selectedCategory !== 'guardadas') return 1;
+    return Math.max(1, Math.ceil(recommendedDishesList.length / FAVORITES_PAGE_SIZE));
+  }, [recommendedDishesList.length, selectedCategory]);
+
+  useEffect(() => {
+    if (favoritesPage > totalFavoritesPages) {
+      setFavoritesPage(totalFavoritesPages);
+    }
+  }, [favoritesPage, totalFavoritesPages]);
+
   const paginatedDishes = useMemo(() => {
+    if (selectedCategory === 'guardadas') {
+      const start = (favoritesPage - 1) * FAVORITES_PAGE_SIZE;
+      return recommendedDishesList.slice(start, start + FAVORITES_PAGE_SIZE);
+    }
     return recommendedDishesList.slice(0, visibleDishesCount);
-  }, [recommendedDishesList, visibleDishesCount]);
+  }, [recommendedDishesList, visibleDishesCount, selectedCategory, favoritesPage]);
 
   // 3. Restaurantes "Cerca de ti · 20–30 min"
   const nearbyRestaurants = useMemo(() => {
@@ -1146,6 +1258,14 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   const handleBannerClick = (banner: Banner, idx: number) => {
     setActiveBannerIdx(idx);
     const linkUrl = (banner as any).link_url as string | undefined;
+    if (linkUrl && linkUrl.startsWith('restaurant:')) {
+      const targetId = linkUrl.slice('restaurant:'.length).trim();
+      const targetMerchant = merchants.find((m) => m.id === targetId);
+      if (targetMerchant) {
+        handleSelectMerchant(targetMerchant);
+        return;
+      }
+    }
     if (linkUrl && /^https?:\/\//i.test(linkUrl)) {
       window.open(linkUrl, '_blank', 'noopener,noreferrer');
       return;
@@ -1271,7 +1391,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               onClick={onOpenCart}
               className={`tap relative h-11 w-11 rounded-2xl border grid place-items-center shrink-0 transition-all cursor-pointer ${
                 cartCount > 0
-                  ? 'bg-emerald-500 border-emerald-500 text-slate-950 shadow-md'
+                  ? 'bg-emerald-500 border-emerald-500 text-white shadow-md'
                   : isDarkMode
                   ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
                   : 'bg-slate-100/90 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
@@ -1296,7 +1416,14 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 2. PEDIDO EN CURSO (SOLO SI EXISTE UNO ACTIVO) */}
         {/* ======================================================== */}
-        {activeFoodOrder && !foodSearch.trim() && (
+        {activeFoodOrder && !foodSearch.trim() && selectedCategory !== 'guardadas' && (() => {
+          const dbStat = (activeFoodOrder.dbStatus || "").toLowerCase();
+          const isOrderAccepted = Boolean(
+            activeFoodOrder.driverId ||
+              (dbStat && dbStat !== "solicitado" && !dbStat.includes("pendiente"))
+          );
+
+          return (
           <div
             onClick={() => {
               if (onViewOrderDetails) {
@@ -1305,55 +1432,100 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 onViewOrderTracking();
               }
             }}
-            className={`tap p-3.5 rounded-2xl cursor-pointer border transition-colors flex items-center justify-between gap-3 relative overflow-hidden shadow-sm ${
+            className={`tap p-4 rounded-2xl cursor-pointer border transition-colors flex flex-col gap-3 shadow-sm ${
               isDarkMode
                 ? "bg-slate-900 border-slate-800 text-white"
                 : "bg-white border-slate-200 text-slate-900"
             }`}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 border ${
-                isDarkMode ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400" : "bg-emerald-50 border-emerald-200 text-emerald-600"
-              }`}>
-                <Bike className="w-5 h-5 animate-bounce" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                  <span className={`text-[11px] font-black uppercase tracking-wider ${
-                    isDarkMode ? "text-emerald-400" : "text-emerald-600"
-                  }`}>
-                    Pedido en preparación y camino
-                  </span>
+            {/* Fila superior: Icono, estado, restaurante y total sin amontonarse */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`h-10 w-10 rounded-xl grid place-items-center shrink-0 border ${
+                    isDarkMode
+                      ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+                      : "bg-emerald-50 border-emerald-200 text-emerald-600"
+                  }`}
+                >
+                  <Bike className="w-5 h-5" />
                 </div>
-                <h4 className="text-xs sm:text-sm font-black truncate leading-tight mt-0.5">
-                  {activeFoodOrder.restaurantName}
-                </h4>
-                <p className={`text-[11px] font-medium truncate ${
-                  isDarkMode ? "text-slate-400" : "text-slate-500"
-                }`}>
-                  {activeFoodOrder.items?.map((i) => `${i.qty}x ${i.name}`).join(', ') || 'Pedido en preparación'}
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`text-[11px] font-black uppercase tracking-wider ${
+                        isDarkMode ? "text-emerald-400" : "text-emerald-600"
+                      }`}
+                    >
+                      {activeFoodOrder.status || "En preparación y camino"}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500">
+                      #{activeFoodOrder.trackingCode || String(activeFoodOrder.id).slice(0, 8).toUpperCase()}
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-black truncate leading-snug mt-0.5">
+                    {activeFoodOrder.restaurantName}
+                  </h4>
+                </div>
               </div>
+
+              <span className="text-xs font-black text-emerald-500 shrink-0 tabular-nums pt-0.5">
+                ${(Number(activeFoodOrder.total) || 0).toLocaleString("es-CO")}
+              </span>
             </div>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onViewOrderDetails) {
-                  onViewOrderDetails(activeFoodOrder);
-                } else if (onViewOrderTracking) {
-                  onViewOrderTracking();
-                }
-              }}
-              className="tap shrink-0 h-9 px-3 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer bg-black hover:bg-slate-900 text-white"
-            >
-              <span>Ver seguimiento</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            {/* Fila inferior: Productos y botón de seguimiento */}
+            <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <p
+                className={`text-xs font-medium truncate min-w-0 ${
+                  isDarkMode ? "text-slate-400" : "text-slate-500"
+                }`}
+              >
+                {activeFoodOrder.items?.map((i) => `${i.qty}x ${i.name}`).join(", ") ||
+                  "Pedido en preparación"}
+              </p>
+
+              {isOrderAccepted ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onViewOrderDetails) {
+                      onViewOrderDetails(activeFoodOrder);
+                    } else if (onViewOrderTracking) {
+                      onViewOrderTracking();
+                    }
+                  }}
+                  className="tap shrink-0 h-9 px-3.5 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer bg-black hover:bg-slate-900 text-white"
+                >
+                  <span>Ver seguimiento</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onViewOrderDetails) {
+                      onViewOrderDetails(activeFoodOrder);
+                    } else if (onViewOrderTracking) {
+                      onViewOrderTracking();
+                    }
+                  }}
+                  className={`tap shrink-0 h-9 px-3.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all border ${
+                    isDarkMode
+                      ? "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800"
+                      : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/80"
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Sin aceptar</span>
+                </button>
+              )}
+            </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ======================================================== */}
         {/* 2. PROMOCIONES: CARRUSEL DE BANNERS (ARRIBA) */}
@@ -1413,14 +1585,15 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     <div
                       key={banner.id || idx}
                       onClick={() => handleBannerClick(banner, idx)}
-                      className="tap snap-center shrink-0 w-[88%] sm:w-[340px] md:w-auto md:shrink aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl overflow-hidden relative shadow-lg cursor-pointer bg-slate-900 text-white flex flex-col justify-end border border-slate-800/80 group"
+                      className="tap snap-center shrink-0 w-[88%] sm:w-[340px] md:w-auto md:shrink aspect-[21/9] min-h-[145px] sm:min-h-[160px] rounded-3xl overflow-hidden relative shadow-lg cursor-pointer text-white flex flex-col justify-end group"
                     >
-                      {/* Imagen ocupando el 100% del espacio, sin ningún cuadro al costado */}
-                      <img
+                      {/* Imagen ocupando el 100% del espacio con esqueleto mientras descarga */}
+                      <DeferredFoodImage
                         src={bannerImage}
                         alt={banner.title}
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        isDarkMode={isDarkMode}
+                        containerClassName="absolute inset-0 w-full h-full"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
 
                       {/* Gradiente sutil únicamente en la parte inferior para legibilidad del texto */}
@@ -1586,7 +1759,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         {/* ======================================================== */}
         {/* 4. "PIDE DE NUEVO" (SOLO SI TIENE HISTORIAL) */}
         {/* ======================================================== */}
-        {previousOrders.length > 0 && !foodSearch.trim() && (
+        {previousOrders.length > 0 && !foodSearch.trim() && selectedCategory !== 'guardadas' && (
           <div>
             <SectionHeader
               title="Pide de nuevo"
@@ -1687,11 +1860,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           isDarkMode ? 'bg-slate-800' : 'bg-slate-200'
                         }`}
                       >
-                        <img
+                        <DeferredFoodImage
                           src={merchant.img}
                           alt={merchant.name}
-                          loading="lazy"
-                          decoding="async"
+                          isDarkMode={isDarkMode}
+                          containerClassName="w-full h-full"
                           className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-black/20 to-transparent" />
@@ -1783,12 +1956,13 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     }`}
                   >
                     <div>
-                      {/* Imagen con badges */}
+                      {/* Imagen con badges y esqueleto individual */}
                       <div className="relative h-28 rounded-xl overflow-hidden mb-2">
-                        <img
+                        <DeferredFoodImage
                           src={dish.img}
                           alt={dish.name}
-                          loading="lazy"
+                          isDarkMode={isDarkMode}
+                          containerClassName="w-full h-full"
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute top-1.5 left-1.5 flex flex-col gap-1 items-start">
@@ -1837,6 +2011,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           <span className={dish.rating && dish.rating > 0 ? 'text-amber-500' : 'text-slate-400'}>
                             {dish.rating && dish.rating > 0 ? Number(dish.rating).toFixed(1) : '0'}
                           </span>
+                          {dish.rating_count && dish.rating_count > 0 ? (
+                            <span className="text-[9px] font-semibold text-slate-400">
+                              ({dish.rating_count})
+                            </span>
+                          ) : null}
                         </span>
                       </div>
                     </div>
@@ -1906,8 +2085,16 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                 : 'Platos seleccionados por chefs y cocinas de autor'
             }
             badge={showSkeletons ? 'Cargando...' : `${recommendedDishesList.length} platos`}
-            actionText={selectedCategory !== 'todas' ? 'Ver todos' : undefined}
-            onAction={selectedCategory !== 'todas' ? () => onSelectCategory('todas') : undefined}
+            actionText={
+              selectedCategory !== 'todas' && selectedCategory !== 'guardadas'
+                ? 'Ver todos'
+                : undefined
+            }
+            onAction={
+              selectedCategory !== 'todas' && selectedCategory !== 'guardadas'
+                ? () => onSelectCategory('todas')
+                : undefined
+            }
             isDarkMode={isDarkMode}
           />
 
@@ -1963,11 +2150,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           isDarkMode ? 'border-slate-700/80' : 'border-slate-200/80'
                         }`}
                       >
-                        <img
+                        <DeferredFoodImage
                           src={dish.img}
                           alt={dish.name}
-                          loading="lazy"
-                          decoding="async"
+                          isDarkMode={isDarkMode}
+                          containerClassName="w-full h-full"
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -2026,6 +2213,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                           <span className={dish.rating && dish.rating > 0 ? 'text-amber-500' : 'text-slate-400'}>
                             {dish.rating && dish.rating > 0 ? Number(dish.rating).toFixed(1) : '0'}
                           </span>
+                          {dish.rating_count && dish.rating_count > 0 ? (
+                            <span className="text-[9px] font-semibold text-slate-400">
+                              ({dish.rating_count})
+                            </span>
+                          ) : null}
                         </span>
                         {dish.original_price && (
                           <span className="text-[10px] text-slate-400 line-through">
@@ -2053,7 +2245,54 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               })}
             </div>
           )}
-          {visibleDishesCount < recommendedDishesList.length && (
+          {selectedCategory === 'guardadas' && totalFavoritesPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-4">
+              <button
+                type="button"
+                disabled={favoritesPage <= 1}
+                onClick={() => setFavoritesPage((p) => Math.max(1, p - 1))}
+                className={`tap h-9 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isDarkMode
+                    ? 'bg-slate-900 border-slate-800 text-slate-200 hover:border-slate-700'
+                    : 'bg-white border-slate-200 text-slate-800 hover:border-slate-300 shadow-xs'
+                }`}
+              >
+                Anterior
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalFavoritesPages }, (_, idx) => idx + 1).map((pageNum) => (
+                  <button
+                    key={`fav-page-${pageNum}`}
+                    type="button"
+                    onClick={() => setFavoritesPage(pageNum)}
+                    className={`tap h-9 w-9 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      pageNum === favoritesPage
+                        ? 'bg-emerald-500 text-white shadow-sm'
+                        : isDarkMode
+                        ? 'bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-700'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={favoritesPage >= totalFavoritesPages}
+                onClick={() => setFavoritesPage((p) => Math.min(totalFavoritesPages, p + 1))}
+                className={`tap h-9 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isDarkMode
+                    ? 'bg-slate-900 border-slate-800 text-slate-200 hover:border-slate-700'
+                    : 'bg-white border-slate-200 text-slate-800 hover:border-slate-300 shadow-xs'
+                }`}
+              >
+                Siguiente
+              </button>
+            </div>
+          )}
+
+          {selectedCategory !== 'guardadas' && visibleDishesCount < recommendedDishesList.length && (
             <div className="flex justify-center pt-4">
               <button
                 type="button"

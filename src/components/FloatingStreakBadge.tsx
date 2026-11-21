@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Award } from 'lucide-react';
 import { StreakFlame } from './StreakFlame';
@@ -12,11 +13,14 @@ import {
 interface FloatingStreakBadgeProps {
   isDarkMode?: boolean;
   onIgnited?: () => void;
+  /** Cuando es true, se alinea en columna junto a los botones flotantes del mapa en lugar de ser flotante libre */
+  inline?: boolean;
 }
 
 export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
   isDarkMode = false,
   onIgnited,
+  inline = false,
 }) => {
   const [streak, setStreak] = useState<StreakState>(() => getSavedStreak());
   const [modalOpen, setModalOpen] = useState<boolean>(false);
@@ -154,170 +158,144 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
     });
   }, [streak]);
 
-  return (
-    <>
-      {/* BOTÓN FLOTANTE Y MOVIBLE: SOLO LA LLAMA Y EL NÚMERO (SIN FONDO NEGRO) */}
-      <motion.div
-        drag
-        dragConstraints={constraints}
-        dragMomentum={false}
-        dragElastic={0}
-        onDragStart={() => {
-          isDraggingRef.current = true;
-        }}
-        onDragEnd={handleDragEnd}
-        animate={{
-          x: position.x,
-          y: position.y,
-        }}
-        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+  const badgeContent = (
+    <div className="relative flex items-center justify-center">
+      {/* ONDA DE CHOQUE Y CHISPAS AL ENCENDERSE */}
+      <AnimatePresence>
+        {isIgniting && (
+          <>
+            {/* Anillo de fuego exterior expansivo */}
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0.95 }}
+              animate={{ scale: 2.8, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                willChange: 'transform, opacity',
+                transform: 'translateZ(0)',
+              }}
+              className="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-400 via-orange-500 to-red-500 blur-lg pointer-events-none -z-10"
+            />
+
+            {/* Anillo de choque brillante */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 1 }}
+              animate={{ scale: 2.2, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.8, ease: 'easeOut' }}
+              style={{
+                willChange: 'transform, opacity',
+                transform: 'translateZ(0)',
+              }}
+              className="absolute inset-0 rounded-full border-2 border-amber-300 pointer-events-none -z-10"
+            />
+
+            {/* Chispas de fuego que flotan */}
+            {[...Array(8)].map((_, i) => {
+              const angle = (i * 360) / 8;
+              const rad = (angle * Math.PI) / 180;
+              const dist = 32 + (i % 3) * 10;
+              return (
+                <motion.span
+                  key={`spark-${i}`}
+                  initial={{
+                    x: 0,
+                    y: 0,
+                    scale: 1,
+                    opacity: 1,
+                  }}
+                  animate={{
+                    x: Math.cos(rad) * dist,
+                    y: Math.sin(rad) * dist - 18,
+                    scale: 0,
+                    opacity: 0,
+                  }}
+                  transition={{ duration: 0.85 + (i % 2) * 0.2, ease: 'easeOut' }}
+                  style={{
+                    willChange: 'transform, opacity',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="absolute top-1/2 left-1/2 w-2 h-2 -mt-1 -ml-1 rounded-full bg-amber-300 pointer-events-none shadow-[0_0_8px_#f59e0b]"
+                />
+              );
+            })}
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* BOTÓN LIMPIO SIN FONDO NEGRO: FLAMA PURA VIBRANTE CON NÚMERO */}
+      <motion.button
+        id={inline ? 'btn-streak-inline' : undefined}
+        type="button"
+        onClick={handleBadgeClick}
+        whileHover={{ scale: 1.12 }}
+        whileTap={{ scale: 0.9 }}
+        animate={
+          isIgniting
+            ? {
+                scale: [1, 1.48, 0.9, 1.18, 0.98, 1],
+                rotate: [0, -8, 8, -4, 0],
+              }
+            : streak.isLitToday
+            ? {
+                // Animación orgánica de flama que baila y brilla en las puntas
+                scaleY: [1, 1.05, 0.98, 1.04, 1],
+                scaleX: [1, 0.98, 1.02, 0.99, 1],
+                rotate: [-1.5, 1.5, -1, 2, -1.5],
+              }
+            : {}
+        }
+        transition={
+          isIgniting
+            ? { duration: 1.6, ease: [0.16, 1, 0.3, 1] }
+            : streak.isLitToday
+            ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.2 }
+        }
         style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          zIndex: 45,
-          touchAction: 'none',
-          willChange: 'transform',
+          willChange: 'transform, filter',
           transform: 'translateZ(0)',
           WebkitBackfaceVisibility: 'hidden',
           backfaceVisibility: 'hidden',
+          filter: streak.isLitToday
+            ? 'drop-shadow(0 0 10px rgba(230, 149, 0, 0.85)) drop-shadow(0 0 18px rgba(248, 194, 0, 0.65)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))'
+            : 'drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))',
         }}
-        className="select-none cursor-grab active:cursor-grabbing transform-gpu"
+        className={`tap group relative flex items-center justify-center p-0 bg-transparent border-0 shadow-none cursor-pointer outline-none focus:outline-none transform-gpu ${
+          inline ? 'w-[clamp(38px,10.5vw,48px)] h-[clamp(38px,10.5vw,48px)] max-w-[6.2dvh] max-h-[6.2dvh]' : ''
+        }`}
+        title={
+          streak.isLitToday
+            ? `🔥 Racha encendida: ${streak.count} ${streak.count === 1 ? 'día' : 'días'}`
+            : '💤 Racha apagada. Pide hoy para encenderla.'
+        }
       >
-        <div className="relative">
-          {/* ONDA DE CHOQUE Y CHISPAS AL ENCENDERSE */}
-          <AnimatePresence>
-            {isIgniting && (
-              <>
-                {/* Anillo de fuego exterior expansivo */}
-                <motion.div
-                  initial={{ scale: 0.8, opacity: 0.95 }}
-                  animate={{ scale: 2.8, opacity: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-                  style={{
-                    willChange: 'transform, opacity',
-                    transform: 'translateZ(0)',
-                  }}
-                  className="absolute inset-0 rounded-full bg-gradient-to-tr from-amber-400 via-orange-500 to-red-500 blur-lg pointer-events-none -z-10"
-                />
+        {/* Llama más grande y ancha (casi del mismo ancho del botón circular de abajo y adaptable a pantallas pequeñas) */}
+        <div className="relative w-full h-full flex items-center justify-center leading-none">
+          <StreakFlame
+            isLit={streak.isLitToday}
+            className={`${inline ? 'w-[96%] h-full' : 'w-14 h-15'} transition-all duration-300`}
+          />
 
-                {/* Anillo de choque brillante */}
-                <motion.div
-                  initial={{ scale: 0.9, opacity: 1 }}
-                  animate={{ scale: 2.2, opacity: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.8, ease: 'easeOut' }}
-                  style={{
-                    willChange: 'transform, opacity',
-                    transform: 'translateZ(0)',
-                  }}
-                  className="absolute inset-0 rounded-full border-2 border-amber-300 pointer-events-none -z-10"
-                />
-
-                {/* Chispas de fuego que flotan */}
-                {[...Array(8)].map((_, i) => {
-                  const angle = (i * 360) / 8;
-                  const rad = (angle * Math.PI) / 180;
-                  const dist = 32 + (i % 3) * 10;
-                  return (
-                    <motion.span
-                      key={`spark-${i}`}
-                      initial={{
-                        x: 0,
-                        y: 0,
-                        scale: 1,
-                        opacity: 1,
-                      }}
-                      animate={{
-                        x: Math.cos(rad) * dist,
-                        y: Math.sin(rad) * dist - 18,
-                        scale: 0,
-                        opacity: 0,
-                      }}
-                      transition={{ duration: 0.85 + (i % 2) * 0.2, ease: 'easeOut' }}
-                      style={{
-                        willChange: 'transform, opacity',
-                        transform: 'translateZ(0)',
-                      }}
-                      className="absolute top-1/2 left-1/2 w-2 h-2 -mt-1 -ml-1 rounded-full bg-amber-300 pointer-events-none shadow-[0_0_8px_#f59e0b]"
-                    />
-                  );
-                })}
-              </>
-            )}
-          </AnimatePresence>
-
-          {/* BOTÓN LIMPIO SIN FONDO NEGRO: FLAMA PURA VIBRANTE CON NÚMERO */}
-          <motion.button
-            type="button"
-            onClick={handleBadgeClick}
-            whileHover={{ scale: 1.12 }}
-            whileTap={{ scale: 0.9 }}
-            animate={
-              isIgniting
-                ? {
-                    scale: [1, 1.48, 0.9, 1.18, 0.98, 1],
-                    rotate: [0, -8, 8, -4, 0],
-                  }
-                : streak.isLitToday
-                ? {
-                    // Animación orgánica de flama que baila y brilla en las puntas
-                    scaleY: [1, 1.05, 0.98, 1.04, 1],
-                    scaleX: [1, 0.98, 1.02, 0.99, 1],
-                    rotate: [-1.5, 1.5, -1, 2, -1.5],
-                  }
-                : {}
-            }
-            transition={
-              isIgniting
-                ? { duration: 1.6, ease: [0.16, 1, 0.3, 1] }
-                : streak.isLitToday
-                ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
-                : { duration: 0.2 }
-            }
+          {/* Número en blanco con borde oscuro, centrado y DENTRO de la llama ancha */}
+          <span
             style={{
-              willChange: 'transform, filter',
-              transform: 'translateZ(0)',
-              WebkitBackfaceVisibility: 'hidden',
-              backfaceVisibility: 'hidden',
-              filter: streak.isLitToday
-                ? 'drop-shadow(0 0 10px rgba(230, 149, 0, 0.85)) drop-shadow(0 0 18px rgba(248, 194, 0, 0.65)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))'
-                : 'drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45))',
+              WebkitTextStroke: '3.5px #18202c',
+              paintOrder: 'stroke fill',
+              fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
             }}
-            className="tap group relative flex items-center justify-center p-0 bg-transparent border-0 shadow-none cursor-pointer outline-none focus:outline-none transform-gpu"
-            title={
-              streak.isLitToday
-                ? `🔥 Racha encendida: ${streak.count} ${streak.count === 1 ? 'día' : 'días'}`
-                : '💤 Racha apagada. Pide hoy para encenderla.'
-            }
+            className={`absolute ${inline ? 'bottom-[12%] text-[clamp(11px,3vw,14px)]' : 'bottom-2 text-[15px]'} inset-x-0 flex items-center justify-center font-black text-white select-none pointer-events-none tracking-tight leading-none`}
           >
-            {/* Llama más grande y ancha con número DENTRO de la llama */}
-            <div className="relative flex items-center justify-center leading-none">
-              <StreakFlame
-                isLit={streak.isLitToday}
-                className="w-13 h-15 transition-all duration-300"
-              />
-
-              {/* Número en blanco con borde oscuro, centrado y DENTRO de la llama ancha */}
-              <span
-                style={{
-                  WebkitTextStroke: '3.5px #18202c',
-                  paintOrder: 'stroke fill',
-                  fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                }}
-                className="absolute bottom-2 inset-x-0 flex items-center justify-center text-[15px] font-black text-white select-none pointer-events-none tracking-tight leading-none"
-              >
-                {streak.count}
-              </span>
-            </div>
-          </motion.button>
+            {streak.count}
+          </span>
         </div>
-      </motion.div>
+      </motion.button>
+    </div>
+  );
 
-      {/* MODAL DETALLADO DE RACHA DE PEDIDOS (CON ENTRADA ANIMADA ELEGANTE) */}
-      <AnimatePresence>
-        {modalOpen && (
+  const modalContent = (
+    <AnimatePresence>
+      {modalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             {/* Backdrop con animación suave y blur */}
             <motion.div
@@ -519,6 +497,47 @@ export const FloatingStreakBadge: React.FC<FloatingStreakBadgeProps> = ({
           </div>
         )}
       </AnimatePresence>
+  );
+
+  return (
+    <>
+      {inline ? (
+        <div className="relative h-12 w-12 flex items-center justify-center select-none">
+          {badgeContent}
+        </div>
+      ) : (
+        <motion.div
+          drag
+          dragConstraints={constraints}
+          dragMomentum={false}
+          dragElastic={0}
+          onDragStart={() => {
+            isDraggingRef.current = true;
+          }}
+          onDragEnd={handleDragEnd}
+          animate={{
+            x: position.x,
+            y: position.y,
+          }}
+          transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            zIndex: 45,
+            touchAction: 'none',
+            willChange: 'transform',
+            transform: 'translateZ(0)',
+            WebkitBackfaceVisibility: 'hidden',
+            backfaceVisibility: 'hidden',
+          }}
+          className="select-none cursor-grab active:cursor-grabbing transform-gpu"
+        >
+          {badgeContent}
+        </motion.div>
+      )}
+
+      {typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent}
     </>
   );
 };

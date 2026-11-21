@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Package,
   Clock,
@@ -9,6 +9,7 @@ import {
   Bike,
   Sparkles,
   FileText,
+  AlertCircle,
 } from 'lucide-react';
 
 export interface PackageDelivery {
@@ -34,7 +35,9 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
 
   // Formulario simplificado: caja de texto tipo instrucción + teléfono de contacto
   const [instructions, setInstructions] = useState('');
+  const [instructionsError, setInstructionsError] = useState(false);
   const [contactPhone, setContactPhone] = useState('');
+  const instructionsRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Tarifa fija estándar para mensajería en moto
   const FIXED_PRICE = 8900;
@@ -51,6 +54,12 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
   });
 
   const [requestSuccess, setRequestSuccess] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setIsInitialLoading(false), 180);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     try {
@@ -62,9 +71,12 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
 
   const handleRequestDelivery = () => {
     if (!instructions.trim()) {
-      showToast('⚠️ Por favor escribe las instrucciones de tu entrega');
+      setInstructionsError(true);
+      instructionsRef.current?.focus();
+      showToast('⚠️ Escribe qué deseas enviar y los puntos de recogida y entrega.');
       return;
     }
+    setInstructionsError(false);
 
     const newDelivery: PackageDelivery = {
       id: Date.now().toString(),
@@ -108,6 +120,23 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
         </p>
       </div>
 
+      {isInitialLoading ? (
+        <div className="space-y-3.5 animate-pulse" aria-busy="true" aria-label="Cargando envíos">
+          <div className={`h-10 w-full rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-200/80'}`} />
+          <div className={`p-4 rounded-3xl border space-y-3 ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'}`}>
+            <div className="grid grid-cols-3 gap-2">
+              <div className={`h-16 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+              <div className={`h-16 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+              <div className={`h-16 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+            </div>
+            <div className={`h-11 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+            <div className={`h-11 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+            <div className={`h-12 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-200/80'}`} />
+          </div>
+        </div>
+      ) : (
+        <>
+
       {/* Pestañas: Enviar / Mis Envíos */}
       <div className="flex p-1 bg-slate-200/70 dark:bg-slate-900 rounded-2xl mb-4.5 border border-slate-300/50 dark:border-slate-800">
         <button
@@ -143,11 +172,15 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
         <div className="space-y-4">
           {/* CAJA DE TEXTO PRINCIPAL PARA LA ENTREGA */}
           <div
-            className={`p-4 rounded-3xl border shadow-xs transition-all ${
-              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
+            className={`p-3.5 rounded-2xl border shadow-xs transition-all ${
+              instructionsError
+                ? 'border-rose-500 ring-2 ring-rose-500/15 ' + (isDarkMode ? 'bg-slate-900' : 'bg-white')
+                : isDarkMode
+                ? 'bg-slate-900 border-slate-800'
+                : 'bg-white border-slate-200/90'
             }`}
           >
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5 text-slate-900 dark:text-white">
                 <FileText className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Instrucciones de la Entrega</span>
@@ -157,21 +190,38 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
               </span>
             </div>
 
-            <p className="text-[11px] text-slate-400 mb-3">
-              Escribe qué deseas enviar, puntos de recogida y entrega, o cualquier detalle para el mensajero:
+            <p className="text-[11px] text-slate-400 mb-2.5">
+              Indica qué deseas enviar, dirección de recogida y entrega:
             </p>
 
             <textarea
-              rows={5}
+              ref={instructionsRef}
+              rows={4}
               value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Ej: Recoger un sobre en Cra 15 # 90-20 (Oficina 302) y llevar a Calle 116 # 18-40. Preguntar por Andrea..."
-              className={`w-full p-3.5 rounded-2xl border text-xs font-semibold outline-none resize-none transition-all ${
-                isDarkMode
+              onChange={(e) => {
+                setInstructions(e.target.value);
+                if (instructionsError && e.target.value.trim()) {
+                  setInstructionsError(false);
+                }
+              }}
+              placeholder="Ej: Recoger un sobre en Cra 15 # 90-20 y llevar a Calle 116 # 18-40..."
+              className={`w-full p-3 rounded-xl border text-xs font-semibold outline-none resize-none transition-all ${
+                instructionsError
+                  ? isDarkMode
+                    ? 'bg-slate-800/80 border-rose-500/70 text-white placeholder:text-slate-500'
+                    : 'bg-rose-50/40 border-rose-400 text-slate-900 placeholder:text-slate-400'
+                  : isDarkMode
                   ? 'bg-slate-800/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-emerald-500'
                   : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white'
               }`}
             />
+
+            {instructionsError && (
+              <div className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-rose-500">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Escribe las instrucciones antes de pedir tu entrega.</span>
+              </div>
+            )}
           </div>
 
           {/* TELÉFONO DE CONTACTO (OPCIONAL) */}
@@ -326,6 +376,8 @@ export const EntregasView: React.FC<EntregasViewProps> = React.memo(({
             ))
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

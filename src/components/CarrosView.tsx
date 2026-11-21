@@ -1,15 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Calendar,
   Clock,
   MapPin,
   CarFront,
-  Users,
   Check,
   ArrowRight,
   X,
   CalendarCheck2,
   ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
 
 export interface ScheduledCarTrip {
@@ -94,6 +94,9 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
   const [origin, setOrigin] = useState('Tu ubicación actual');
   const [destination, setDestination] = useState('');
   const [isCustomDestination, setIsCustomDestination] = useState(false);
+  const [destinationError, setDestinationError] = useState(false);
+  const destinationSelectRef = useRef<HTMLSelectElement | null>(null);
+  const destinationInputRef = useRef<HTMLInputElement | null>(null);
 
   // Fecha por defecto: hoy
   const todayStr = new Date().toISOString().split('T')[0];
@@ -112,6 +115,12 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
   });
 
   const [bookingSuccess, setBookingSuccess] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setIsInitialLoading(false), 180);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     try {
@@ -140,9 +149,16 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
 
   const handleBookTrip = () => {
     if (!destination.trim()) {
-      showToast('⚠️ Por favor ingresa el destino de tu viaje');
+      setDestinationError(true);
+      if (isCustomDestination) {
+        destinationInputRef.current?.focus();
+      } else {
+        destinationSelectRef.current?.focus();
+      }
+      showToast('⚠️ Selecciona o escribe el destino de tu viaje.');
       return;
     }
+    setDestinationError(false);
 
     const newTrip: ScheduledCarTrip = {
       id: Date.now().toString(),
@@ -179,17 +195,33 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
       }`}
     >
       {/* 1. ENCABEZADO MINIMALISTA */}
-      <div className="pt-1 pb-3 mb-2">
-        <h1 className={`text-lg sm:text-xl font-black leading-tight ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+      <div className="pb-2 mb-1">
+        <h1 className={`text-base sm:text-lg font-black leading-tight ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
           Agendar Vehículo Público
         </h1>
-        <p className="text-xs text-slate-400 font-medium">
+        <p className="text-[11px] text-slate-400 font-medium">
           Programa tu viaje con anticipación de forma rápida y segura
         </p>
       </div>
 
+      {isInitialLoading ? (
+        <div className="space-y-3.5 animate-pulse" aria-busy="true" aria-label="Cargando carros">
+          <div className={`h-10 w-full rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-200/80'}`} />
+          <div className={`p-4 rounded-3xl border space-y-3 ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'}`}>
+            <div className={`h-11 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+            <div className={`h-11 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className={`h-11 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+              <div className={`h-11 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}`} />
+            </div>
+            <div className={`h-12 rounded-2xl ${isDarkMode ? 'bg-slate-800' : 'bg-slate-200/80'}`} />
+          </div>
+        </div>
+      ) : (
+        <>
+
       {/* Pestañas: Agendar / Mis Viajes */}
-      <div className="flex p-1 bg-slate-200/70 dark:bg-slate-900 rounded-2xl mb-4.5 border border-slate-300/50 dark:border-slate-800">
+      <div className="flex p-1 bg-slate-200/70 dark:bg-slate-900 rounded-2xl mb-3 border border-slate-300/50 dark:border-slate-800">
         <button
           type="button"
           onClick={() => setActiveTab('agendar')}
@@ -220,29 +252,28 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
       </div>
 
       {activeTab === 'agendar' ? (
-        <div className="space-y-4">
-          {/* 2. RUTA DEL VIAJE (ORIGEN Y DESTINO) */}
+        <div className="space-y-2.5">
+          {/* 2. RUTA DEL VIAJE (ORIGEN Y DESTINO COMPACTO) */}
           <div
-            className={`p-4 rounded-3xl border shadow-xs transition-all ${
-              isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
+            className={`p-3 rounded-2xl border shadow-xs transition-all ${
+              destinationError
+                ? 'border-rose-500 ring-2 ring-rose-500/15 ' + (isDarkMode ? 'bg-slate-900' : 'bg-white')
+                : isDarkMode
+                ? 'bg-slate-900 border-slate-800'
+                : 'bg-white border-slate-200/90'
             }`}
           >
-            <h3 className={`text-xs font-black uppercase tracking-wider mb-3 flex items-center gap-1.5 ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-              <MapPin className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Ruta del Viaje</span>
-            </h3>
-
-            <div className="space-y-3 relative">
+            <div className="space-y-2 relative">
               {/* Línea conectora entre origen y destino */}
-              <div className="absolute left-[15px] top-[26px] bottom-[26px] w-0.5 border-l-2 border-dashed border-slate-300 dark:border-slate-700 pointer-events-none" />
+              <div className="absolute left-[13px] top-[24px] bottom-[24px] w-0.5 border-l-2 border-dashed border-slate-300 dark:border-slate-700 pointer-events-none" />
 
               {/* Origen */}
-              <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-500 grid place-items-center shrink-0">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" />
+              <div className="flex items-center gap-2.5">
+                <div className="w-6.5 h-6.5 rounded-full bg-emerald-500/15 text-emerald-500 grid place-items-center shrink-0">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500 ring-3 ring-emerald-500/20" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Punto de partida</label>
+                  <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-none mb-0.5">Punto de partida</label>
                   <input
                     type="text"
                     value={origin}
@@ -256,14 +287,14 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
               </div>
 
               {/* Destino con selector de tipo de lugar / lugares frecuentes */}
-              <div className="flex items-start gap-3 pt-1">
-                <div className="w-7 h-7 rounded-full bg-rose-500/15 text-rose-500 grid place-items-center shrink-0 mt-0.5">
-                  <MapPin className="w-4 h-4 text-rose-500" />
+              <div className="flex items-start gap-2.5 pt-1">
+                <div className="w-6.5 h-6.5 rounded-full bg-rose-500/15 text-rose-500 grid place-items-center shrink-0 mt-0.5">
+                  <MapPin className="w-3.5 h-3.5 text-rose-500" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-0.5">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Destino (Tipo de lugar)
+                    <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-none">
+                      Destino
                     </label>
                     {destination && (
                       <button
@@ -280,6 +311,7 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
                   </div>
 
                   <select
+                    ref={destinationSelectRef}
                     value={
                       isCustomDestination
                         ? '__custom__'
@@ -293,16 +325,17 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
                       } else {
                         setIsCustomDestination(false);
                         setDestination(val);
+                        setDestinationError(false);
                       }
                     }}
-                    className={`w-full bg-transparent outline-none text-xs font-bold py-1 border-b border-dashed border-slate-200 dark:border-slate-800 cursor-pointer ${
+                    className={`w-full bg-transparent outline-none text-xs font-bold py-0.5 border-b border-dashed border-slate-200 dark:border-slate-800 cursor-pointer ${
                       isDarkMode
                         ? 'text-white [&>option]:bg-slate-900 [&>optgroup]:bg-slate-900'
                         : 'text-slate-900 [&>option]:bg-white [&>optgroup]:bg-white'
                     }`}
                   >
                     <option value="" disabled>
-                      Selecciona un tipo de lugar o destino…
+                      Selecciona un destino…
                     </option>
                     {DESTINATION_OPTIONS.map((grp) => (
                       <optgroup key={grp.group} label={grp.group}>
@@ -314,22 +347,35 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
                       </optgroup>
                     ))}
                     <option value="__custom__">
-                      ✏️ Escribir otro destino / dirección específica…
+                      ✏️ Escribir otro destino / dirección…
                     </option>
                   </select>
 
                   {/* Input de texto para personalizar o escribir dirección libre */}
                   {isCustomDestination && (
                     <input
+                      ref={destinationInputRef}
                       type="text"
                       autoFocus
                       value={destination}
-                      onChange={(e) => setDestination(e.target.value)}
+                      onChange={(e) => {
+                        setDestination(e.target.value);
+                        if (destinationError && e.target.value.trim()) {
+                          setDestinationError(false);
+                        }
+                      }}
                       placeholder="Escribe el barrio, calle o lugar exacto…"
                       className={`w-full bg-transparent outline-none text-xs font-bold pt-1.5 placeholder:font-normal placeholder:text-slate-400 ${
                         isDarkMode ? 'text-white' : 'text-slate-900'
                       }`}
                     />
+                  )}
+
+                  {destinationError && (
+                    <div className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-rose-500">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>Elige o escribe un destino para agendar.</span>
+                    </div>
                   )}
                 </div>
               </div>
@@ -414,7 +460,7 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
 
           {/* 4. VEHÍCULO, PASAJEROS, TARIFA ESTIMADA Y BOTÓN AGENDAR (CONSOLIDADO EN UN MISMO DIV COMPACTO) */}
           <div
-            className={`p-3.5 rounded-3xl border shadow-xs space-y-3 transition-all ${
+            className={`p-3 rounded-2xl border shadow-xs space-y-2.5 transition-all ${
               isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/90'
             }`}
           >
@@ -581,6 +627,8 @@ export const CarrosView: React.FC<CarrosViewProps> = React.memo(({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

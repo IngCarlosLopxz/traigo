@@ -28,7 +28,7 @@ export function useAppPermissions() {
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
           () => {},
-          (e) => console.log('[useAppPermissions] GPS web listo o denegado:', e.message),
+          () => {},
           { timeout: 5000, maximumAge: 60000 }
         );
       }
@@ -49,8 +49,8 @@ export function useAppPermissions() {
       if (geoStatus.location !== 'granted') {
         await Geolocation.requestPermissions();
       }
-    } catch (err) {
-      console.warn('[useAppPermissions] Aviso al inicializar permisos nativos:', err);
+    } catch {
+      // Ignorar fallo silencioso de permisos en entorno sin soporte nativo
     }
   };
 

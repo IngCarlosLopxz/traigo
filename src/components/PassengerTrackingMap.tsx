@@ -3,9 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   addLaJagua3DLayers,
-  LA_JAGUA_BEARING,
   LA_JAGUA_CENTER,
-  LA_JAGUA_PITCH,
   LA_JAGUA_STYLE_DARK,
 } from '../lib/laJaguaMapLayer';
 import { supabase } from '../lib/supabase';
@@ -77,13 +75,13 @@ export const PassengerTrackingMap: React.FC<PassengerTrackingMapProps> = ({
       style: LA_JAGUA_STYLE_DARK,
       center: [defaultLng, defaultLat],
       zoom: 16.5,
-      pitch: LA_JAGUA_PITCH,
+      pitch: 0,
       maxPitch: 85,
-      bearing: LA_JAGUA_BEARING,
+      bearing: 0,
     });
 
     map.on('load', () => {
-      addLaJagua3DLayers(map, { isDark: true });
+      addLaJagua3DLayers(map, { isDark: true, is3D: false });
     });
 
     mapRef.current = map;

@@ -13,11 +13,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import {
-  addLaJagua3DLayers,
-  LA_JAGUA_BEARING,
-  LA_JAGUA_PITCH,
-} from "../../lib/laJaguaMapLayer";
+import { addLaJagua3DLayers } from "../../lib/laJaguaMapLayer";
 
 setWorkerUrl(workerUrl);
 
@@ -788,14 +784,14 @@ export const MotocarroDashboard: React.FC = () => {
         }
       }
 
-      // Traer solo los pedidos de motocarro solicitados con columnas seguras
+      // Traer los pedidos solicitados (motocarro, carro y domicilio) con columnas seguras
       const { data: requested } = await supabase
         .from("orders")
         .select(`
           *,
           client:profiles!orders_client_id_fkey(id, full_name, phone, avatar_url)
         `)
-        .eq("order_type", "motocarro")
+        .in("order_type", ["motocarro", "carro", "domicilio"])
         .eq("status", "solicitado")
         .order("created_at", { ascending: false })
         .limit(10);
@@ -833,14 +829,13 @@ export const MotocarroDashboard: React.FC = () => {
     }
 
     const channel = supabase
-      .channel("motocarro-realtime-driver")
+      .channel(`motocarro-realtime-driver-${Date.now()}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "orders",
-          filter: "order_type=eq.motocarro",
         },
         (payload) => {
           if (payload.new && (payload.new as any).status === "solicitado") {
@@ -1006,7 +1001,6 @@ export const MotocarroDashboard: React.FC = () => {
 
     try {
       ensureRouteLayers(map);
-      console.log(`[Driver Map] Calculando ruta vial entre: [${start}] -> [${end}]`);
       const coords = await fetchStreetRoute(start, end);
 
       const source = map.getSource("driver-street-route") as any;
@@ -1152,6 +1146,16 @@ export const MotocarroDashboard: React.FC = () => {
         await fetchDriverData();
         return;
       }
+
+      // Guardar ubicación actual del conductor/domiciliario en su perfil para que el cliente vea la ruta exacta
+      supabase
+        .from("profiles")
+        .update({
+          current_lng: effectiveDriverCoords[0],
+          current_lat: effectiveDriverCoords[1],
+        })
+        .eq("id", user.id)
+        .then(() => {});
 
       // Actualización inmediata para transición limpia hacia la ruta
       const currentTarget = (incomingRide && incomingRide.id === rideId) ? incomingRide : activeRide;
@@ -1426,9 +1430,9 @@ export const MotocarroDashboard: React.FC = () => {
         style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
         center: effectiveDriverCoords,
         zoom: 16.5,
-        pitch: LA_JAGUA_PITCH,
+        pitch: 0,
         maxPitch: 85,
-        bearing: LA_JAGUA_BEARING,
+        bearing: 0,
         attributionControl: false,
         pitchWithRotate: true,
       });

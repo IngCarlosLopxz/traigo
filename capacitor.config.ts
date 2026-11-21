@@ -6,11 +6,11 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: {
     // URL local para pruebas con tu IP (para producción usar: "https://traigo-app.vercel.app")
-    url: "http://192.168.110.180:5173",
+    url: "http://192.168.1.14:5173",
     cleartext: true,
     errorPath: "offline.html",
     allowNavigation: [
-      "192.168.110.180",
+      "192.168.1.14",
       "traigo-app.vercel.app",
       "traigo-leapcol.vercel.app",
       "delivery-ride-app.vercel.app",

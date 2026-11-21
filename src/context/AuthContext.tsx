@@ -6,7 +6,7 @@ import { App } from "@capacitor/app";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
-import { applyAppTheme, forceLightForAuth } from "../lib/theme";
+import { applyAppTheme, forceLightForAuth, setSavedThemeIsDark } from "../lib/theme";
 import { setNativeOAuthActive } from "../hooks/useAppPermissions";
 
 interface NativeGoogleAuthPlugin {
@@ -153,6 +153,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     try {
       localStorage.removeItem(SESSION_TOKEN_KEY);
+      localStorage.removeItem("traigo_theme_active_uid");
+      localStorage.removeItem("traigo_theme");
+      localStorage.removeItem("traigo_theme_manual");
       Object.keys(localStorage).forEach((k) => {
         if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_") || k.startsWith("traigo_device_session_")) {
           localStorage.removeItem(k);
@@ -260,7 +263,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isKickedRef.current = false;
       setShowSessionKickedModal(false);
 
-      applyAppTheme();
+      applyAppTheme(undefined, sbData.user.id);
       await supabase
         .from("profiles")
         .update({ active_session_id: newSessionToken })
@@ -328,7 +331,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const currentUser = session?.user ?? null;
       setUser(currentUser);
       if (currentUser) {
-        applyAppTheme();
+        applyAppTheme(undefined, currentUser.id);
         fetchProfile(currentUser.id, currentUser.user_metadata).finally(() => {
           setIsLoading(false);
         });
@@ -345,7 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const currentUser = newSession?.user ?? null;
 
       if (currentUser) {
-        applyAppTheme();
+        applyAppTheme(undefined, currentUser.id);
         await fetchProfile(currentUser.id, currentUser.user_metadata);
         setSession(newSession);
         setUser(currentUser);
@@ -430,7 +433,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isKickedRef.current = false;
         setShowSessionKickedModal(false);
 
-        applyAppTheme();
+        applyAppTheme(undefined, data.user.id);
 
         await supabase
           .from("profiles")
@@ -617,7 +620,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isKickedRef.current = false;
         setShowSessionKickedModal(false);
 
-        applyAppTheme();
+        // Toda cuenta recién creada inicia siempre en modo claro por defecto
+        setSavedThemeIsDark(false, authData.user.id);
+        applyAppTheme(false, authData.user.id);
 
         await supabase
           .from("profiles")
@@ -767,7 +772,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isKickedRef.current = false;
             setShowSessionKickedModal(false);
 
-            applyAppTheme();
+            applyAppTheme(undefined, sbData.user.id);
             await supabase
               .from("profiles")
               .update({ active_session_id: newSessionToken })
@@ -869,6 +874,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     forceLightForAuth();
     try {
       localStorage.removeItem(SESSION_TOKEN_KEY);
+      localStorage.removeItem("traigo_theme_active_uid");
+      localStorage.removeItem("traigo_theme");
+      localStorage.removeItem("traigo_theme_manual");
       Object.keys(localStorage).forEach((k) => {
         if (k.startsWith("traigo_profile_") || k.startsWith("traigo_role_selected_") || k.startsWith("traigo_device_session_")) {
           localStorage.removeItem(k);

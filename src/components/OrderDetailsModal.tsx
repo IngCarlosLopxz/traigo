@@ -12,10 +12,10 @@ import {
   ChefHat,
   PackageCheck,
   Store,
-  ShieldAlert,
 } from "lucide-react";
+import { supabase } from "../lib/supabase";
 import type { ActiveFoodOrder } from "../features/client/types";
-import type { Order } from "../types/database.types";
+import type { Order, Profile } from "../types/database.types";
 
 export interface OrderDetailsModalProps {
   isOpen: boolean;
@@ -39,21 +39,92 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [liveOrder, setLiveOrder] = useState<Order | null>(null);
+  const [liveDriver, setLiveDriver] = useState<Partial<Profile> | null>(null);
 
-  // Formateador de moneda
+  // Formateador de moneda en pesos colombianos (COP)
   const money = (val: number | string | undefined) =>
-    "$" + (Number(val) || 0).toLocaleString("es-CO");
+    `$${Math.round(Number(val) || 0).toLocaleString("es-CO")} COP`;
 
-  // Contador de segundos en vivo
+  // Reiniciar estado de confirmación al cerrar el modal
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmCancelOpen(false);
+    }
+  }, [isOpen]);
+
+  // Sincronización en tiempo real con Supabase para la orden y su repartidor
+  useEffect(() => {
+    if (!isOpen || !order?.id || String(order.id).startsWith("DOM-")) {
+      setLiveOrder(null);
+      setLiveDriver(null);
+      return;
+    }
+
+    let cancelled = false;
+    const targetId = String(order.id);
+
+    const syncOrderFromDb = async () => {
+      try {
+        const { data } = await supabase
+          .from("orders")
+          .select("*")
+          .eq("id", targetId)
+          .maybeSingle();
+
+        if (cancelled || !data) return;
+        setLiveOrder(data as Order);
+
+        if (data.driver_id) {
+          const { data: drv } = await supabase
+            .from("profiles")
+            .select("id, full_name, phone, avatar_url, vehicle_model, vehicle_plate, driver_rating")
+            .eq("id", data.driver_id)
+            .maybeSingle();
+          if (!cancelled && drv) {
+            setLiveDriver(drv as Partial<Profile>);
+          }
+        } else if (!cancelled) {
+          setLiveDriver(null);
+        }
+      } catch {}
+    };
+
+    void syncOrderFromDb();
+
+    const channel = supabase
+      .channel(`order-details-rt-${targetId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "orders",
+          filter: `id=eq.${targetId}`,
+        },
+        () => {
+          void syncOrderFromDb();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [isOpen, order?.id]);
+
+  // Contador de segundos en vivo basado en created_at real
   useEffect(() => {
     if (!isOpen || !order) return;
 
     const rawCreated =
-      "createdAt" in order
+      liveOrder?.created_at ||
+      ("createdAt" in order
         ? (order as any).createdAt
         : "created_at" in order
         ? (order as any).created_at
-        : null;
+        : null);
 
     const start =
       ("startTime" in order && (order as any).startTime) ||
@@ -70,64 +141,92 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [isOpen, order]);
+  }, [isOpen, order, liveOrder?.created_at]);
 
   // Discriminar entre ActiveFoodOrder y Order de base de datos
   const isFoodOrder = !!(order && "items" in order && Array.isArray((order as any).items));
   const foodOrder = isFoodOrder ? (order as ActiveFoodOrder) : null;
-  const dbOrder = !isFoodOrder ? (order as Order) : null;
+  const dbOrder = liveOrder || (!isFoodOrder ? (order as Order) : null);
 
-  const orderId = order?.id || "DOM-0001";
+  const orderId = String(order?.id || "DOM-0001");
+  const codeFromDesc =
+    typeof dbOrder?.description === "string"
+      ? dbOrder.description.match(/\[COD:([A-Z0-9-]+)\]/i)?.[1]?.toUpperCase()
+      : undefined;
+  const displayCode =
+    foodOrder?.trackingCode ||
+    codeFromDesc ||
+    orderId.slice(0, 8).toUpperCase();
+
   const restaurantName =
-    foodOrder?.restaurantName ||
     dbOrder?.pickup_address ||
+    foodOrder?.restaurantName ||
     "Restaurante Aliado";
 
-  const totalAmount = foodOrder?.total ?? dbOrder?.amount ?? 0;
-  const statusRaw = ((order && order.status) || "").toLowerCase();
+  const totalAmount = dbOrder?.amount ?? foodOrder?.total ?? 0;
+  const realDbStatus = (
+    liveOrder?.status ||
+    foodOrder?.dbStatus ||
+    dbOrder?.status ||
+    "solicitado"
+  ).toLowerCase();
 
-  const isCancelled = statusRaw.includes("cancel");
-  const isDelivered = statusRaw.includes("final") || statusRaw.includes("entreg");
+  const isCancelled = realDbStatus.includes("cancel");
+  const isDelivered = realDbStatus.includes("final") || realDbStatus.includes("entreg");
 
-  // Regla de los 2 minutos (120 segundos) para cancelación
+  // Domiciliario real desde la base de datos
+  const hasAssignedDriver = Boolean(
+    liveOrder?.driver_id || foodOrder?.driverId || dbOrder?.driver_id
+  );
+  const isUnaccepted =
+    !hasAssignedDriver ||
+    realDbStatus === "solicitado" ||
+    realDbStatus.includes("pendiente");
+
+  // Regla de los 2 minutos (120 segundos) para cancelación,
+  // pero si aún ningún domiciliario acepta el pedido, SIEMPRE se permite cancelar.
   const CANCEL_TIMEOUT_SECONDS = 120;
-  const canCancel = !isCancelled && !isDelivered && elapsedSeconds < CANCEL_TIMEOUT_SECONDS;
+  const canCancel =
+    !isCancelled &&
+    !isDelivered &&
+    (isUnaccepted || elapsedSeconds < CANCEL_TIMEOUT_SECONDS);
   const remainingCancelSec = Math.max(0, CANCEL_TIMEOUT_SECONDS - elapsedSeconds);
-
-  // Domiciliario por defecto o asignado
-  const driverName =
-    foodOrder?.driverName || dbOrder?.driver?.full_name || "Carlos Ramírez";
+  const driverName = hasAssignedDriver
+    ? liveDriver?.full_name || foodOrder?.driverName || dbOrder?.driver?.full_name || "Domiciliario Traigo"
+    : "Buscando domiciliario…";
   const driverPhone =
+    liveDriver?.phone ||
     foodOrder?.driverPhone ||
     dbOrder?.driver?.phone ||
     dbOrder?.contact_phone ||
-    "310 987 6543";
-  const driverVehicle =
-    foodOrder?.driverVehicle ||
-    dbOrder?.driver?.vehicle_model ||
-    `Moto AKT 125 · Domiciliario`;
+    "";
+  const driverVehicle = hasAssignedDriver
+    ? liveDriver?.vehicle_model ||
+      foodOrder?.driverVehicle ||
+      dbOrder?.driver?.vehicle_model ||
+      "Domiciliario activo"
+    : "En espera de confirmación en tiempo real";
+  const driverAvatar =
+    liveDriver?.avatar_url || foodOrder?.driverAvatar || dbOrder?.driver?.avatar_url;
 
-  // Estados dinámicos de seguimiento según tiempo transcurrido
-  const isDriverAssigned = elapsedSeconds >= 20;
-  const isPackagePickedUp = elapsedSeconds >= 85;
-  const isDriverNear = elapsedSeconds >= 160;
-
-  const currentStep = isDelivered
-    ? 4
-    : isCancelled
+  const currentStep = isCancelled
     ? 0
-    : isDriverNear
+    : isDelivered || realDbStatus === "en_sitio"
     ? 4
-    : isPackagePickedUp
+    : realDbStatus === "en_camino"
     ? 3
-    : isDriverAssigned
+    : realDbStatus === "confirmado"
     ? 2
     : 1;
 
-  const estimatedTimeText = isDriverNear
-    ? "2 - 5 min"
-    : isPackagePickedUp
-    ? "10 - 15 min"
+  const estimatedTimeText = isDelivered
+    ? "Entregado"
+    : realDbStatus === "en_sitio"
+    ? "En tu ubicación"
+    : realDbStatus === "en_camino"
+    ? "5 - 12 min"
+    : realDbStatus === "confirmado"
+    ? "12 - 20 min"
     : "20 - 30 min";
 
   const handleConfirmCancel = async () => {
@@ -145,17 +244,22 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     <AnimatePresence>
       {isOpen && order && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 select-none">
-          {/* Backdrop animado sin blur para evitar destellos en GPU móvil */}
+          {/* Backdrop con aceleración GPU */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="absolute inset-0 bg-black/60"
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              willChange: "opacity",
+              backfaceVisibility: "hidden",
+              WebkitBackfaceVisibility: "hidden",
+            }}
+            className="absolute inset-0 bg-black/60 transform-gpu"
             onClick={onClose}
           />
 
-          {/* Modal / Bottom Sheet con soporte para arrastrar hacia abajo para cerrar */}
+          {/* Modal / Bottom Sheet con aceleración GPU CSS */}
           <motion.div
             drag="y"
             dragConstraints={{ top: 0, bottom: 0 }}
@@ -165,12 +269,17 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 onClose();
               }
             }}
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 28, stiffness: 320 }}
-            style={{ transformOrigin: "bottom center" }}
-            className={`relative z-10 w-full max-w-lg max-h-[88dvh] rounded-t-[30px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border ${
+            initial={{ y: "100%", opacity: 0.92 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "100%", opacity: 0.92 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              transformOrigin: "bottom center",
+              willChange: "transform, opacity",
+              backfaceVisibility: "hidden",
+              WebkitBackfaceVisibility: "hidden",
+            }}
+            className={`relative z-10 w-full max-w-lg max-h-[88dvh] rounded-t-[30px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border transform-gpu ${
               isDarkMode
                 ? "bg-slate-900 border-slate-800 text-white"
                 : "bg-white border-slate-200 text-slate-900"
@@ -197,7 +306,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       Seguimiento del pedido
                     </h3>
                     <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500">
-                      #{orderId}
+                      #{displayCode}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400 font-medium truncate">
@@ -236,122 +345,117 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 }`}
               >
                 {/* Cabecera de estado y tiempo estimado */}
-                <div className="flex items-center justify-between mb-3 text-xs">
+                <div className="flex items-center justify-between text-xs">
                   <span className="font-extrabold flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                     <Clock className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Tiempo estimado:</span>
-                    <strong className="text-emerald-500">{estimatedTimeText}</strong>
+                    <span>
+                      {!hasAssignedDriver && !isCancelled && !isDelivered
+                        ? "Buscando domiciliario..."
+                        : "Tiempo estimado:"}
+                    </span>
+                    {(hasAssignedDriver || isDelivered) && (
+                      <strong className="text-emerald-500">{estimatedTimeText}</strong>
+                    )}
                   </span>
-                  <span
-                    className={`font-black text-[11px] px-2 py-0.5 rounded-full ${
-                      isCancelled
-                        ? "bg-rose-500/20 text-rose-400"
+                  {(isCancelled || isDelivered || hasAssignedDriver) && (
+                    <span
+                      className={`font-black text-[11px] px-2 py-0.5 rounded-full ${
+                        isCancelled
+                          ? "bg-rose-500/20 text-rose-400"
+                          : "bg-emerald-500/20 text-emerald-400"
+                      }`}
+                    >
+                      {isCancelled
+                        ? "Cancelado"
                         : isDelivered
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-emerald-500/20 text-emerald-400"
-                    }`}
-                  >
-                    {isCancelled ? "Cancelado" : isDelivered ? "Entregado" : "En camino"}
-                  </span>
+                        ? "Entregado"
+                        : "Aceptado"}
+                    </span>
+                  )}
                 </div>
 
-                {/* Línea continua que pasa exactamente por el centro de las bolitas */}
-                <div className="relative pt-1 pb-1">
-                  {/* Línea horizontal de fondo */}
-                  <div className="absolute top-[21px] left-[12%] right-[12%] h-[3px] -translate-y-1/2 bg-slate-200 dark:bg-slate-700 rounded-full z-0 overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 transition-all duration-500"
-                      style={{
-                        width:
-                          currentStep <= 1
-                            ? "0%"
-                            : currentStep === 2
-                            ? "33%"
-                            : currentStep === 3
-                            ? "66%"
-                            : "100%",
-                      }}
-                    />
-                  </div>
-
-                  {/* 4 Bolitas con iconos blancos */}
-                  <div className="relative z-10 grid grid-cols-4 text-center">
-                    {/* Paso 1: En cocina */}
-                    <div className="flex flex-col items-center gap-1">
+                {/* Mostrar barra de progreso únicamente cuando un domiciliario ya aceptó el pedido */}
+                {hasAssignedDriver && !isCancelled && (
+                  <div className="relative pt-4 pb-1">
+                    {/* Línea horizontal de fondo */}
+                    <div className="absolute top-[33px] left-[12%] right-[12%] h-[3px] -translate-y-1/2 bg-slate-200 dark:bg-slate-700 rounded-full z-0 overflow-hidden">
                       <div
-                        className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
-                          currentStep >= 1
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
-                        }`}
-                      >
-                        <ChefHat className="w-4 h-4 text-white" stroke="#ffffff" />
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 leading-tight">
-                        En cocina
-                      </span>
+                        className="h-full bg-emerald-500 transition-all duration-500"
+                        style={{
+                          width:
+                            currentStep <= 2
+                              ? "33%"
+                              : currentStep === 3
+                              ? "66%"
+                              : "100%",
+                        }}
+                      />
                     </div>
 
-                    {/* Paso 2: Al local */}
-                    <div className="flex flex-col items-center gap-1">
-                      <div
-                        className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
-                          currentStep >= 2
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
-                        }`}
-                      >
-                        <Store className="w-4 h-4 text-white" stroke="#ffffff" />
+                    {/* 3 Etapas reales desde que el domiciliario acepta (sin "En cocina") */}
+                    <div className="relative z-10 grid grid-cols-3 text-center">
+                      {/* Paso 1: Aceptado / Al local */}
+                      <div className="flex flex-col items-center gap-1">
+                        <div
+                          className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
+                            currentStep >= 2
+                              ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                              : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
+                          }`}
+                        >
+                          <Store className="w-4 h-4 text-white" stroke="#ffffff" />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 leading-tight">
+                          Aceptado
+                        </span>
                       </div>
-                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 leading-tight">
-                        Al local
-                      </span>
-                    </div>
 
-                    {/* Paso 3: Recogido */}
-                    <div className="flex flex-col items-center gap-1">
-                      <div
-                        className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
-                          currentStep >= 3
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
-                        }`}
-                      >
-                        <Bike className="w-4 h-4 text-white" stroke="#ffffff" />
+                      {/* Paso 2: Recogido */}
+                      <div className="flex flex-col items-center gap-1">
+                        <div
+                          className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
+                            currentStep >= 3
+                              ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                              : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
+                          }`}
+                        >
+                          <Bike className="w-4 h-4 text-white" stroke="#ffffff" />
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold leading-tight ${
+                            currentStep >= 3 ? "text-emerald-500 font-black" : "text-slate-500 dark:text-slate-400"
+                          }`}
+                        >
+                          En camino
+                        </span>
                       </div>
-                      <span
-                        className={`text-[10px] font-bold leading-tight ${
-                          currentStep >= 3 ? "text-emerald-500 font-black" : "text-slate-500 dark:text-slate-400"
-                        }`}
-                      >
-                        Recogido
-                      </span>
-                    </div>
 
-                    {/* Paso 4: Cerca */}
-                    <div className="flex flex-col items-center gap-1">
-                      <div
-                        className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
-                          currentStep >= 4
-                            ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
-                            : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
-                        }`}
-                      >
-                        <PackageCheck className="w-4 h-4 text-white" stroke="#ffffff" />
+                      {/* Paso 3: Cerca / Entregado */}
+                      <div className="flex flex-col items-center gap-1">
+                        <div
+                          className={`h-9 w-9 rounded-full grid place-items-center transition-all shadow-sm ${
+                            currentStep >= 4
+                              ? "bg-emerald-500 ring-4 ring-white dark:ring-slate-900 text-white"
+                              : "bg-slate-600 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900 text-white"
+                          }`}
+                        >
+                          <PackageCheck className="w-4 h-4 text-white" stroke="#ffffff" />
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold leading-tight ${
+                            currentStep >= 4 ? "text-emerald-500 font-black" : "text-slate-500 dark:text-slate-400"
+                          }`}
+                        >
+                          Cerca
+                        </span>
                       </div>
-                      <span
-                        className={`text-[10px] font-bold leading-tight ${
-                          currentStep >= 4 ? "text-emerald-500 font-black" : "text-slate-500 dark:text-slate-400"
-                        }`}
-                      >
-                        Cerca
-                      </span>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Domiciliario asignado y botones de llamada y chat */}
+              {/* Domiciliario asignado y botones de llamada y chat (solo visible cuando ya aceptó un domiciliario) */}
+              {hasAssignedDriver && (
               <div
                 className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
                   isDarkMode
@@ -360,11 +464,17 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <img
-                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80"
-                    alt={driverName}
-                    className="h-10 w-10 rounded-xl object-cover shrink-0 border border-emerald-500/30 shadow-2xs"
-                  />
+                  {driverAvatar ? (
+                    <img
+                      src={driverAvatar}
+                      alt={driverName}
+                      className="h-10 w-10 rounded-xl object-cover shrink-0 border border-emerald-500/30 shadow-2xs"
+                    />
+                  ) : (
+                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 grid place-items-center shrink-0">
+                      <Bike className="w-5 h-5" />
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <p className="font-extrabold text-xs truncate">
                       {driverName}
@@ -376,40 +486,43 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onCallPhone) {
-                        onCallPhone(driverPhone);
-                      } else {
-                        window.open(`tel:${driverPhone}`, "_self");
-                      }
-                    }}
-                    className={`tap h-8 w-8 rounded-xl grid place-items-center transition-colors cursor-pointer ${
-                      isDarkMode
-                        ? "bg-slate-700 hover:bg-slate-600 text-white"
-                        : "bg-white hover:bg-slate-100 text-slate-800 border border-slate-200"
-                    }`}
-                    title="Llamar domiciliario"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-emerald-500" />
-                  </button>
+                  {driverPhone && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onCallPhone) {
+                          onCallPhone(driverPhone);
+                        } else {
+                          window.open(`tel:${driverPhone}`, "_self");
+                        }
+                      }}
+                      className={`tap h-8 w-8 rounded-xl grid place-items-center transition-colors cursor-pointer ${
+                        isDarkMode
+                          ? "bg-slate-700 hover:bg-slate-600 text-white"
+                          : "bg-white hover:bg-slate-100 text-slate-800 border border-slate-200"
+                      }`}
+                      title="Llamar domiciliario"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-emerald-500" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       if (onOpenChat) onOpenChat();
                     }}
-                    className="tap h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                    className="tap h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                     title="Chatear con domiciliario"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Chat</span>
+                    <MessageCircle className="w-3.5 h-3.5 text-white" />
+                    <span className="text-white">Chat</span>
                   </button>
                 </div>
               </div>
+              )}
 
               {/* ======================================================== */}
-              {/* 2. QUÉ FUE LO QUE PEDÍ (LISTA RESUMIDA DE PRODUCTOS)     */}
+              {/* 2. MI PEDIDO (LISTA RESUMIDA DE PRODUCTOS)               */}
               {/* ======================================================== */}
               <div
                 className={`p-3.5 rounded-2xl border space-y-2.5 ${
@@ -421,7 +534,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
                   <span className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <Receipt className="w-3.5 h-3.5 text-emerald-500" />
-                    Lo que pedí
+                    Mi pedido
                   </span>
                   <span className="text-xs font-extrabold text-emerald-500">
                     Total: {money(totalAmount)}
@@ -430,7 +543,12 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
 
                 {foodOrder?.items && foodOrder.items.length > 0 ? (
                   <div className="space-y-2">
-                    {foodOrder.items.map((item, idx) => (
+                    {foodOrder.items.map((item, idx) => {
+                      const unitPrice =
+                        item.qty > 0
+                          ? Math.round((Number(item.price) || 0) / item.qty)
+                          : Number(item.price) || 0;
+                      return (
                       <div
                         key={idx}
                         className="flex items-center justify-between gap-2.5 text-xs"
@@ -455,15 +573,16 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                               {item.name}
                             </p>
                             <p className="text-[11px] text-slate-400">
-                              {money(item.price)} c/u
+                              {money(unitPrice)} c/u
                             </p>
                           </div>
                         </div>
                         <span className="font-black text-slate-900 dark:text-slate-200 shrink-0">
-                          {money(item.price * item.qty)}
+                          {money(item.price)}
                         </span>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -522,26 +641,19 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 >
                   <Trash2 className="w-4 h-4 text-white" stroke="#ffffff" />
                   <span className="text-white font-extrabold">
-                    Cancelar pedido (Quedan {Math.floor(remainingCancelSec / 60)}:{(remainingCancelSec % 60).toString().padStart(2, "0")})
+                    {isUnaccepted && elapsedSeconds >= CANCEL_TIMEOUT_SECONDS
+                      ? "Cancelar pedido (Sin aceptar aún)"
+                      : `Cancelar pedido (Quedan ${Math.floor(remainingCancelSec / 60)}:${(remainingCancelSec % 60).toString().padStart(2, "0")})`}
                   </span>
                 </button>
               ) : !isCancelled && !isDelivered ? (
-                /* Pasaron 2 minutos: AVISO CON BLOQUEO */
-                <div className="space-y-2">
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
-                    <ShieldAlert className="w-4 h-4 shrink-0" />
-                    <span className="text-[11px] font-medium leading-tight">
-                      Superado el límite de 2 min. Tu pedido ya está en preparación.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="tap w-full h-11 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs transition-colors cursor-pointer shadow-sm"
-                  >
-                    Seguir monitoreando
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="tap w-full h-11 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs transition-colors cursor-pointer shadow-sm"
+                >
+                  Seguir monitoreando
+                </button>
               ) : (
                 <button
                   type="button"

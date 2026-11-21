@@ -30,7 +30,6 @@ export async function getStreetRoute(
   const cacheKey = `${start[0].toFixed(5)},${start[1].toFixed(5)}->${end[0].toFixed(5)},${end[1].toFixed(5)}`;
   const cached = routeCache.get(cacheKey);
   if (cached && cached.length > 2) {
-    console.log(`[OSRM Cache] Ruta recuperada de memoria (${cached.length} puntos): ${cacheKey}`);
     return cached;
   }
 
@@ -42,7 +41,6 @@ export async function getStreetRoute(
     const url = `${endpoint}/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
 
     try {
-      console.log(`[OSRM Request] Intento ${i + 1}/${OSRM_ENDPOINTS.length} -> ${url}`);
       const response = await fetch(url, {
         signal: controller.signal,
         headers: { Accept: "application/json" },
@@ -51,14 +49,23 @@ export async function getStreetRoute(
       clearTimeout(timeoutTimer);
 
       if (!response.ok) {
-        console.warn(`[OSRM Warning] Servidor ${endpoint} respondió con HTTP ${response.status} (${response.statusText})`);
         continue;
       }
 
       const data = await response.json();
       if (data.code === "Ok" && data.routes?.[0]?.geometry?.coordinates?.length) {
-        const coords = data.routes[0].geometry.coordinates as [number, number][];
-        console.log(`[OSRM Success] Ruta vial obtenida correctamente (${coords.length} puntos de calle) desde ${endpoint}`);
+        const rawCoords = data.routes[0].geometry.coordinates as [number, number][];
+        // Conectar desde el punto exacto de inicio hasta el punto exacto del usuario (ej. dentro de una casa)
+        // para que la barra de ruta cruce desde la calle hasta el puntico verde sin dejar espacio vacío adelante.
+        const coords: [number, number][] = [...rawCoords];
+        const first = coords[0];
+        if (!first || Math.abs(first[0] - start[0]) > 1e-6 || Math.abs(first[1] - start[1]) > 1e-6) {
+          coords.unshift([start[0], start[1]]);
+        }
+        const last = coords[coords.length - 1];
+        if (!last || Math.abs(last[0] - end[0]) > 1e-6 || Math.abs(last[1] - end[1]) > 1e-6) {
+          coords.push([end[0], end[1]]);
+        }
 
         // Guardar en caché (limitar tamaño a 60 rutas recientes)
         if (routeCache.size > 60) {
@@ -67,21 +74,13 @@ export async function getStreetRoute(
         }
         routeCache.set(cacheKey, coords);
         return coords;
-      } else {
-        console.warn(`[OSRM Warning] Respuesta sin geometría válida: code=${data.code}`);
       }
-    } catch (err: any) {
+    } catch {
       clearTimeout(timeoutTimer);
-      if (err.name === "AbortError") {
-        console.error(`[OSRM Timeout] El endpoint ${endpoint} superó el límite de ${timeoutMs}ms.`);
-      } else {
-        console.error(`[OSRM Error] Fallo al consultar ${endpoint}:`, err?.message || err);
-      }
       // Continúa automáticamente al siguiente endpoint espejo
     }
   }
 
-  console.error(`[OSRM Failure] Ningún servidor OSRM pudo calcular la ruta entre [${start}] y [${end}]. Se descarta la línea recta de fallback.`);
   // Devolver array vacío: NUNCA retornar una línea recta de 2 puntos que atraviese manzanas
   return [];
 }

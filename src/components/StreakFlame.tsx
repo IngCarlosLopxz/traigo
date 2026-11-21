@@ -16,7 +16,8 @@ export function StreakFlame({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="200 55 675 880"
+      viewBox="210 55 655 880"
+      preserveAspectRatio="none"
       className={className}
       style={style}
       fill="none"

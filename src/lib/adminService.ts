@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import type {
   SystemSettings,
+  DeliveryFeeCategory,
   Guild,
   Banner,
   Restaurant,
@@ -9,6 +10,28 @@ import type {
   Profile,
   Order,
 } from "../types/database.types";
+
+export const DEFAULT_DELIVERY_FEE_CATEGORIES: DeliveryFeeCategory[] = [
+  { id: "normal", label: "Tarifa normal", amount: 3000, description: "Envío estándar" },
+  { id: "lluvia", label: "Día lluvioso", amount: 5000, description: "Recargo por lluvia" },
+  { id: "hora_pico", label: "Alta demanda", amount: 4500, description: "Hora pico o tráfico alto" },
+  { id: "nocturna", label: "Tarifa nocturna", amount: 4000, description: "Horario nocturno" },
+  { id: "gratis", label: "Envío gratis", amount: 0, description: "Promoción sin costo de envío" },
+];
+
+export function getActiveDeliveryFee(
+  settings?: Partial<SystemSettings> | null
+): DeliveryFeeCategory {
+  const categories =
+    Array.isArray(settings?.delivery_fee_categories) &&
+    settings.delivery_fee_categories.length > 0
+      ? settings.delivery_fee_categories
+      : DEFAULT_DELIVERY_FEE_CATEGORIES;
+
+  const activeId = settings?.active_delivery_fee_id || "normal";
+  const found = categories.find((c) => c.id === activeId);
+  return found || categories[0] || DEFAULT_DELIVERY_FEE_CATEGORIES[0];
+}
 
 // ==============================================================================
 // VALORES POR DEFECTO Y MOCK LOCAL (FALLBACK INMEDIATO)
@@ -35,6 +58,8 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   restaurant_registration_enabled: true,
   restaurant_categories: [],
   restaurant_registration_token: "registro-restaurante-traigo",
+  delivery_fee_categories: DEFAULT_DELIVERY_FEE_CATEGORIES,
+  active_delivery_fee_id: "normal",
   points_per_thousand_cop: 10,
   point_exchange_value_cop: 10,
   min_points_redemption: 500,
@@ -158,17 +183,197 @@ function sanitizeUrl(url?: string | null): string {
 
 const settingsListeners = new Set<(settings: SystemSettings) => void>();
 let settingsChannel: ReturnType<typeof supabase.channel> | null = null;
-let settingsChannelSeq = 0;
 let settingsCleanupWindow: (() => void) | null = null;
 
+function uniqueChannelName(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now()}_${rand}`;
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    if (settingsChannel) {
+      supabase.removeChannel(settingsChannel);
+      settingsChannel = null;
+    }
+    if (settingsCleanupWindow) {
+      settingsCleanupWindow();
+      settingsCleanupWindow = null;
+    }
+    settingsListeners.clear();
+  });
+}
+
+export type MediaFolder = "restaurants" | "products" | "banners" | "guilds";
+
+const MEDIA_LIMITS: Record<MediaFolder, { maxW: number; maxH: number; maxBytes: number }> = {
+  banners: { maxW: 1200, maxH: 675, maxBytes: 420 * 1024 },
+  restaurants: { maxW: 960, maxH: 720, maxBytes: 380 * 1024 },
+  products: { maxW: 720, maxH: 720, maxBytes: 320 * 1024 },
+  guilds: { maxW: 600, maxH: 600, maxBytes: 280 * 1024 },
+};
+
+const MAX_INPUT_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB entrada máxima
+
+async function compressImageFile(
+  file: File,
+  folder: MediaFolder
+): Promise<{ blob: Blob; ext: "webp" | "jpg"; mime: string }> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("El archivo debe ser una imagen válida");
+  }
+  if (file.size > MAX_INPUT_IMAGE_BYTES) {
+    throw new Error("La imagen supera el límite de 8 MB");
+  }
+
+  const limits = MEDIA_LIMITS[folder];
+  const objectUrl = URL.createObjectURL(file);
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("No se pudo procesar la imagen"));
+      el.src = objectUrl;
+    });
+
+    const scale = Math.min(1, limits.maxW / img.width, limits.maxH / img.height);
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No se pudo inicializar el compresor de imagen");
+
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const toBlob = (mime: string, quality: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+
+    const qualities = [0.78, 0.68, 0.58, 0.48];
+    let chosen: Blob | null = null;
+    let ext: "webp" | "jpg" = "webp";
+    let mime = "image/webp";
+
+    for (const q of qualities) {
+      const attempt = await toBlob("image/webp", q);
+      if (attempt && attempt.type === "image/webp") {
+        chosen = attempt;
+        ext = "webp";
+        mime = "image/webp";
+        if (attempt.size <= limits.maxBytes) break;
+      } else {
+        const jpgAttempt = await toBlob("image/jpeg", q);
+        if (jpgAttempt) {
+          chosen = jpgAttempt;
+          ext = "jpg";
+          mime = "image/jpeg";
+          if (jpgAttempt.size <= limits.maxBytes) break;
+        }
+      }
+    }
+
+    if (!chosen) throw new Error("No se pudo comprimir la imagen");
+    if (chosen.size > 950 * 1024) {
+      throw new Error("La imagen sigue siendo muy pesada; usa una de menor resolución");
+    }
+
+    return { blob: chosen, ext, mime };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export const adminService = {
+  async uploadMediaImage(
+    file: File,
+    folder: MediaFolder
+  ): Promise<{ url: string; sizeKb: number }> {
+    const { blob, ext, mime } = await compressImageFile(file, folder);
+    const id =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID().slice(0, 8)
+        : Math.random().toString(36).slice(2, 10);
+    const filePath = `${folder}/${Date.now()}-${id}.${ext}`;
+
+    const { error } = await supabase.storage
+      .from("traigo-media")
+      .upload(filePath, blob, {
+        contentType: mime,
+        cacheControl: "31536000",
+        upsert: false,
+      });
+
+    if (error) {
+      throw new Error(error.message || "Error subiendo imagen al almacenamiento");
+    }
+
+    const { data } = supabase.storage.from("traigo-media").getPublicUrl(filePath);
+    return {
+      url: data.publicUrl,
+      sizeKb: Math.max(1, Math.round(blob.size / 1024)),
+    };
+  },
+
   getLocalSettings(): SystemSettings {
     return getLocal("system_settings", DEFAULT_SETTINGS);
   },
 
+  subscribeToTable(table: string, callback: () => void): () => void {
+    const channel = supabase
+      .channel(uniqueChannelName(`realtime_${table}`))
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table },
+        () => {
+          callback();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  },
+
+  subscribeToAdminRealtime(onTableChange: (table: string) => void): () => void {
+    const tables = [
+      "restaurants",
+      "products",
+      "banners",
+      "guilds",
+      "promotions",
+      "profiles",
+      "orders",
+      "system_settings",
+      "messages",
+      "chat_messages",
+      "product_ratings",
+      "product_likes",
+    ];
+
+    let channel = supabase.channel(uniqueChannelName("admin_all_realtime"));
+    for (const tbl of tables) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: tbl },
+        () => {
+          onTableChange(tbl);
+        }
+      );
+    }
+    channel.subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  },
+
   subscribeToRestaurants(callback: () => void): () => void {
     const channel = supabase
-      .channel("restaurants_realtime_changes")
+      .channel(uniqueChannelName("restaurants_realtime_changes"))
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "restaurants" },
@@ -185,7 +390,7 @@ export const adminService = {
 
   subscribeToProducts(callback: () => void): () => void {
     const channel = supabase
-      .channel("products_realtime_changes")
+      .channel(uniqueChannelName("products_realtime_changes"))
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "products" },
@@ -209,7 +414,7 @@ export const adminService = {
       };
 
       settingsChannel = supabase
-        .channel(`system_settings_realtime_${++settingsChannelSeq}`)
+        .channel(uniqueChannelName("system_settings_realtime"))
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "system_settings" },
@@ -300,7 +505,17 @@ export const adminService = {
         .from("system_settings")
         .upsert({ ...merged, id: "current" });
       if (error) {
-        console.warn("Error guardando system_settings en Supabase:", error);
+        if (error.message?.includes("streak_module_enabled")) {
+          const { streak_module_enabled: _ignored, ...safePayload } = merged as any;
+          const retry = await supabase
+            .from("system_settings")
+            .upsert({ ...safePayload, id: "current" });
+          if (retry.error) {
+            console.warn("Error guardando system_settings en Supabase:", retry.error);
+          }
+        } else {
+          console.warn("Error guardando system_settings en Supabase:", error);
+        }
       }
     } catch (e) {
       console.warn("Aviso al guardar en system_settings de Supabase:", e);
@@ -340,8 +555,9 @@ export const adminService = {
         name: guild.name || "Nuevo Gremio",
         city: guild.city || "Sincelejo",
         leader_name: guild.leader_name || "",
+        image_url: guild.image_url || "",
         member_count: Number(guild.member_count) || 0,
-        rating: Number(guild.rating) || 5.0,
+        rating: Number(guild.rating) || 0,
         ranking_position: guilds.length + 1,
         is_active: guild.is_active ?? true,
       };
@@ -463,6 +679,33 @@ export const adminService = {
     return true;
   },
 
+  async reorderBanners(orderedBanners: Banner[]): Promise<Banner[]> {
+    const updated = orderedBanners.map((b, idx) => ({
+      ...b,
+      sort_order: idx + 1,
+    }));
+
+    setLocal("banners", updated);
+    try {
+      localStorage.setItem("traigo_banners_cache", JSON.stringify(updated));
+    } catch {}
+
+    try {
+      await Promise.all(
+        updated.map((b) =>
+          supabase
+            .from("banners")
+            .update({ sort_order: b.sort_order })
+            .eq("id", b.id)
+        )
+      );
+    } catch (e) {
+      console.warn("Aviso al reordenar banners en Supabase:", e);
+    }
+
+    return updated;
+  },
+
   // ----------------------------------------------------------------------------
   // 4. RESTAURANTES Y PLATOS
   // ----------------------------------------------------------------------------
@@ -507,7 +750,10 @@ export const adminService = {
 
   async getRestaurants(): Promise<Restaurant[]> {
     try {
-      const { data, error } = await supabase.from("restaurants").select("*");
+      const { data, error } = await supabase
+        .from("restaurants")
+        .select("*")
+        .order("name", { ascending: true });
       if (!error && data) {
         return data.map((r: any) => ({
           ...r,
@@ -647,9 +893,13 @@ export const adminService = {
 
   async savePromotion(promo: Partial<Promotion>): Promise<Promotion> {
     try {
+      const payload = {
+        ...promo,
+        id: promo.id || crypto.randomUUID(),
+      };
       const { data, error } = await supabase
         .from("promotions")
-        .upsert(promo)
+        .upsert(payload)
         .select()
         .single();
       if (!error && data) return data as Promotion;
@@ -721,6 +971,7 @@ export const adminService = {
     totalDrivers: number;
     connectedDrivers: number;
     totalCouriers: number;
+    totalAllOrders: number;
     totalOrders: number;
     totalRides: number;
     completedOrders: number;
@@ -734,6 +985,7 @@ export const adminService = {
   }> {
     let users: Profile[] = [];
     let orders: Order[] = [];
+    let totalMessagesCount = 0;
 
     try {
       const { data: u } = await supabase.from("profiles").select("id, role, is_available");
@@ -747,18 +999,25 @@ export const adminService = {
       if (o) orders = o as Order[];
     } catch {}
 
+    try {
+      const [msgRes, chatMsgRes] = await Promise.all([
+        supabase.from("messages").select("id", { count: "exact", head: true }),
+        supabase.from("chat_messages").select("id", { count: "exact", head: true }),
+      ]);
+      totalMessagesCount = (msgRes.count ?? 0) + (chatMsgRes.count ?? 0);
+    } catch {}
+
     const totalUsers = users.length;
     const totalClients = users.filter((u) => u.role === "cliente").length;
-    const totalDrivers = users.filter(
-      (u) => u.role === "conductor_motocarro" || u.role === "repartidor"
-    ).length;
+    const totalDrivers = users.filter((u) => u.role === "conductor_motocarro").length;
+    const totalCouriers = users.filter((u) => u.role === "repartidor").length;
     const connectedDrivers = users.filter(
       (u) =>
         (u.role === "conductor_motocarro" || u.role === "repartidor") &&
         Boolean(u.is_available)
     ).length;
-    const totalCouriers = users.filter((u) => u.role === "repartidor").length;
 
+    const totalAllOrders = orders.length;
     const totalOrders = orders.filter((o) => o.order_type === "domicilio").length;
     const totalRides = orders.filter((o) => o.order_type === "motocarro").length;
     const completedOrders = orders.filter((o) => o.status === "finalizado").length;
@@ -825,8 +1084,7 @@ export const adminService = {
       };
     });
 
-    // Distribución de ingresos/servicios real
-    const totalAllOrders = orders.length;
+    // Distribución de servicios real
     const motocarroPct =
       totalAllOrders > 0 ? Math.round((totalRides / totalAllOrders) * 100) : 0;
     const foodPct =
@@ -852,14 +1110,13 @@ export const adminService = {
       nightPct: nightCount > 0 ? Math.round((nightCount / maxPeak) * 100) : 0,
     };
 
-    const totalMessagesCount = 0;
-
     return {
       totalUsers,
       totalClients,
       totalDrivers,
       connectedDrivers,
       totalCouriers,
+      totalAllOrders,
       totalOrders,
       totalRides,
       completedOrders,
@@ -879,6 +1136,7 @@ export const adminService = {
   async checkTablesHealth(): Promise<
     Array<{
       table: string;
+      label: string;
       status: "connected" | "missing_or_error";
       recordsCount?: number;
       details: string;
@@ -886,27 +1144,28 @@ export const adminService = {
     }>
   > {
     const tables = [
-      { name: "profiles", desc: "Usuarios, conductores y clientes con sus datos y roles" },
-      { name: "orders", desc: "Viajes de motocarro y pedidos de domicilios en tiempo real" },
-      { name: "restaurants", desc: "Restaurantes y comercios aliados" },
-      { name: "products", desc: "Platos, comidas y productos" },
-      { name: "promotions", desc: "Tiquetes de descuento y cupones promocionales" },
-      { name: "guilds", desc: "Gremios y sindicatos de motocarros" },
-      { name: "banners", desc: "Banners publicitarios del carrusel" },
-      { name: "system_settings", desc: "Configuración global, kill switch y control de módulos" },
+      { name: "profiles", label: "Usuarios", desc: "Clientes, conductores, repartidores y administradores" },
+      { name: "orders", label: "Órdenes y viajes", desc: "Carreras de motocarro y pedidos de comida" },
+      { name: "restaurants", label: "Restaurantes", desc: "Comercios aliados y sus categorías" },
+      { name: "products", label: "Menú y platos", desc: "Productos, precios, me gusta y calificaciones" },
+      { name: "promotions", label: "Tiquetes", desc: "Cupones y descuentos activos" },
+      { name: "guilds", label: "Gremios", desc: "Asociaciones de motocarristas y ranking" },
+      { name: "banners", label: "Banners", desc: "Carrusel promocional de la app" },
+      { name: "system_settings", label: "Configuración", desc: "Estado del sistema, módulos y puntos" },
     ];
 
     const results = [];
 
     for (const t of tables) {
       try {
-        const { data, error, count } = await supabase
+        const { error, count } = await supabase
           .from(t.name)
           .select("*", { count: "exact", head: true });
 
         if (!error) {
           results.push({
             table: t.name,
+            label: t.label,
             status: "connected" as const,
             recordsCount: count ?? 0,
             details: t.desc,
@@ -915,14 +1174,16 @@ export const adminService = {
         } else {
           results.push({
             table: t.name,
+            label: t.label,
             status: "missing_or_error" as const,
-            details: `${t.desc} (Aviso: ${error.message})`,
+            details: `${t.desc} (${error.message})`,
             isFunctional: false,
           });
         }
-      } catch (err: any) {
+      } catch {
         results.push({
           table: t.name,
+          label: t.label,
           status: "missing_or_error" as const,
           details: `${t.desc} (Error de conexión)`,
           isFunctional: false,
@@ -931,5 +1192,45 @@ export const adminService = {
     }
 
     return results;
+  },
+
+  async getOrderReports(limit = 50): Promise<
+    Array<{
+      id: string;
+      trackingCode: string;
+      order_type: string;
+      status: string;
+      amount: number;
+      pickup_address: string;
+      description: string;
+      created_at: string;
+    }>
+  > {
+    try {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id, order_type, status, amount, pickup_address, description, created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error || !data) return [];
+      return data.map((row: any) => {
+        const match =
+          typeof row.description === "string"
+            ? row.description.match(/\[COD:([A-Z0-9-]+)\]/i)
+            : null;
+        return {
+          id: String(row.id),
+          trackingCode: match?.[1]?.toUpperCase() || String(row.id).slice(0, 8).toUpperCase(),
+          order_type: row.order_type || "domicilio",
+          status: row.status || "solicitado",
+          amount: Number(row.amount) || 0,
+          pickup_address: row.pickup_address || "",
+          description: (row.description || "").replace(/\[COD:[A-Z0-9-]+\]\s*/i, ""),
+          created_at: row.created_at || "",
+        };
+      });
+    } catch {
+      return [];
+    }
   },
 };

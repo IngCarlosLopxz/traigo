@@ -1,29 +1,64 @@
 import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
-/**
- * Determina si el tema activo debe ser oscuro basándose en:
- * 1. Preferencia manual del usuario en localStorage ('traigo_theme_manual' y 'traigo_theme')
- * 2. Fallback automático a la configuración del sistema operativo ('prefers-color-scheme: dark')
- */
-export const getSavedThemeIsDark = (): boolean => {
-  if (typeof window === "undefined") return false;
-  const manual = localStorage.getItem("traigo_theme_manual") === "true";
-  const savedTheme = localStorage.getItem("traigo_theme");
-  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+const ACTIVE_THEME_UID_KEY = "traigo_theme_active_uid";
+const USER_THEME_PREFIX = "traigo_theme_user_";
 
-  if (manual && savedTheme) {
-    return savedTheme === "dark";
+function cleanupLegacyGlobalThemeKeys(): void {
+  try {
+    localStorage.removeItem("traigo_theme");
+    localStorage.removeItem("traigo_theme_manual");
+  } catch {}
+}
+
+/**
+ * Determina si el tema activo debe ser oscuro.
+ * Por diseño, el modo claro predomina SIEMPRE por defecto (nunca usa 'prefers-color-scheme' del sistema).
+ * Solo devuelve true si el usuario autenticado actual activó explícitamente el modo oscuro en su configuración.
+ */
+export const getSavedThemeIsDark = (userId?: string | null): boolean => {
+  if (typeof window === "undefined") return false;
+  cleanupLegacyGlobalThemeKeys();
+
+  try {
+    const resolvedUid = userId || localStorage.getItem(ACTIVE_THEME_UID_KEY);
+    if (!resolvedUid) return false;
+    return localStorage.getItem(`${USER_THEME_PREFIX}${resolvedUid}`) === "dark";
+  } catch {
+    return false;
   }
-  return Boolean(prefersDark || savedTheme === "dark");
 };
 
 /**
- * Aplica el tema inmediatamente a nivel DOM (HTML .dark, meta theme-color y StatusBar de Capacitor)
+ * Guarda explícitamente la preferencia de modo oscuro/claro para el usuario actual.
  */
-export const applyAppTheme = (isDark?: boolean): boolean => {
+export const setSavedThemeIsDark = (isDark: boolean, userId?: string | null): void => {
+  if (typeof window === "undefined") return;
+  cleanupLegacyGlobalThemeKeys();
+
+  try {
+    const resolvedUid = userId || localStorage.getItem(ACTIVE_THEME_UID_KEY);
+    if (resolvedUid) {
+      localStorage.setItem(ACTIVE_THEME_UID_KEY, resolvedUid);
+      localStorage.setItem(`${USER_THEME_PREFIX}${resolvedUid}`, isDark ? "dark" : "light");
+    }
+  } catch {}
+};
+
+/**
+ * Aplica el tema inmediatamente a nivel DOM (HTML .dark, meta theme-color y StatusBar de Capacitor).
+ */
+export const applyAppTheme = (isDark?: boolean, userId?: string | null): boolean => {
   if (typeof document === "undefined") return false;
-  const resolvedIsDark = typeof isDark === "boolean" ? isDark : getSavedThemeIsDark();
+  cleanupLegacyGlobalThemeKeys();
+
+  if (typeof window !== "undefined" && userId) {
+    try {
+      localStorage.setItem(ACTIVE_THEME_UID_KEY, userId);
+    } catch {}
+  }
+
+  const resolvedIsDark = typeof isDark === "boolean" ? isDark : getSavedThemeIsDark(userId);
 
   if (resolvedIsDark) {
     document.documentElement.classList.add("dark");
@@ -44,10 +79,11 @@ export const applyAppTheme = (isDark?: boolean): boolean => {
 };
 
 /**
- * Fuerza el modo claro para pantallas de autenticación (Login / Registro) sin borrar las preferencias guardadas del usuario
+ * Fuerza el modo claro para pantallas de autenticación (Login / Registro) sin borrar las preferencias guardadas de cada usuario.
  */
 export const forceLightForAuth = () => {
   if (typeof document === "undefined") return;
+  cleanupLegacyGlobalThemeKeys();
   document.documentElement.classList.remove("dark");
 
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');

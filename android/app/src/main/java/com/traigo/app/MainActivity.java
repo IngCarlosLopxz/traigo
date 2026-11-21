@@ -24,10 +24,8 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                     if (request != null && request.isForMainFrame()) {
-                        String errorUrl = bridge.getErrorUrl();
-                        if (errorUrl != null) {
-                            view.loadUrl(errorUrl);
-                        } else {
+                        String url = request.getUrl() != null ? request.getUrl().toString() : "";
+                        if (!url.contains("offline.html")) {
                             view.loadUrl("file:///android_asset/public/offline.html");
                         }
                         return;
@@ -35,13 +33,22 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                     super.onReceivedError(view, request, error);
                 }
 
+                @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest request, android.webkit.WebResourceResponse errorResponse) {
+                    if (request != null && request.isForMainFrame() && errorResponse != null && errorResponse.getStatusCode() >= 500) {
+                        String url = request.getUrl() != null ? request.getUrl().toString() : "";
+                        if (!url.contains("offline.html")) {
+                            view.loadUrl("file:///android_asset/public/offline.html");
+                        }
+                        return;
+                    }
+                    super.onReceivedHttpError(view, request, errorResponse);
+                }
+
                 @SuppressWarnings("deprecation")
                 @Override
                 public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-                    String errorUrl = bridge.getErrorUrl();
-                    if (errorUrl != null) {
-                        view.loadUrl(errorUrl);
-                    } else {
+                    if (failingUrl == null || !failingUrl.contains("offline.html")) {
                         view.loadUrl("file:///android_asset/public/offline.html");
                     }
                 }

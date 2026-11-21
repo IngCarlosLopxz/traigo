@@ -76,7 +76,7 @@ export default function App() {
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
-      StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+      StatusBar.setStyle({ style: Style.Light }).catch(() => {});
     }
   }, []);
 
@@ -93,12 +93,12 @@ export default function App() {
 
   // 1. Sincronización del tema según el estado de autenticación:
   // - Si no hay usuario autenticado (Login/Registro): forzar modo claro por diseño de marca sin borrar preferencias guardadas.
-  // - Si el usuario está autenticado: restaurar inmediatamente el tema preferido (manual o del sistema).
+  // - Si el usuario está autenticado: aplicar modo claro por defecto, o modo oscuro solo si ese usuario lo activó en su configuración.
   useEffect(() => {
     if (!user) {
       forceLightForAuth();
     } else {
-      applyAppTheme();
+      applyAppTheme(undefined, user.id);
     }
   }, [user]);
 
