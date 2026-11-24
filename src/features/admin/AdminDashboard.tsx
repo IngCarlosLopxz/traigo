@@ -64,6 +64,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Mail,
+  X,
 } from "lucide-react";
 
 type AdminTab =
@@ -211,6 +212,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingCategoryLabel, setEditingCategoryLabel] = useState("");
   const [newFeeLabel, setNewFeeLabel] = useState("");
   const [newFeeAmount, setNewFeeAmount] = useState("");
   const [isSavingCategory, setIsSavingCategory] = useState(false);
@@ -491,14 +494,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ============================================================== */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-[max(env(safe-area-inset-top,12px),12px)] pb-2.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between w-full h-9">
-          <div className="w-9 flex items-center">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                settings.app_active ? "bg-emerald-500" : "bg-rose-500"
-              }`}
-              title={settings.app_active ? "En línea" : "Mantenimiento"}
-            />
-          </div>
+          <div className="w-9" aria-hidden="true" />
           <img
             src={logoImg}
             alt="Traigo"
@@ -3860,39 +3856,127 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
           <div className="divide-y divide-slate-100">
             {categories.map((c) => {
               const count = restaurants.filter((r) => r.category === c.id).length;
+              const isEditing = editingCategoryId === c.id;
+              const hasLocals = count > 0;
+
+              const handleSaveEdit = async () => {
+                const trimmed = editingCategoryLabel.trim();
+                if (!trimmed || isSavingCategory) return;
+                setIsSavingCategory(true);
+                const updated = await adminService.updateCategory(c.id, trimmed);
+                setCategories(updated);
+                setEditingCategoryId(null);
+                setEditingCategoryLabel("");
+                setIsSavingCategory(false);
+                showToast("Categoría actualizada");
+              };
+
               return (
                 <div
                   key={c.id}
                   className="px-4 py-2.5 flex items-center justify-between gap-2"
                 >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 truncate">
-                      {c.label}
-                    </p>
-                    <p className="text-[11px] text-slate-400 tabular-nums">
-                      {count} {count === 1 ? "local" : "locales"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmDialog({
-                        title: `¿Eliminar "${c.label}"?`,
-                        onConfirm: async () => {
-                          const updated = await adminService.deleteCategory(c.id);
-                          setCategories(updated);
-                          if (restaurantCategoryFilter === c.id) {
-                            setRestaurantCategoryFilter("all");
+                  {isEditing ? (
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={editingCategoryLabel}
+                        onChange={(e) => setEditingCategoryLabel(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleSaveEdit();
+                          } else if (e.key === "Escape") {
+                            setEditingCategoryId(null);
+                            setEditingCategoryLabel("");
                           }
-                          showToast("Categoría eliminada");
-                        },
-                      });
-                    }}
-                    aria-label={`Eliminar ${c.label}`}
-                    className="h-8 w-8 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                        }}
+                        autoFocus
+                        className={INPUT_CLASS}
+                      />
+                      <button
+                        type="button"
+                        disabled={!editingCategoryLabel.trim() || isSavingCategory}
+                        onClick={() => void handleSaveEdit()}
+                        aria-label={`Guardar ${c.label}`}
+                        className="h-8 w-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white grid place-items-center shrink-0 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCategoryId(null);
+                          setEditingCategoryLabel("");
+                        }}
+                        aria-label="Cancelar edición"
+                        className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 grid place-items-center shrink-0 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 truncate">
+                          {c.label}
+                        </p>
+                        <p className="text-[11px] text-slate-400 tabular-nums">
+                          {count} {count === 1 ? "local" : "locales"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCategoryId(c.id);
+                            setEditingCategoryLabel(c.label);
+                          }}
+                          aria-label={`Editar ${c.label}`}
+                          className="h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 grid place-items-center cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (hasLocals) {
+                              showToast(
+                                `No puedes eliminar "${c.label}" porque tiene ${count} ${
+                                  count === 1 ? "local asociado" : "locales asociados"
+                                }`
+                              );
+                              return;
+                            }
+                            setConfirmDialog({
+                              title: `¿Eliminar "${c.label}"?`,
+                              onConfirm: async () => {
+                                const updated = await adminService.deleteCategory(c.id);
+                                setCategories(updated);
+                                if (restaurantCategoryFilter === c.id) {
+                                  setRestaurantCategoryFilter("all");
+                                }
+                                showToast("Categoría eliminada");
+                              },
+                            });
+                          }}
+                          aria-label={`Eliminar ${c.label}`}
+                          title={
+                            hasLocals
+                              ? `Tiene ${count} ${count === 1 ? "local" : "locales"} asociados`
+                              : `Eliminar ${c.label}`
+                          }
+                          className={`h-8 w-8 rounded-lg grid place-items-center ${
+                            hasLocals
+                              ? "text-slate-300 cursor-not-allowed opacity-60"
+                              : "hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          }`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}

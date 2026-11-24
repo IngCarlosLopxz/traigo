@@ -198,8 +198,9 @@ export interface LaJaguaLayerOptions {
 }
 
 /**
- * Agrega el límite municipal completo de La Jagua de Ibirico y todas las
- * edificaciones (en 2D por defecto, o extruidas en 3D cuando is3D es true).
+ * Agrega únicamente los límites de lotes (terrenos IGAC) y las viviendas
+ * (en 2D por defecto, o extruidas en 3D cuando is3D es true) preservando
+ * los estilos claro/oscuro de Traigo.
  */
 export function addLaJagua3DLayers(
   map: Map,
@@ -209,24 +210,37 @@ export function addLaJagua3DLayers(
   const resolvedBeforeId =
     beforeId && map.getLayer(beforeId) ? beforeId : undefined;
 
-  if (!map.getSource("limite-src")) {
-    map.addSource("limite-src", {
+  if (!map.getSource("terrenos-src")) {
+    map.addSource("terrenos-src", {
       type: "geojson",
-      data: "/map/limite_municipal.geojson",
+      data: "/map/terrenos.geojson",
+      maxzoom: 17,
+      buffer: 32,
+      tolerance: 0.2,
     });
   }
 
-  if (!map.getLayer("limite-municipal")) {
+  if (!map.getLayer("igac-terrenos-line")) {
     map.addLayer(
       {
-        id: "limite-municipal",
+        id: "igac-terrenos-line",
         type: "line",
-        source: "limite-src",
+        source: "terrenos-src",
+        minzoom: 15,
         paint: {
-          "line-color": "#eab308",
-          "line-width": 2,
-          "line-opacity": 0.75,
-          "line-dasharray": [4, 3],
+          "line-color": isDark
+            ? "rgba(100, 116, 139, 0.35)"
+            : "#e2e8f0",
+          "line-width": 0.6,
+          "line-opacity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            15,
+            0.15,
+            17,
+            isDark ? 0.3 : 0.4,
+          ],
         },
       },
       resolvedBeforeId
@@ -325,89 +339,6 @@ export function addLaJagua3DLayers(
             17.5,
             0.45,
           ],
-        },
-      },
-      resolvedBeforeId
-    );
-  }
-
-  if (!map.getSource("entorno-natural-src")) {
-    map.addSource("entorno-natural-src", {
-      type: "geojson",
-      data: "/map/entorno_natural.geojson",
-    });
-  }
-
-  if (!map.getLayer("entorno-parques-fill")) {
-    map.addLayer(
-      {
-        id: "entorno-parques-fill",
-        type: "fill",
-        source: "entorno-natural-src",
-        filter: ["==", ["get", "clase"], "parque"],
-        minzoom: 12,
-        paint: {
-          "fill-color": isDark ? "#14532d" : "#bbf7d0",
-          "fill-opacity": isDark ? 0.38 : 0.55,
-        },
-      },
-      resolvedBeforeId
-    );
-  }
-
-  if (!map.getLayer("entorno-agua-fill")) {
-    map.addLayer(
-      {
-        id: "entorno-agua-fill",
-        type: "fill",
-        source: "entorno-natural-src",
-        filter: ["==", ["get", "clase"], "agua_poligono"],
-        minzoom: 11,
-        paint: {
-          "fill-color": isDark ? "#0c4a6e" : "#bae6fd",
-          "fill-opacity": 0.55,
-        },
-      },
-      resolvedBeforeId
-    );
-  }
-
-  if (!map.getLayer("entorno-agua-line")) {
-    map.addLayer(
-      {
-        id: "entorno-agua-line",
-        type: "line",
-        source: "entorno-natural-src",
-        filter: ["==", ["get", "clase"], "agua_linea"],
-        minzoom: 12,
-        paint: {
-          "line-color": isDark ? "#0284c7" : "#38bdf8",
-          "line-width": 1.6,
-          "line-opacity": 0.65,
-        },
-      },
-      resolvedBeforeId
-    );
-  }
-
-  if (!map.getLayer("entorno-labels")) {
-    map.addLayer(
-      {
-        id: "entorno-labels",
-        type: "symbol",
-        source: "entorno-natural-src",
-        filter: ["!=", ["coalesce", ["get", "nombre"], ""], ""],
-        minzoom: 13,
-        layout: {
-          "text-field": ["get", "nombre"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 11,
-          "text-padding": 2,
-        },
-        paint: {
-          "text-color": isDark ? "#86efac" : "#166534",
-          "text-halo-color": isDark ? "#0f172a" : "#ffffff",
-          "text-halo-width": 1.6,
         },
       },
       resolvedBeforeId

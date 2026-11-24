@@ -736,6 +736,15 @@ export const adminService = {
     return current;
   },
 
+  async updateCategory(id: string, newLabel: string): Promise<Array<{ id: string; label: string }>> {
+    const cleanName = newLabel.trim();
+    const current = await this.getCategories();
+    if (!cleanName) return current;
+    const updated = current.map((c) => (c.id === id ? { ...c, label: cleanName } : c));
+    await this.updateSettings({ restaurant_categories: updated });
+    return updated;
+  },
+
   async deleteCategory(id: string): Promise<Array<{ id: string; label: string }>> {
     const current = await this.getCategories();
     const updated = current.filter((c) => c.id !== id);

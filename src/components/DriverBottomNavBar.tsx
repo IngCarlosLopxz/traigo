@@ -102,7 +102,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
           right: 0,
           bottom: 0,
           width: '100vw',
-          height: '92px',
+          height: 'calc(108px + env(safe-area-inset-bottom, 0px))',
           zIndex: 49,
           background: isDark
             ? 'rgba(15, 23, 42, 0.15)'
@@ -118,12 +118,13 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
         role="tablist"
         aria-label="Navegación del conductor"
         style={{
+          bottom: 'calc(34px + env(safe-area-inset-bottom, 0px))',
           transform: 'translate3d(-50%, 0, 0)',
           willChange: 'transform',
           backfaceVisibility: 'hidden',
           WebkitBackfaceVisibility: 'hidden',
         }}
-        className="fixed bottom-6 left-1/2 z-50 select-none pointer-events-auto"
+        className="fixed left-1/2 z-50 select-none pointer-events-auto"
       >
         {/* Contenedor flotante tipo cápsula con soporte completo para modo claro y oscuro */}
         <div
