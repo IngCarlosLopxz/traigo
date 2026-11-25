@@ -15,15 +15,15 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/faviconclaro.png",
+      "src": "/favicooscuro.png",
       "type": "image/png",
       "sizes": "650x650",
       "purpose": "any"
     }
   ],
   "start_url": "/",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#0c0c0e",
+  "theme_color": "#0c0c0e",
   "display": "standalone",
   "orientation": "portrait"
 }

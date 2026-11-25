@@ -24,7 +24,7 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: false,
     // Desactiva el rebote/overScroll en WebView de Android
     overScrollMode: "never",
-    backgroundColor: "#ffffff",
+    backgroundColor: "#0c0c0e",
   },
   plugins: {
     StatusBar: {
@@ -42,10 +42,10 @@ const config: CapacitorConfig = {
       launchShowDuration: 2000,
       launchAutoHide: true,
       launchFadeOutDuration: 400,
-      backgroundColor: "#ffffff",
+      backgroundColor: "#000000",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_INSIDE",
-      showSpinner: true,
+      showSpinner: false,
       androidSpinnerStyle: "large",
       iosSpinnerStyle: "small",
       spinnerColor: "#10b981",
