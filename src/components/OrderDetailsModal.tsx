@@ -32,7 +32,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   onClose,
   order,
   onCancelOrder,
-  isDarkMode = false,
+  isDarkMode = true,
   onOpenChat,
   onCallPhone,
 }) => {
@@ -650,7 +650,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="tap w-full h-11 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs transition-colors cursor-pointer shadow-sm"
+                  className="tap w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition-colors cursor-pointer shadow-sm"
                 >
                   Seguir monitoreando
                 </button>
@@ -658,7 +658,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="tap w-full h-11 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs transition-colors cursor-pointer"
+                  className="tap w-full h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-black text-xs transition-colors cursor-pointer"
                 >
                   Cerrar
                 </button>

@@ -4,8 +4,8 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { useAuth, KNOWN_ADMIN_EMAILS } from "./context/AuthContext";
 import { useAppPermissions } from "./hooks/useAppPermissions";
-import { applyAppTheme, forceLightForAuth } from "./lib/theme";
-import faviconImg from "./assets/logo-light.png";
+import { applyAppTheme } from "./lib/theme";
+import faviconImg from "./assets/logo-dark.png";
 import { MaintenanceView } from "./components/MaintenanceView";
 import { adminService } from "./lib/adminService";
 import type { SystemSettings } from "./types/database.types";
@@ -76,7 +76,7 @@ export default function App() {
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
-      StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+      StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
     }
   }, []);
 
@@ -91,15 +91,9 @@ export default function App() {
     }
   }, [isLoading]);
 
-  // 1. Sincronización del tema según el estado de autenticación:
-  // - Si no hay usuario autenticado (Login/Registro): forzar modo claro por diseño de marca sin borrar preferencias guardadas.
-  // - Si el usuario está autenticado: aplicar modo claro por defecto, o modo oscuro solo si ese usuario lo activó en su configuración.
+  // Modo oscuro global permanente en toda la aplicación
   useEffect(() => {
-    if (!user) {
-      forceLightForAuth();
-    } else {
-      applyAppTheme(undefined, user.id);
-    }
+    applyAppTheme(true);
   }, [user]);
 
   // Comprobar si el usuario actual tiene privilegios de administrador
@@ -139,17 +133,17 @@ export default function App() {
     // Si solicitó abrir el formulario para identificarse como administrador
     if (showAuthWhileMaintenance) {
       return (
-        <div className="relative w-full h-[100dvh] bg-slate-50 flex flex-col overflow-hidden">
+        <div className="relative w-full h-[100dvh] bg-slate-950 flex flex-col overflow-hidden text-slate-100">
           {/* Barra superior con respeto absoluto del notch / safe-area en Capacitor */}
-          <div className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-[max(env(safe-area-inset-top,44px),44px)] pb-3 flex items-center justify-between shadow-2xs">
+          <div className="sticky top-0 z-50 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 pt-[max(env(safe-area-inset-top,44px),44px)] pb-3 flex items-center justify-between shadow-sm">
             <button
               type="button"
               onClick={() => setShowAuthWhileMaintenance(false)}
-              className="tap px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1.5 border border-slate-200/80 shadow-xs cursor-pointer active:scale-95 transition-all"
+              className="tap px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-black flex items-center gap-1.5 border border-slate-700 shadow-xs cursor-pointer active:scale-95 transition-all"
             >
               ← Volver
             </button>
-            <span className="text-xs font-black text-slate-700">Acceso Administrativo</span>
+            <span className="text-xs font-black text-slate-200">Acceso Administrativo</span>
             <div className="w-16" />
           </div>
           <div className="flex-1 overflow-y-auto">

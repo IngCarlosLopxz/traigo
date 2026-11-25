@@ -23,26 +23,8 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
   guildsBadge = 0,
   isDarkMode,
 }) => {
-  // Detección reactiva e instantánea de modo oscuro
-  const [htmlHasDark, setHtmlHasDark] = useState<boolean>(() => {
-    if (typeof document !== 'undefined') {
-      return document.documentElement.classList.contains('dark');
-    }
-    return false;
-  });
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const checkDark = () => {
-      setHtmlHasDark(document.documentElement.classList.contains('dark'));
-    };
-    checkDark();
-    const observer = new MutationObserver(checkDark);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
-
-  const isDark = isDarkMode !== undefined ? isDarkMode : htmlHasDark;
+  // Modo oscuro global por defecto
+  const isDark = isDarkMode ?? true;
 
   const navItems = useMemo(
     () => [
@@ -105,7 +87,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
           height: 'calc(108px + env(safe-area-inset-bottom, 0px))',
           zIndex: 49,
           background: isDark
-            ? 'rgba(15, 23, 42, 0.15)'
+            ? 'rgba(12, 12, 14, 0.28)'
             : 'rgba(255, 255, 255, 0.15)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -130,7 +112,7 @@ export const DriverBottomNavBar: React.FC<DriverBottomNavBarProps> = React.memo(
         <div
           className={`w-[350px] max-w-[calc(100vw-32px)] border shadow-2xl rounded-full px-2 py-1.5 transition-colors duration-200 ${
             isDark
-              ? 'bg-slate-900/95 backdrop-blur-md border-slate-800 shadow-black/60'
+              ? 'bg-slate-900/95 backdrop-blur-md border-white/12 shadow-black/70'
               : 'bg-white/95 backdrop-blur-md border-gray-100 shadow-black/10'
           }`}
         >

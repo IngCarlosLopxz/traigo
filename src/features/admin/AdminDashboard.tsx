@@ -104,9 +104,9 @@ const cleanImg = (url: string | null | undefined): string => {
 const RESTAURANTS_PER_PAGE = 12;
 
 const INPUT_CLASS =
-  "w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900 transition-colors";
+  "w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors";
 
-const LABEL_CLASS = "block text-xs font-semibold text-slate-700 mb-1.5";
+const LABEL_CLASS = "block text-xs font-semibold text-slate-300 mb-1.5";
 
 const ToggleSwitch: React.FC<{
   checked: boolean;
@@ -120,7 +120,7 @@ const ToggleSwitch: React.FC<{
     aria-label={ariaLabel}
     onClick={() => onChange(!checked)}
     className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-      checked ? "bg-emerald-600" : "bg-slate-200"
+      checked ? "bg-emerald-500" : "bg-slate-700"
     }`}
   >
     <span
@@ -487,12 +487,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   return (
     <div
       ref={scrollContainerRef}
-      className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col font-sans antialiased touch-pan-y overscroll-contain"
+      className="fixed inset-0 w-full h-full overflow-y-auto overflow-x-hidden bg-slate-950 text-white flex flex-col font-sans antialiased touch-pan-y overscroll-contain"
     >
       {/* ============================================================== */}
       {/* HEADER MINIMALISTA                                             */}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-[max(env(safe-area-inset-top,12px),12px)] pb-2.5">
+      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 pt-[max(env(safe-area-inset-top,12px),12px)] pb-2.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between w-full h-9">
           <div className="w-9" aria-hidden="true" />
           <img
@@ -508,7 +508,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setNewAdminPassword("");
               setProfileModalOpen(true);
             }}
-            className="tap h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 grid place-items-center transition-colors cursor-pointer"
+            className="tap h-9 w-9 rounded-full bg-slate-800 hover:bg-slate-800 text-slate-200 grid place-items-center transition-colors cursor-pointer"
             aria-label="Cuenta de administrador"
           >
             <User className="h-4 w-4" />
@@ -526,7 +526,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             transition={{ duration: 0.16, ease: "easeOut" }}
             className="fixed top-[calc(max(env(safe-area-inset-top,12px),12px)+52px)] left-1/2 -translate-x-1/2 z-[10001] pointer-events-none"
           >
-            <div className="bg-white/95 backdrop-blur-md text-slate-800 border border-slate-200/90 shadow-md shadow-slate-900/5 text-[11px] font-medium px-3 py-1.5 rounded-full flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-32px)]">
+            <div className="bg-slate-900/95 backdrop-blur-md text-slate-100 border border-slate-800 shadow-md shadow-slate-900/5 text-[11px] font-medium px-3 py-1.5 rounded-full flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-32px)]">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
               <span className="truncate">{toastMessage}</span>
             </div>
@@ -543,7 +543,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
             onClick={() => !isConfirming && setConfirmDialog(null)}
-            className="fixed inset-0 z-[10000] bg-slate-900/20 backdrop-blur-[2px] flex items-center justify-center p-5"
+            className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-5"
           >
             <motion.div
               role="alertdialog"
@@ -553,9 +553,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               exit={{ opacity: 0, scale: 0.96, y: 6 }}
               transition={{ duration: 0.14 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[300px] bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xl shadow-slate-900/10 space-y-4"
+              className="w-full max-w-[300px] bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl shadow-slate-900/10 space-y-4"
             >
-              <p className="text-xs font-semibold text-slate-900 leading-relaxed">
+              <p className="text-xs font-semibold text-white leading-relaxed">
                 {confirmDialog.title}
               </p>
               <div className="flex items-center justify-end gap-2">
@@ -563,7 +563,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="button"
                   disabled={isConfirming}
                   onClick={() => setConfirmDialog(null)}
-                  className="tap px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="tap px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -581,7 +581,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`tap px-3 py-1.5 rounded-xl text-white text-xs font-semibold cursor-pointer disabled:opacity-50 ${
                     confirmDialog.destructive === false
-                      ? "bg-slate-900 hover:bg-black"
+                      ? "bg-emerald-500 hover:bg-emerald-400"
                       : "bg-rose-600 hover:bg-rose-700"
                   }`}
                 >
@@ -599,7 +599,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-5 pt-4 pb-28 space-y-4">
         {/* SUB-TABS UNIFORMES DE CONFIGURACIÓN */}
         {isConfigArea && (
-          <div className="grid grid-cols-5 p-1 bg-slate-200/70 rounded-xl gap-1">
+          <div className="grid grid-cols-5 p-1 bg-slate-900 rounded-xl gap-1">
             {[
               { id: "modules" as const, label: "Módulos" },
               { id: "delivery_fees" as const, label: "Tarifas" },
@@ -621,8 +621,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   }}
                   className={`tap py-2 px-2 rounded-lg text-xs font-semibold truncate transition-all cursor-pointer ${
                     selected
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-slate-900 text-white shadow-2xs"
+                      : "text-slate-300 hover:text-white"
                   }`}
                 >
                   {sub.label}
@@ -640,34 +640,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-3.5 animate-pulse" aria-busy="true" aria-label="Cargando inicio">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="p-3.5 rounded-2xl bg-white border border-slate-200/80 space-y-3">
+                  <div key={i} className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="h-3 w-20 bg-slate-200 rounded" />
-                      <div className="h-4 w-4 bg-slate-100 rounded" />
+                      <div className="h-3 w-20 bg-slate-800 rounded" />
+                      <div className="h-4 w-4 bg-slate-800 rounded" />
                     </div>
                     <div className="space-y-1.5">
-                      <div className="h-6 w-24 bg-slate-200 rounded-md" />
-                      <div className="h-2.5 w-16 bg-slate-100 rounded" />
+                      <div className="h-6 w-24 bg-slate-800 rounded-md" />
+                      <div className="h-2.5 w-16 bg-slate-800 rounded" />
                     </div>
                   </div>
                 ))}
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                <div className="lg:col-span-2 h-48 rounded-2xl bg-white border border-slate-200/80 p-4 flex flex-col justify-between">
-                  <div className="h-3.5 w-36 bg-slate-200 rounded" />
+                <div className="lg:col-span-2 h-48 rounded-2xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between">
+                  <div className="h-3.5 w-36 bg-slate-800 rounded" />
                   <div className="flex items-end gap-3 h-24">
                     {Array.from({ length: 7 }).map((_, i) => (
-                      <div key={i} className="flex-1 bg-slate-100 rounded-t-sm" style={{ height: `${30 + ((i * 19) % 60)}%` }} />
+                      <div key={i} className="flex-1 bg-slate-800 rounded-t-sm" style={{ height: `${30 + ((i * 19) % 60)}%` }} />
                     ))}
                   </div>
                 </div>
-                <div className="h-48 rounded-2xl bg-white border border-slate-200/80 p-4 space-y-3">
-                  <div className="h-3.5 w-24 bg-slate-200 rounded" />
-                  <div className="h-2 w-full bg-slate-100 rounded-full" />
+                <div className="h-48 rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+                  <div className="h-3.5 w-24 bg-slate-800 rounded" />
+                  <div className="h-2 w-full bg-slate-800 rounded-full" />
                   <div className="space-y-2 pt-2">
-                    <div className="h-3 w-full bg-slate-100 rounded" />
-                    <div className="h-3 w-5/6 bg-slate-100 rounded" />
-                    <div className="h-3 w-4/6 bg-slate-100 rounded" />
+                    <div className="h-3 w-full bg-slate-800 rounded" />
+                    <div className="h-3 w-5/6 bg-slate-800 rounded" />
+                    <div className="h-3 w-4/6 bg-slate-800 rounded" />
                   </div>
                 </div>
               </div>
@@ -676,30 +676,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-3.5 animate-pulse" aria-busy="true">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-24 rounded-2xl bg-white border border-slate-200/80 p-3.5 space-y-3">
-                    <div className="h-3 w-20 bg-slate-200 rounded" />
-                    <div className="h-6 w-24 bg-slate-100 rounded" />
+                  <div key={i} className="h-24 rounded-2xl bg-slate-900 border border-slate-800 p-3.5 space-y-3">
+                    <div className="h-3 w-20 bg-slate-800 rounded" />
+                    <div className="h-6 w-24 bg-slate-800 rounded" />
                   </div>
                 ))}
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                <div className="lg:col-span-2 h-48 rounded-2xl bg-white border border-slate-200/80" />
-                <div className="h-48 rounded-2xl bg-white border border-slate-200/80" />
+                <div className="lg:col-span-2 h-48 rounded-2xl bg-slate-900 border border-slate-800" />
+                <div className="h-48 rounded-2xl bg-slate-900 border border-slate-800" />
               </div>
             </div>
           ) : (
           <div className="space-y-3.5">
             {/* 4 KPIs reales de Supabase */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between gap-2 min-w-0">
+              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500 font-medium truncate">
+                  <span className="text-xs text-slate-400 font-medium truncate">
                     Volumen bruto
                   </span>
-                  <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <DollarSign className="w-4 h-4 text-emerald-400 shrink-0" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums truncate">
+                  <p className="text-lg sm:text-xl font-bold text-white tabular-nums truncate">
                     ${(metrics?.totalGrossCop ?? 0).toLocaleString("es-CO")}
                   </p>
                   <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
@@ -708,15 +708,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between gap-2 min-w-0">
+              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500 font-medium truncate">
+                  <span className="text-xs text-slate-400 font-medium truncate">
                     Motocarro
                   </span>
-                  <Bike className="w-4 h-4 text-slate-500 shrink-0" />
+                  <Bike className="w-4 h-4 text-slate-400 shrink-0" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums truncate">
+                  <p className="text-lg sm:text-xl font-bold text-white tabular-nums truncate">
                     {metrics?.totalRides ?? 0}
                   </p>
                   <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
@@ -725,15 +725,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between gap-2 min-w-0">
+              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500 font-medium truncate">
+                  <span className="text-xs text-slate-400 font-medium truncate">
                     Comidas
                   </span>
-                  <UtensilsCrossed className="w-4 h-4 text-slate-500 shrink-0" />
+                  <UtensilsCrossed className="w-4 h-4 text-slate-400 shrink-0" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums truncate">
+                  <p className="text-lg sm:text-xl font-bold text-white tabular-nums truncate">
                     {metrics?.totalOrders ?? 0}
                   </p>
                   <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
@@ -742,15 +742,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between gap-2 min-w-0">
+              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500 font-medium truncate">
+                  <span className="text-xs text-slate-400 font-medium truncate">
                     Usuarios
                   </span>
-                  <Users className="w-4 h-4 text-slate-500 shrink-0" />
+                  <Users className="w-4 h-4 text-slate-400 shrink-0" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums truncate">
+                  <p className="text-lg sm:text-xl font-bold text-white tabular-nums truncate">
                     {metrics?.totalUsers ?? usersList.length}
                   </p>
                   <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
@@ -762,24 +762,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Gráficas reales en colores del sistema */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-              <div className="lg:col-span-2 bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-col justify-between">
+              <div className="lg:col-span-2 bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <h2 className="text-xs font-bold text-slate-900">
+                  <h2 className="text-xs font-bold text-white">
                     Actividad últimos 7 días
                   </h2>
-                  <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                  <div className="flex items-center gap-3 text-[11px] text-slate-400">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       Motocarro
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-slate-900" />
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       Comidas
                     </span>
                   </div>
                 </div>
 
-                <div className="h-28 w-full flex items-end justify-between gap-2 pt-2 pb-1 border-b border-slate-100">
+                <div className="h-28 w-full flex items-end justify-between gap-2 pt-2 pb-1 border-b border-slate-800">
                   {(
                     metrics?.weeklyData || [
                       { day: "Lun", motos: 0, food: 0, hM: "0%", hF: "0%" },
@@ -802,7 +802,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         />
                         <div
                           style={{ height: item.hF }}
-                          className="w-full max-w-[12px] bg-slate-900 rounded-t-sm transition-all"
+                          className="w-full max-w-[12px] bg-emerald-500 rounded-t-sm transition-all"
                         />
                       </div>
                       <span className="text-[10px] text-slate-400 mt-1.5">
@@ -812,18 +812,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ))}
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
                   <span>Total semana</span>
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-slate-100">
                     {(metrics?.weeklyData || []).reduce((s, d) => s + d.motos, 0)} viajes ·{" "}
                     {(metrics?.weeklyData || []).reduce((s, d) => s + d.food, 0)} pedidos
                   </span>
                 </div>
               </div>
 
-              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-col justify-between gap-3">
+              <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-bold text-slate-900">
+                  <h2 className="text-xs font-bold text-white">
                     Distribución
                   </h2>
                   <span className="text-[11px] text-slate-400 tabular-nums">
@@ -831,14 +831,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </span>
                 </div>
 
-                <div className="h-2 w-full rounded-full overflow-hidden flex bg-slate-100">
+                <div className="h-2 w-full rounded-full overflow-hidden flex bg-slate-800">
                   <div
                     style={{ width: `${metrics?.distribution?.motocarroPct ?? 0}%` }}
                     className="bg-emerald-500 h-full"
                   />
                   <div
                     style={{ width: `${metrics?.distribution?.foodPct ?? 0}%` }}
-                    className="bg-slate-900 h-full"
+                    className="bg-emerald-500 h-full"
                   />
                   <div
                     style={{ width: `${metrics?.distribution?.deliveryPct ?? 0}%` }}
@@ -848,29 +848,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div className="space-y-1.5 text-xs">
                   <div className="flex items-center justify-between py-1">
-                    <span className="flex items-center gap-2 text-slate-600">
+                    <span className="flex items-center gap-2 text-slate-300">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       Motocarro
                     </span>
-                    <span className="font-semibold text-slate-900 tabular-nums">
+                    <span className="font-semibold text-white tabular-nums">
                       {metrics?.distribution?.motocarroPct ?? 0}%
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-1">
-                    <span className="flex items-center gap-2 text-slate-600">
-                      <span className="w-2 h-2 rounded-full bg-slate-900" />
+                    <span className="flex items-center gap-2 text-slate-300">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       Comidas
                     </span>
-                    <span className="font-semibold text-slate-900 tabular-nums">
+                    <span className="font-semibold text-white tabular-nums">
                       {metrics?.distribution?.foodPct ?? 0}%
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-1">
-                    <span className="flex items-center gap-2 text-slate-600">
+                    <span className="flex items-center gap-2 text-slate-300">
                       <span className="w-2 h-2 rounded-full bg-slate-300" />
                       Otros
                     </span>
-                    <span className="font-semibold text-slate-900 tabular-nums">
+                    <span className="font-semibold text-white tabular-nums">
                       {metrics?.distribution?.deliveryPct ?? 0}%
                     </span>
                   </div>
@@ -879,10 +879,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Accesos rápidos */}
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
+            <div className="bg-slate-900 p-3.5 rounded-2xl border border-slate-800 space-y-2.5">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold text-slate-900">Accesos</h2>
-                <span className="flex items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
+                <h2 className="text-xs font-bold text-white">Accesos</h2>
+                <span className="flex items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
                       dbHealth.length > 0 && healthyTables === dbHealth.length
@@ -932,9 +932,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       key={item.label}
                       type="button"
                       onClick={item.onClick}
-                      className="tap px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/60 flex items-center gap-2 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                      className="tap px-3 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center gap-2 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
                     >
-                      <Icon className="w-4 h-4 text-slate-500 shrink-0" />
+                      <Icon className="w-4 h-4 text-slate-400 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </button>
                   );
@@ -951,7 +951,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {isFoodArea && (
           <div className="space-y-3.5">
             {/* Sub-tabs uniformes */}
-            <div className="grid grid-cols-2 p-1 bg-slate-200/70 rounded-xl gap-1">
+            <div className="grid grid-cols-2 p-1 bg-slate-900 rounded-xl gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -963,8 +963,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 }}
                 className={`tap py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   foodSubTab === "restaurants" && activeTab !== "banners"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-slate-900 text-white shadow-2xs"
+                    : "text-slate-300 hover:text-white"
                 }`}
               >
                 <UtensilsCrossed className="w-3.5 h-3.5" />
@@ -981,8 +981,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 }}
                 className={`tap py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   foodSubTab === "banners" || activeTab === "banners"
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-slate-900 text-white shadow-2xs"
+                    : "text-slate-300 hover:text-white"
                 }`}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
@@ -996,10 +996,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {!selectedRestaurant ? (
                   <div className="space-y-3">
                     {/* Enlace de registro ultra compacto (1 fila) */}
-                    <div className="bg-white border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Link2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                        <span className="text-xs font-semibold text-slate-800 truncate">
+                        <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="text-xs font-semibold text-slate-100 truncate">
                           Enlace registro
                         </span>
                         <span
@@ -1018,10 +1018,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             showToast("Enlace copiado");
                             setTimeout(() => setCopyLinkSuccess(false), 1800);
                           }}
-                          className="tap px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                          className="tap px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-800 text-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                         >
                           {copyLinkSuccess ? (
-                            <Check className="w-3 h-3 text-emerald-600" />
+                            <Check className="w-3 h-3 text-emerald-400" />
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
@@ -1047,22 +1047,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           value={restaurantSearch}
                           onChange={(e) => setRestaurantSearch(e.target.value)}
                           placeholder="Buscar restaurante..."
-                          className="w-full bg-white border border-slate-200/80 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => setCategoryModalOpen(true)}
-                        className="tap h-9 px-2.5 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        className="tap h-9 px-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-950 text-slate-200 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
                         title="Categorías"
                       >
-                        <Tag className="w-3.5 h-3.5 text-slate-500" />
+                        <Tag className="w-3.5 h-3.5 text-slate-400" />
                         <span className="hidden sm:inline">Categorías</span>
                       </button>
                       <button
                         type="button"
                         onClick={openNewRestaurant}
-                        className="tap h-9 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="tap h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Nuevo</span>
@@ -1076,8 +1076,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         onClick={() => setRestaurantCategoryFilter("all")}
                         className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                           restaurantCategoryFilter === "all"
-                            ? "bg-slate-900 text-white"
-                            : "bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900"
+                            ? "bg-emerald-500 text-slate-950"
+                            : "bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"
                         }`}
                       >
                         Todos ({restaurants.length})
@@ -1089,8 +1089,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           onClick={() => setRestaurantCategoryFilter(cat.id)}
                           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                             restaurantCategoryFilter === cat.id
-                              ? "bg-slate-900 text-white"
-                              : "bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900"
+                              ? "bg-emerald-500 text-slate-950"
+                              : "bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"
                           }`}
                         >
                           {cat.label}
@@ -1104,24 +1104,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {Array.from({ length: 6 }).map((_, i) => (
                           <div
                             key={i}
-                            className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden"
+                            className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden"
                           >
-                            <div className="h-24 sm:h-28 bg-slate-200/80" />
+                            <div className="h-24 sm:h-28 bg-slate-900" />
                             <div className="p-2.5 space-y-2">
-                              <div className="h-3.5 w-3/4 bg-slate-200 rounded" />
-                              <div className="h-2.5 w-1/2 bg-slate-100 rounded" />
-                              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                                <div className="h-2.5 w-12 bg-slate-100 rounded" />
-                                <div className="h-5 w-12 bg-slate-100 rounded" />
+                              <div className="h-3.5 w-3/4 bg-slate-800 rounded" />
+                              <div className="h-2.5 w-1/2 bg-slate-800 rounded" />
+                              <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
+                                <div className="h-2.5 w-12 bg-slate-800 rounded" />
+                                <div className="h-5 w-12 bg-slate-800 rounded" />
                               </div>
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : filteredRestaurants.length === 0 ? (
-                      <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80">
+                      <div className="py-12 text-center bg-slate-900 rounded-2xl border border-slate-800">
                         <Store className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-                        <p className="text-xs font-semibold text-slate-600">
+                        <p className="text-xs font-semibold text-slate-300">
                           Sin restaurantes
                         </p>
                       </div>
@@ -1139,10 +1139,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 setDishSearch("");
                                 setSelectedRestaurantId(r.id);
                               }}
-                              className="group bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl overflow-hidden flex flex-col justify-between cursor-pointer transition-colors"
+                              className="group bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl overflow-hidden flex flex-col justify-between cursor-pointer transition-colors"
                             >
                               <div>
-                                <div className="relative h-24 sm:h-28 w-full bg-slate-100 overflow-hidden">
+                                <div className="relative h-24 sm:h-28 w-full bg-slate-800 overflow-hidden">
                                   <img
                                     src={cleanImg(r.image_url)}
                                     alt={r.name}
@@ -1162,17 +1162,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </div>
 
                                 <div className="p-2.5 space-y-1">
-                                  <h3 className="text-xs font-bold text-slate-900 line-clamp-1">
+                                  <h3 className="text-xs font-bold text-white line-clamp-1">
                                     {r.name}
                                   </h3>
-                                  <p className="text-[11px] text-slate-500 line-clamp-1">
+                                  <p className="text-[11px] text-slate-400 line-clamp-1">
                                     {r.kind || r.category.replace("_", " ")}
                                   </p>
                                 </div>
                               </div>
 
-                              <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1">
-                                <span className="text-[11px] text-slate-500 tabular-nums truncate">
+                              <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-800 flex items-center justify-between gap-1">
+                                <span className="text-[11px] text-slate-400 tabular-nums truncate">
                                   {dishCount} platos
                                 </span>
                                 <div className="flex items-center gap-1 shrink-0">
@@ -1183,7 +1183,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       openEditRestaurant(r);
                                     }}
                                     aria-label={`Editar ${r.name}`}
-                                    className="h-7 w-7 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 grid place-items-center cursor-pointer"
+                                    className="h-7 w-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white grid place-items-center cursor-pointer"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
                                   </button>
@@ -1203,7 +1203,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       });
                                     }}
                                     aria-label={`Eliminar ${r.name}`}
-                                    className="h-7 w-7 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center cursor-pointer"
+                                    className="h-7 w-7 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 grid place-items-center cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1216,8 +1216,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                         {/* PAGINACIÓN DE RESTAURANTES */}
                         {totalRestaurantPages > 1 && (
-                          <div className="bg-white border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                            <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                          <div className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
                               {restaurantStartIdx + 1}–
                               {Math.min(
                                 restaurantStartIdx + RESTAURANTS_PER_PAGE,
@@ -1238,7 +1238,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   });
                                 }}
                                 aria-label="Página anterior"
-                                className="tap h-7 w-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-35 grid place-items-center cursor-pointer"
+                                className="tap h-7 w-7 rounded-lg border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-35 grid place-items-center cursor-pointer"
                               >
                                 <ChevronLeft className="w-3.5 h-3.5" />
                               </button>
@@ -1276,8 +1276,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       }}
                                       className={`tap h-7 min-w-[28px] px-1.5 rounded-lg text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
                                         safeRestaurantPage === item
-                                          ? "bg-slate-900 text-white"
-                                          : "text-slate-600 hover:bg-slate-100"
+                                          ? "bg-emerald-500 text-slate-950"
+                                          : "text-slate-300 hover:bg-slate-800"
                                       }`}
                                     >
                                       {item}
@@ -1298,7 +1298,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   });
                                 }}
                                 aria-label="Página siguiente"
-                                className="tap h-7 w-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-35 grid place-items-center cursor-pointer"
+                                className="tap h-7 w-7 rounded-lg border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-35 grid place-items-center cursor-pointer"
                               >
                                 <ChevronRight className="w-3.5 h-3.5" />
                               </button>
@@ -1314,13 +1314,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   /* ======================================================== */
                   <div className="space-y-3.5">
                     {/* Barra superior del comercio */}
-                    <div className="bg-white border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2.5">
+                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2.5">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <button
                           type="button"
                           onClick={() => setSelectedRestaurantId(null)}
                           aria-label="Volver a restaurantes"
-                          className="tap h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 grid place-items-center shrink-0 cursor-pointer"
+                          className="tap h-8 w-8 rounded-full bg-slate-800 hover:bg-slate-800 text-slate-200 grid place-items-center shrink-0 cursor-pointer"
                         >
                           <ArrowLeft className="w-4 h-4" />
                         </button>
@@ -1330,13 +1330,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           onError={(e) => {
                             (e.currentTarget as HTMLImageElement).src = FALLBACK_FOOD_IMG;
                           }}
-                          className="w-10 h-10 rounded-xl object-cover shrink-0 bg-slate-100"
+                          className="w-10 h-10 rounded-xl object-cover shrink-0 bg-slate-800"
                         />
                         <div className="min-w-0">
-                          <h2 className="text-sm font-bold text-slate-900 truncate">
+                          <h2 className="text-sm font-bold text-white truncate">
                             {selectedRestaurant.name}
                           </h2>
-                          <p className="text-[11px] text-slate-500 truncate tabular-nums">
+                          <p className="text-[11px] text-slate-400 truncate tabular-nums">
                             {restaurantProducts.length}{" "}
                             {restaurantProducts.length === 1 ? "plato" : "platos"}
                           </p>
@@ -1347,7 +1347,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => openEditRestaurant(selectedRestaurant)}
-                          className="tap h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                          className="tap h-8 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-800 text-slate-100 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Editar</span>
@@ -1370,7 +1370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             });
                           }}
                           aria-label="Eliminar comercio"
-                          className="tap h-8 w-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 grid place-items-center cursor-pointer"
+                          className="tap h-8 w-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/20 text-rose-400 grid place-items-center cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1386,7 +1386,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           value={dishSearch}
                           onChange={(e) => setDishSearch(e.target.value)}
                           placeholder={`Buscar en menú (${restaurantProducts.length})...`}
-                          className="w-full bg-white border border-slate-200/80 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
                         />
                       </div>
                       <button
@@ -1404,7 +1404,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           });
                           setProductModalOpen(true);
                         }}
-                        className="tap h-9 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="tap h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Plato</span>
@@ -1413,8 +1413,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     {/* GRILLA MENÚ: 2 POR FILA EN MÓVIL */}
                     {restaurantProducts.length === 0 ? (
-                      <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80 space-y-2">
-                        <p className="text-xs font-semibold text-slate-600">
+                      <div className="py-12 text-center bg-slate-900 rounded-2xl border border-slate-800 space-y-2">
+                        <p className="text-xs font-semibold text-slate-300">
                           Sin platos en el menú
                         </p>
                       </div>
@@ -1423,10 +1423,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {restaurantProducts.map((dish) => (
                           <div
                             key={dish.id}
-                            className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden flex flex-col justify-between"
+                            className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between"
                           >
                             <div>
-                              <div className="relative h-24 sm:h-28 w-full bg-slate-100 overflow-hidden">
+                              <div className="relative h-24 sm:h-28 w-full bg-slate-800 overflow-hidden">
                                 <img
                                   src={cleanImg(dish.image_url)}
                                   alt={dish.name}
@@ -1443,18 +1443,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </div>
 
                               <div className="p-2.5 space-y-0.5">
-                                <h3 className="text-xs font-bold text-slate-900 line-clamp-1">
+                                <h3 className="text-xs font-bold text-white line-clamp-1">
                                   {dish.name}
                                 </h3>
                                 {dish.description && (
-                                  <p className="text-[11px] text-slate-500 line-clamp-1">
+                                  <p className="text-[11px] text-slate-400 line-clamp-1">
                                     {dish.description}
                                   </p>
                                 )}
                               </div>
                             </div>
 
-                            <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-100 flex items-center justify-end gap-1">
+                            <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-800 flex items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1462,7 +1462,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setProductModalOpen(true);
                                 }}
                                 aria-label={`Editar ${dish.name}`}
-                                className="h-7 w-7 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 grid place-items-center cursor-pointer"
+                                className="h-7 w-7 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white grid place-items-center cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -1481,7 +1481,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   });
                                 }}
                                 aria-label={`Eliminar ${dish.name}`}
-                                className="h-7 w-7 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center cursor-pointer"
+                                className="h-7 w-7 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 grid place-items-center cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1499,7 +1499,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {(foodSubTab === "banners" || activeTab === "banners") && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-bold text-white">
                     Carrusel ({banners.length})
                   </h2>
                   <button
@@ -1517,7 +1517,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       });
                       setBannerModalOpen(true);
                     }}
-                    className="tap h-9 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    className="tap h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo</span>
@@ -1527,19 +1527,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {showSkeleton ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 animate-pulse" aria-busy="true">
                     {Array.from({ length: 3 }).map((_, i) => (
-                      <div key={i} className="bg-white border border-slate-200/80 rounded-2xl p-2.5 space-y-2.5">
-                        <div className="h-32 w-full rounded-xl bg-slate-200/80" />
+                      <div key={i} className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 space-y-2.5">
+                        <div className="h-32 w-full rounded-xl bg-slate-900" />
                         <div className="flex items-center justify-between px-1">
-                          <div className="h-6 w-24 bg-slate-100 rounded-lg" />
-                          <div className="h-6 w-14 bg-slate-100 rounded-lg" />
+                          <div className="h-6 w-24 bg-slate-800 rounded-lg" />
+                          <div className="h-6 w-14 bg-slate-800 rounded-lg" />
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : banners.length === 0 ? (
-                  <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80">
+                  <div className="py-12 text-center bg-slate-900 rounded-2xl border border-slate-800">
                     <ImageIcon className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-                    <p className="text-xs font-semibold text-slate-600">
+                    <p className="text-xs font-semibold text-slate-300">
                       Sin banners registrados
                     </p>
                   </div>
@@ -1548,7 +1548,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {banners.map((b, idx) => (
                       <div
                         key={b.id}
-                        className="bg-white border border-slate-200/80 rounded-2xl p-2.5 space-y-2.5"
+                        className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 space-y-2.5"
                       >
                         <div className="relative h-32 w-full rounded-xl overflow-hidden bg-slate-900 flex flex-col justify-between p-3">
                           <img
@@ -1595,13 +1595,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                         <div className="flex items-center justify-between gap-2 px-0.5">
                           <div className="flex items-center gap-1.5">
-                            <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden">
+                            <div className="flex items-center border border-slate-800 rounded-lg overflow-hidden">
                               <button
                                 type="button"
                                 disabled={idx === 0}
                                 onClick={() => handleMoveBanner(idx, -1)}
                                 aria-label="Subir orden"
-                                className="h-7 w-7 grid place-items-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                className="h-7 w-7 grid place-items-center text-slate-300 hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
                               >
                                 <ChevronUp className="w-3.5 h-3.5" />
                               </button>
@@ -1610,7 +1610,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 disabled={idx === banners.length - 1}
                                 onClick={() => handleMoveBanner(idx, 1)}
                                 aria-label="Bajar orden"
-                                className="h-7 w-7 grid place-items-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 border-l border-slate-200 cursor-pointer"
+                                className="h-7 w-7 grid place-items-center text-slate-300 hover:bg-slate-800 disabled:opacity-30 border-l border-slate-800 cursor-pointer"
                               >
                                 <ChevronDown className="w-3.5 h-3.5" />
                               </button>
@@ -1642,7 +1642,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 setBannerModalOpen(true);
                               }}
                               aria-label={`Editar ${b.title}`}
-                              className="h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 grid place-items-center cursor-pointer"
+                              className="h-8 w-8 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white grid place-items-center cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -1661,7 +1661,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 });
                               }}
                               aria-label={`Eliminar ${b.title}`}
-                              className="h-8 w-8 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center cursor-pointer"
+                              className="h-8 w-8 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 grid place-items-center cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1682,7 +1682,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === "guilds" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-white">
                 Gremios ({guilds.length})
               </h2>
               <button
@@ -1701,7 +1701,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   });
                   setGuildModalOpen(true);
                 }}
-                className="tap h-9 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                className="tap h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Nuevo</span>
@@ -1711,27 +1711,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {showSkeleton ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 animate-pulse" aria-busy="true">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="p-2.5 rounded-2xl bg-white border border-slate-200/80 space-y-2.5">
+                  <div key={i} className="p-2.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <div className="h-4 w-16 bg-slate-200 rounded" />
-                      <div className="h-3 w-6 bg-slate-100 rounded" />
+                      <div className="h-4 w-16 bg-slate-800 rounded" />
+                      <div className="h-3 w-6 bg-slate-800 rounded" />
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-slate-200 shrink-0" />
+                      <div className="w-8 h-8 rounded-lg bg-slate-800 shrink-0" />
                       <div className="flex-1 space-y-1.5">
-                        <div className="h-3 w-3/4 bg-slate-200 rounded" />
-                        <div className="h-2.5 w-1/2 bg-slate-100 rounded" />
+                        <div className="h-3 w-3/4 bg-slate-800 rounded" />
+                        <div className="h-2.5 w-1/2 bg-slate-800 rounded" />
                       </div>
                     </div>
-                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between">
-                      <div className="h-3 w-12 bg-slate-100 rounded" />
-                      <div className="h-5 w-12 bg-slate-100 rounded" />
+                    <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between">
+                      <div className="h-3 w-12 bg-slate-800 rounded" />
+                      <div className="h-5 w-12 bg-slate-800 rounded" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : guilds.length === 0 ? (
-              <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/80 text-xs text-slate-500">
+              <div className="py-12 text-center bg-slate-900 rounded-2xl border border-slate-800 text-xs text-slate-400">
                 Sin gremios registrados
               </div>
             ) : (
@@ -1739,14 +1739,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {guilds.map((g) => (
                   <div
                     key={g.id}
-                    className="p-2.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between gap-2"
+                    className="p-2.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2"
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md truncate">
+                        <span className="font-mono text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded-md truncate">
                           {g.code}
                         </span>
-                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 shrink-0 tabular-nums">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 shrink-0 tabular-nums">
                           #{g.ranking_position}
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
@@ -1760,26 +1760,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <img
                             src={cleanImg(g.image_url)}
                             alt={g.name}
-                            className="w-8 h-8 rounded-lg object-cover shrink-0 bg-slate-100"
+                            className="w-8 h-8 rounded-lg object-cover shrink-0 bg-slate-800"
                           />
                         ) : (
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-400 grid place-items-center shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 grid place-items-center shrink-0">
                             <Award className="w-4 h-4" />
                           </div>
                         )}
                         <div className="min-w-0">
-                          <h3 className="text-xs font-bold text-slate-900 line-clamp-1">
+                          <h3 className="text-xs font-bold text-white line-clamp-1">
                             {g.name}
                           </h3>
-                          <p className="text-[11px] text-slate-500 truncate">
+                          <p className="text-[11px] text-slate-400 truncate">
                             {g.city}
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1">
-                      <span className="text-[11px] text-slate-500 tabular-nums truncate flex items-center gap-1">
+                    <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between gap-1">
+                      <span className="text-[11px] text-slate-400 tabular-nums truncate flex items-center gap-1">
                         <span>{g.member_count}</span>
                         <span>·</span>
                         <Star className="w-2.5 h-2.5 text-slate-400 fill-slate-400 shrink-0" />
@@ -1793,7 +1793,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             setGuildModalOpen(true);
                           }}
                           aria-label={`Editar ${g.name}`}
-                          className="h-7 w-7 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 grid place-items-center cursor-pointer"
+                          className="h-7 w-7 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white grid place-items-center cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -1812,7 +1812,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             });
                           }}
                           aria-label={`Eliminar ${g.name}`}
-                          className="h-7 w-7 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center cursor-pointer"
+                          className="h-7 w-7 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 grid place-items-center cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1831,15 +1831,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {currentConfigTab === "modules" && (
           showSkeleton ? (
             <div className="space-y-3.5 animate-pulse" aria-busy="true">
-              <div className="h-16 rounded-2xl bg-white border border-slate-200/80" />
-              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+              <div className="h-16 rounded-2xl bg-slate-900 border border-slate-800" />
+              <div className="bg-slate-900 rounded-2xl border border-slate-800 divide-y divide-slate-800">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="px-3.5 py-3 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-slate-100" />
-                      <div className="h-3 w-28 bg-slate-200 rounded" />
+                      <div className="w-8 h-8 rounded-lg bg-slate-800" />
+                      <div className="h-3 w-28 bg-slate-800 rounded" />
                     </div>
-                    <div className="h-6 w-10 rounded-full bg-slate-100" />
+                    <div className="h-6 w-10 rounded-full bg-slate-800" />
                   </div>
                 ))}
               </div>
@@ -1847,7 +1847,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ) : (
           <div className="space-y-3.5">
             {/* Estado general */}
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 space-y-3">
+            <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
@@ -1856,10 +1856,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }`}
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-white">
                       Estado del sistema
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-400">
                       {settings.app_active ? "En línea" : "Mantenimiento"}
                     </p>
                   </div>
@@ -1870,7 +1870,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={onExitToMaintenance}
-                      className="tap px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                      className="tap px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
                     >
                       Ver vista
                     </button>
@@ -1884,8 +1884,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }}
                     className={`tap px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border cursor-pointer ${
                       settings.app_active
-                        ? "bg-white border-rose-200 text-rose-600 hover:bg-rose-50"
-                        : "bg-slate-900 border-slate-900 text-white hover:bg-black"
+                        ? "bg-slate-900 border-rose-500/30 text-rose-400 hover:bg-rose-500/15"
+                        : "bg-emerald-500 border-emerald-500 text-slate-950 hover:bg-emerald-400"
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" />
@@ -1895,7 +1895,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {!settings.app_active && (
-                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                <div className="pt-3 border-t border-slate-800 flex items-center gap-2">
                   <input
                     type="text"
                     value={settings.maintenance_message}
@@ -1917,7 +1917,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           "La plataforma se encuentra en mantenimiento."
                       )
                     }
-                    className="tap h-9 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                    className="tap h-9 px-3 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer"
                   >
                     Guardar
                   </button>
@@ -1927,10 +1927,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Servicios principales */}
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-slate-500 px-1">
+              <p className="text-xs font-semibold text-slate-400 px-1">
                 Servicios
               </p>
-              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+              <div className="bg-slate-900 rounded-2xl border border-slate-800 divide-y divide-slate-800">
                 {[
                   { key: "motocarro_module_enabled" as keyof SystemSettings, name: "Motocarros", icon: Bike },
                   { key: "food_module_enabled" as keyof SystemSettings, name: "Comidas", icon: UtensilsCrossed },
@@ -1945,10 +1945,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       className="px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 grid place-items-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 grid place-items-center shrink-0">
                           <Icon className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-semibold text-slate-900 truncate">
+                        <span className="text-xs font-semibold text-white truncate">
                           {item.name}
                         </span>
                       </div>
@@ -1965,10 +1965,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Módulos del menú */}
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-slate-500 px-1">
+              <p className="text-xs font-semibold text-slate-400 px-1">
                 Opciones de la app
               </p>
-              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+              <div className="bg-slate-900 rounded-2xl border border-slate-800 divide-y divide-slate-800">
                 {[
                   { key: "points_module_enabled" as keyof SystemSettings, name: "Puntos", icon: Award },
                   { key: "trips_module_enabled" as keyof SystemSettings, name: "Viajes", icon: History },
@@ -1988,10 +1988,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       className="px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 grid place-items-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 grid place-items-center shrink-0">
                           <Icon className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-semibold text-slate-900 truncate">
+                        <span className="text-xs font-semibold text-white truncate">
                           {item.name}
                         </span>
                       </div>
@@ -2007,12 +2007,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Soporte WhatsApp */}
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 grid place-items-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 grid place-items-center shrink-0">
                   <Phone className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-semibold text-slate-900">
+                <span className="text-xs font-semibold text-white">
                   WhatsApp soporte
                 </span>
               </div>
@@ -2034,7 +2034,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() =>
                     handleToggleSetting("support_phone", settings.support_phone)
                   }
-                  className="tap h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold shrink-0 cursor-pointer"
+                  className="tap h-9 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer"
                 >
                   Guardar
                 </button>
@@ -2074,19 +2074,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           return (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/80 space-y-3.5">
+              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 grid place-items-center shrink-0">
                       <DollarSign className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-sm font-bold text-slate-900">
+                      <h2 className="text-sm font-bold text-white">
                         Tarifas de entrega / envíos
                       </h2>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-400">
                         Activa ahora:{" "}
-                        <strong className="text-emerald-600">
+                        <strong className="text-emerald-400">
                           {activeFee.label} ·{" "}
                           {activeFee.amount === 0
                             ? "Gratis"
@@ -2104,7 +2104,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         "Tarifas guardadas en tiempo real"
                       )
                     }
-                    className="tap h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer shrink-0"
+                    className="tap h-8 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer shrink-0"
                   >
                     Guardar tarifas
                   </button>
@@ -2119,8 +2119,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         key={cat.id}
                         className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
                           isActive
-                            ? "bg-emerald-50/70 border-emerald-400"
-                            : "bg-slate-50/70 border-slate-200/80"
+                            ? "bg-emerald-500/15 border-emerald-400"
+                            : "bg-slate-950/70 border-slate-800"
                         }`}
                       >
                         <button
@@ -2138,14 +2138,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 transition-colors ${
                               isActive
                                 ? "bg-emerald-500 border-emerald-500 text-white"
-                                : "bg-white border-slate-300 text-transparent"
+                                : "bg-slate-900 border-slate-700 text-transparent"
                             }`}
                           >
                             <Check className="w-3 h-3" />
                           </span>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-bold text-slate-900 truncate">
+                              <span className="text-xs font-bold text-white truncate">
                                 {cat.label}
                               </span>
                               {isActive && (
@@ -2155,7 +2155,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               )}
                             </div>
                             {cat.description && (
-                              <p className="text-[10px] text-slate-500 truncate">
+                              <p className="text-[10px] text-slate-400 truncate">
                                 {cat.description}
                               </p>
                             )}
@@ -2179,7 +2179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 delivery_fee_categories: nextList,
                               }));
                             }}
-                            className="w-22 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-900 tabular-nums outline-none focus:border-emerald-500"
+                            className="w-22 h-8 px-2 rounded-lg border border-slate-800 bg-slate-900 text-xs font-bold text-white tabular-nums outline-none focus:border-emerald-500"
                             aria-label={`Precio de ${cat.label}`}
                           />
                           {feeCategories.length > 1 && (
@@ -2197,7 +2197,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   `Categoría "${cat.label}" eliminada`
                                 );
                               }}
-                              className="tap p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="tap p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                               title="Eliminar tarifa"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2210,7 +2210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Agregar nueva categoría de tarifa */}
-                <div className="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+                <div className="pt-2.5 border-t border-slate-800 flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     value={newFeeLabel}
@@ -2277,9 +2277,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {currentConfigTab === "promos_points" && (
           <div className="space-y-4">
             {/* Reglas de puntos */}
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 space-y-3">
+            <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold text-slate-900">
+                <h2 className="text-xs font-bold text-white">
                   Parámetros de puntos
                 </h2>
                 <button
@@ -2292,7 +2292,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     });
                     showToast("Puntos actualizados");
                   }}
-                  className="tap h-8 px-3 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
+                  className="tap h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
                 >
                   Guardar
                 </button>
@@ -2300,7 +2300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1 truncate">
+                  <label className="block text-[11px] text-slate-400 mb-1 truncate">
                     Pts / $1.000
                   </label>
                   <input
@@ -2316,7 +2316,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1 truncate">
+                  <label className="block text-[11px] text-slate-400 mb-1 truncate">
                     Valor punto ($)
                   </label>
                   <input
@@ -2332,7 +2332,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1 truncate">
+                  <label className="block text-[11px] text-slate-400 mb-1 truncate">
                     Mínimo canje
                   </label>
                   <input
@@ -2353,7 +2353,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Tiquetes */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-sm font-bold text-white">
                   Tiquetes ({promotions.length})
                 </h2>
                 <button
@@ -2369,7 +2369,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     });
                     setPromoModalOpen(true);
                   }}
-                  className="tap h-9 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="tap h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Nuevo</span>
@@ -2379,18 +2379,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {showSkeleton ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 animate-pulse" aria-busy="true">
                   {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="p-3 rounded-2xl bg-white border border-slate-200/80 space-y-2.5">
-                      <div className="h-4 w-20 bg-slate-200 rounded" />
-                      <div className="h-3 w-3/4 bg-slate-100 rounded" />
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                        <div className="h-3 w-10 bg-slate-200 rounded" />
-                        <div className="h-5 w-12 bg-slate-100 rounded" />
+                    <div key={i} className="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+                      <div className="h-4 w-20 bg-slate-800 rounded" />
+                      <div className="h-3 w-3/4 bg-slate-800 rounded" />
+                      <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
+                        <div className="h-3 w-10 bg-slate-800 rounded" />
+                        <div className="h-5 w-12 bg-slate-800 rounded" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : promotions.length === 0 ? (
-                <div className="py-10 text-center bg-white rounded-2xl border border-slate-200/80 text-xs text-slate-500">
+                <div className="py-10 text-center bg-slate-900 rounded-2xl border border-slate-800 text-xs text-slate-400">
                   Sin tiquetes registrados
                 </div>
               ) : (
@@ -2398,11 +2398,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {promotions.map((p) => (
                     <div
                       key={p.id}
-                      className="p-3 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between gap-2.5"
+                      className="p-3 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md truncate">
+                          <span className="font-mono text-[11px] font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md truncate">
                             {p.code}
                           </span>
                           <span className="text-[10px] text-slate-400 shrink-0">
@@ -2413,18 +2413,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               : "Comidas"}
                           </span>
                         </div>
-                        <h3 className="text-xs font-bold text-slate-900 line-clamp-1">
+                        <h3 className="text-xs font-bold text-white line-clamp-1">
                           {p.title}
                         </h3>
                         {p.description && (
-                          <p className="text-[11px] text-slate-500 line-clamp-2">
+                          <p className="text-[11px] text-slate-400 line-clamp-2">
                             {p.description}
                           </p>
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-slate-900 tabular-nums">
+                      <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-white tabular-nums">
                           {p.discount_percent
                             ? `${p.discount_percent}%`
                             : `$${(p.discount_amount || 0).toLocaleString("es-CO")}`}
@@ -2437,7 +2437,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               setPromoModalOpen(true);
                             }}
                             aria-label={`Editar ${p.code}`}
-                            className="h-7 w-7 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 grid place-items-center cursor-pointer"
+                            className="h-7 w-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white grid place-items-center cursor-pointer"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -2456,7 +2456,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               });
                             }}
                             aria-label={`Eliminar ${p.code}`}
-                            className="h-7 w-7 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 grid place-items-center cursor-pointer"
+                            className="h-7 w-7 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 grid place-items-center cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2478,20 +2478,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-3.5 animate-pulse" aria-busy="true">
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="bg-white p-3 rounded-2xl border border-slate-200/80 space-y-2">
-                    <div className="h-5 w-8 bg-slate-200 rounded" />
-                    <div className="h-2.5 w-14 bg-slate-100 rounded" />
+                  <div key={i} className="bg-slate-900 p-3 rounded-2xl border border-slate-800 space-y-2">
+                    <div className="h-5 w-8 bg-slate-800 rounded" />
+                    <div className="h-2.5 w-14 bg-slate-800 rounded" />
                   </div>
                 ))}
               </div>
-              <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+              <div className="bg-slate-900 rounded-2xl border border-slate-800 divide-y divide-slate-800">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div key={i} className="p-3 flex items-center justify-between gap-3">
                     <div className="space-y-1.5 flex-1">
-                      <div className="h-3 w-32 bg-slate-200 rounded" />
-                      <div className="h-2.5 w-48 bg-slate-100 rounded" />
+                      <div className="h-3 w-32 bg-slate-800 rounded" />
+                      <div className="h-2.5 w-48 bg-slate-800 rounded" />
                     </div>
-                    <div className="h-6 w-20 bg-slate-100 rounded-lg" />
+                    <div className="h-6 w-20 bg-slate-800 rounded-lg" />
                   </div>
                 ))}
               </div>
@@ -2510,12 +2510,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="bg-white p-3 rounded-2xl border border-slate-200/80"
+                    className="bg-slate-900 p-3 rounded-2xl border border-slate-800"
                   >
-                    <p className="text-base font-bold text-slate-900 tabular-nums">
+                    <p className="text-base font-bold text-white tabular-nums">
                       {stat.value}
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
                       {stat.label}
                     </p>
                   </div>
@@ -2524,9 +2524,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             )}
 
             {/* Reporte de códigos de pedidos en tiempo real */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-              <div className="p-3 border-b border-slate-100 flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold text-slate-900">
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
+              <div className="p-3 border-b border-slate-800 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold text-white">
                   Reporte de Órdenes y Códigos ({orderReports.length})
                 </h2>
                 <span className="text-[11px] text-slate-400">Tiempo real</span>
@@ -2536,7 +2536,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   No hay órdenes registradas aún.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                <div className="divide-y divide-slate-800 max-h-72 overflow-y-auto">
                   {orderReports.map((ord) => (
                     <div
                       key={ord.id}
@@ -2544,22 +2544,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                             #{ord.trackingCode}
                           </span>
-                          <span className="font-semibold text-slate-800 truncate">
+                          <span className="font-semibold text-slate-100 truncate">
                             {ord.pickup_address || ord.order_type}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
                           {ord.description || "Sin descripción"}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="font-bold text-slate-900 tabular-nums">
+                        <p className="font-bold text-white tabular-nums">
                           ${ord.amount.toLocaleString("es-CO")}
                         </p>
-                        <span className="text-[10px] font-semibold uppercase text-slate-500">
+                        <span className="text-[10px] font-semibold uppercase text-slate-400">
                           {ord.status}
                         </span>
                       </div>
@@ -2569,9 +2569,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-              <div className="p-3 border-b border-slate-100 flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold text-slate-900 shrink-0">
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
+              <div className="p-3 border-b border-slate-800 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold text-white shrink-0">
                   Personas ({usersList.length})
                 </h2>
                 <div className="relative flex-1 max-w-xs">
@@ -2581,12 +2581,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buscar persona..."
-                    className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900"
+                    className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-800">
                 {usersList
                   .filter((u) => {
                     const q = searchQuery.trim().toLowerCase();
@@ -2603,10 +2603,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
+                        <p className="text-xs font-bold text-white truncate">
                           {u.full_name || "Sin nombre"}
                         </p>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-[11px] text-slate-400 truncate">
                           {[u.email, u.phone, u.vehicle_plate, u.guild_code]
                             .filter(Boolean)
                             .join(" · ") || "—"}
@@ -2626,7 +2626,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             );
                             showToast("Rol actualizado");
                           }}
-                          className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 focus:outline-none"
+                          className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-100 focus:outline-none"
                         >
                           <option value="cliente">Cliente</option>
                           <option value="conductor_motocarro">Motocarro</option>
@@ -2665,7 +2665,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {currentConfigTab === "database" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-white">
                 Supabase ({healthyTables}/{dbHealth.length})
               </h2>
               <button
@@ -2675,25 +2675,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setDbHealth(health);
                   showToast("Verificado");
                 }}
-                className="tap h-8 px-3 rounded-lg bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="tap h-8 px-3 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-950 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Verificar</span>
               </button>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100">
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 divide-y divide-slate-800">
               {showSkeleton ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="px-3.5 py-3 flex items-center justify-between gap-3 animate-pulse">
                     <div className="flex items-start gap-2.5 flex-1">
-                      <div className="w-2 h-2 rounded-full bg-slate-200 mt-1.5 shrink-0" />
+                      <div className="w-2 h-2 rounded-full bg-slate-800 mt-1.5 shrink-0" />
                       <div className="space-y-1.5 flex-1">
-                        <div className="h-3 w-28 bg-slate-200 rounded" />
-                        <div className="h-2.5 w-48 bg-slate-100 rounded" />
+                        <div className="h-3 w-28 bg-slate-800 rounded" />
+                        <div className="h-2.5 w-48 bg-slate-800 rounded" />
                       </div>
                     </div>
-                    <div className="h-3 w-8 bg-slate-100 rounded" />
+                    <div className="h-3 w-8 bg-slate-800 rounded" />
                   </div>
                 ))
               ) : dbHealth.map((t) => (
@@ -2708,27 +2708,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }`}
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">
+                      <p className="text-xs font-bold text-white truncate">
                         {t.label}
                       </p>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">
+                      <p className="text-[11px] text-slate-400 line-clamp-1">
                         {t.details}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 tabular-nums shrink-0">
+                  <span className="text-xs font-semibold text-slate-300 tabular-nums shrink-0">
                     {t.recordsCount !== undefined ? `${t.recordsCount}` : "Error"}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900">
+                <p className="text-xs font-bold text-white">
                   Reparar autenticación
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-400">
                   Copia el script de mantenimiento para acceso y teléfonos
                 </p>
               </div>
@@ -2742,7 +2742,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   navigator.clipboard.writeText(sql);
                   showToast("SQL copiado");
                 }}
-                className="tap h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="tap h-8 px-3 rounded-lg bg-slate-800 hover:bg-slate-800 text-slate-100 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copiar</span>
@@ -2760,19 +2760,19 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         onClose={() => setProfileModalOpen(false)}
         title="Cuenta"
       >
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="h-11 w-11 rounded-full bg-slate-900 text-white grid place-items-center shrink-0">
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 flex items-center gap-3">
+          <div className="h-11 w-11 rounded-full bg-slate-900 border border-slate-800 text-white grid place-items-center shrink-0">
             <User className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-900 truncate">
+            <p className="text-sm font-bold text-white truncate">
               {profile?.full_name || "Administrador"}
             </p>
-            <p className="text-xs text-slate-500 truncate">
+            <p className="text-xs text-slate-400 truncate">
               {user?.email || profile?.email || "—"}
             </p>
           </div>
-          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600 shrink-0">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-300 shrink-0">
             <span
               className={`w-2 h-2 rounded-full ${
                 settings.app_active ? "bg-emerald-500" : "bg-rose-500"
@@ -2783,9 +2783,9 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         </div>
 
         {/* Cambiar nombre y correo */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-            <Mail className="w-4 h-4 text-slate-500" />
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-white">
+            <Mail className="w-4 h-4 text-slate-400" />
             <span>Datos de la cuenta</span>
           </div>
 
@@ -2859,7 +2859,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   setIsUpdatingAccount(false);
                 }
               }}
-              className="tap h-9 px-4 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="tap h-9 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {isUpdatingAccount ? "Guardando..." : "Guardar datos"}
             </button>
@@ -2867,9 +2867,9 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         </div>
 
         {/* Cambiar contraseña */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-            <KeyRound className="w-4 h-4 text-slate-500" />
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-white">
+            <KeyRound className="w-4 h-4 text-slate-400" />
             <span>Cambiar contraseña</span>
           </div>
           <div className="flex items-center gap-2">
@@ -2900,7 +2900,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   showToast("Contraseña actualizada");
                 }
               }}
-              className="tap h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+              className="tap h-9 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
             >
               {isUpdatingPassword ? "..." : "Guardar"}
             </button>
@@ -2908,14 +2908,14 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         </div>
 
         {/* Cerrar sesión */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
           <button
             type="button"
             onClick={async () => {
               setProfileModalOpen(false);
               await signOut();
             }}
-            className="w-full px-4 py-3.5 flex items-center justify-center gap-2 text-xs font-semibold text-rose-600 hover:bg-rose-50/60 cursor-pointer"
+            className="w-full px-4 py-3.5 flex items-center justify-center gap-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Cerrar sesión</span>
@@ -2935,7 +2935,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
             <button
               type="button"
               onClick={() => setGuildModalOpen(false)}
-              className="tap px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
             >
               Cancelar
             </button>
@@ -2959,7 +2959,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 setGuildModalOpen(false);
                 showToast("Gremio guardado");
               }}
-              className="tap px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
             >
               Guardar
             </button>
@@ -2967,17 +2967,17 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         }
       >
         {editingGuild && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+          <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
             {/* Foto del gremio */}
-            <div className="flex items-center gap-3 pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-3 pb-2 border-b border-slate-800">
               {editingGuild.image_url ? (
                 <img
                   src={cleanImg(editingGuild.image_url)}
                   alt={editingGuild.name || "Gremio"}
-                  className="w-16 h-16 rounded-2xl object-cover bg-slate-100 border border-slate-200 shrink-0"
+                  className="w-16 h-16 rounded-2xl object-cover bg-slate-800 border border-slate-800 shrink-0"
                 />
               ) : (
-                <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 grid place-items-center shrink-0">
+                <div className="w-16 h-16 rounded-2xl bg-slate-800 text-slate-400 grid place-items-center shrink-0">
                   <Award className="w-6 h-6" />
                 </div>
               )}
@@ -2997,7 +2997,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   type="button"
                   disabled={uploadingFolder === "guilds"}
                   onClick={() => guildFileInputRef.current?.click()}
-                  className="tap h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="tap h-9 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>
@@ -3120,8 +3120,8 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <span className="text-xs font-semibold text-slate-700">Activo</span>
+            <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+              <span className="text-xs font-semibold text-slate-200">Activo</span>
               <ToggleSwitch
                 checked={editingGuild.is_active ?? true}
                 onChange={(next) =>
@@ -3146,7 +3146,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
             <button
               type="button"
               onClick={() => setBannerModalOpen(false)}
-              className="tap px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
             >
               Cancelar
             </button>
@@ -3166,7 +3166,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 setBannerModalOpen(false);
                 showToast("Banner guardado");
               }}
-              className="tap px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
             >
               Guardar
             </button>
@@ -3208,7 +3208,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
               {/* Imagen (solo subir archivo, sin URL manual) */}
               <div className="space-y-1.5">
                 <label className={LABEL_CLASS}>Imagen del banner</label>
@@ -3227,7 +3227,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   type="button"
                   disabled={uploadingFolder === "banners"}
                   onClick={() => bannerFileInputRef.current?.click()}
-                  className="tap w-full h-10 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="tap w-full h-10 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />
                   <span>
@@ -3340,7 +3340,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                           }))
                         }
                         title={c.label}
-                        className={`w-7 h-7 rounded-full border border-slate-200 grid place-items-center cursor-pointer ${
+                        className={`w-7 h-7 rounded-full border border-slate-800 grid place-items-center cursor-pointer ${
                           selected ? "ring-2 ring-slate-900 ring-offset-2" : ""
                         }`}
                         style={{ backgroundColor: c.hex }}
@@ -3349,7 +3349,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                           <Check
                             className={`w-3.5 h-3.5 ${
                               c.hex === "#FFFFFF" || c.hex === "#F59E0B"
-                                ? "text-slate-900"
+                                ? "text-white"
                                 : "text-white"
                             }`}
                           />
@@ -3360,8 +3360,8 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <span className="text-xs font-semibold text-slate-700">Activo</span>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                <span className="text-xs font-semibold text-slate-200">Activo</span>
                 <ToggleSwitch
                   checked={editingBanner.is_active ?? true}
                   onChange={(next) =>
@@ -3403,7 +3403,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 });
               }}
               aria-label="Eliminar restaurante"
-              className="h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 grid place-items-center cursor-pointer"
+              className="h-9 w-9 rounded-full bg-rose-500/15 hover:bg-rose-500/20 text-rose-400 grid place-items-center cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -3414,7 +3414,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
             <button
               type="button"
               onClick={() => setRestaurantModalOpen(false)}
-              className="tap px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
             >
               Cancelar
             </button>
@@ -3455,7 +3455,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 setRestaurantModalOpen(false);
                 showToast("Restaurante guardado");
               }}
-              className="tap px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
             >
               Guardar
             </button>
@@ -3464,7 +3464,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
       >
         {editingRestaurant && (
           <>
-            <div className="relative h-40 w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80">
+            <div className="relative h-40 w-full rounded-2xl overflow-hidden bg-slate-800 border border-slate-800">
               <img
                 src={cleanImg(editingRestaurant.image_url)}
                 alt={editingRestaurant.name || "Portada"}
@@ -3475,7 +3475,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
               />
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
               <div className="space-y-1.5">
                 <label className={LABEL_CLASS}>Foto del restaurante</label>
                 <input
@@ -3495,7 +3495,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   type="button"
                   disabled={uploadingFolder === "restaurants"}
                   onClick={() => restaurantFileInputRef.current?.click()}
-                  className="tap w-full h-10 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="tap w-full h-10 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />
                   <span>
@@ -3562,7 +3562,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                           }))
                         }
                         title={c.label}
-                        className={`w-7 h-7 rounded-full border border-slate-200 grid place-items-center cursor-pointer ${
+                        className={`w-7 h-7 rounded-full border border-slate-800 grid place-items-center cursor-pointer ${
                           selected ? "ring-2 ring-slate-900 ring-offset-2" : ""
                         }`}
                         style={{ backgroundColor: c.hex }}
@@ -3590,7 +3590,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
             <button
               type="button"
               onClick={() => setProductModalOpen(false)}
-              className="tap px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
             >
               Cancelar
             </button>
@@ -3617,7 +3617,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 setProductModalOpen(false);
                 showToast("Plato guardado");
               }}
-              className="tap px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
             >
               Guardar
             </button>
@@ -3626,7 +3626,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
       >
         {editingProduct && (
           <>
-            <div className="relative h-36 w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80">
+            <div className="relative h-36 w-full rounded-2xl overflow-hidden bg-slate-800 border border-slate-800">
               <img
                 src={cleanImg(editingProduct.image_url)}
                 alt={editingProduct.name || "Plato"}
@@ -3637,7 +3637,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
               />
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
               <div>
                 <label className={LABEL_CLASS}>Nombre</label>
                 <input
@@ -3724,7 +3724,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   type="button"
                   disabled={uploadingFolder === "products"}
                   onClick={() => productFileInputRef.current?.click()}
-                  className="tap w-full h-10 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="tap w-full h-10 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />
                   <span>
@@ -3738,10 +3738,10 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 </p>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-slate-100">
+              <div className="space-y-3 pt-2 border-t border-slate-800">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800">
+                    <p className="text-xs font-semibold text-slate-100">
                       Más vendido
                     </p>
                     <p className="text-[11px] text-slate-400 tabular-nums">
@@ -3759,7 +3759,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800">
+                    <p className="text-xs font-semibold text-slate-100">
                       Tendencia
                     </p>
                     <p className="text-[11px] text-slate-400 tabular-nums">
@@ -3788,7 +3788,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         onClose={() => setCategoryModalOpen(false)}
         title="Categorías"
       >
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3">
           <label className={LABEL_CLASS}>Nueva categoría</label>
           <div className="flex items-center gap-2">
             <input
@@ -3821,16 +3821,16 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 setIsSavingCategory(false);
                 showToast("Categoría agregada");
               }}
-              className="tap h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white text-xs font-semibold shrink-0 cursor-pointer"
+              className="tap h-9 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer"
             >
               Agregar
             </button>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-900">
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <span className="text-xs font-bold text-white">
               Activas ({categories.length})
             </span>
             <button
@@ -3847,13 +3847,13 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   },
                 });
               }}
-              className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+              className="text-xs text-slate-400 hover:text-white cursor-pointer"
             >
               Restablecer
             </button>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-800">
             {categories.map((c) => {
               const count = restaurants.filter((r) => r.category === c.id).length;
               const isEditing = editingCategoryId === c.id;
@@ -3910,7 +3910,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                           setEditingCategoryLabel("");
                         }}
                         aria-label="Cancelar edición"
-                        className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 grid place-items-center shrink-0 cursor-pointer"
+                        className="h-8 w-8 rounded-lg bg-slate-800 hover:bg-slate-800 text-slate-300 grid place-items-center shrink-0 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -3918,7 +3918,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                   ) : (
                     <>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900 truncate">
+                        <p className="text-xs font-semibold text-white truncate">
                           {c.label}
                         </p>
                         <p className="text-[11px] text-slate-400 tabular-nums">
@@ -3933,7 +3933,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                             setEditingCategoryLabel(c.label);
                           }}
                           aria-label={`Editar ${c.label}`}
-                          className="h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 grid place-items-center cursor-pointer"
+                          className="h-8 w-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white grid place-items-center cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -3969,7 +3969,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                           className={`h-8 w-8 rounded-lg grid place-items-center ${
                             hasLocals
                               ? "text-slate-300 cursor-not-allowed opacity-60"
-                              : "hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              : "hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 cursor-pointer"
                           }`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -3996,7 +3996,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
             <button
               type="button"
               onClick={() => setPromoModalOpen(false)}
-              className="tap px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
             >
               Cancelar
             </button>
@@ -4020,7 +4020,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
                 setPromoModalOpen(false);
                 showToast("Tiquete guardado");
               }}
-              className="tap px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
+              className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
             >
               Guardar
             </button>
@@ -4028,7 +4028,7 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
         }
       >
         {editingPromo && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+          <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
             <div>
               <label className={LABEL_CLASS}>Código</label>
               <input
@@ -4110,8 +4110,8 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <span className="text-xs font-semibold text-slate-700">Activo</span>
+            <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+              <span className="text-xs font-semibold text-slate-200">Activo</span>
               <ToggleSwitch
                 checked={editingPromo.is_active ?? true}
                 onChange={(next) =>
@@ -4214,7 +4214,7 @@ const AdminBottomNavBar: React.FC<AdminBottomNavBarProps> = React.memo(({ active
       }}
       className="fixed bottom-6 left-1/2 z-50 select-none pointer-events-auto"
     >
-      <div className="w-[350px] max-w-[calc(100vw-32px)] bg-white/95 backdrop-blur-md border border-slate-200/70 shadow-2xl shadow-black/10 rounded-full px-2 py-1.5">
+      <div className="w-[350px] max-w-[calc(100vw-32px)] bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl shadow-black/10 rounded-full px-2 py-1.5">
         <div className="relative w-full">
           {/* Capa base: Botones interactivos con íconos y texto en gris */}
           <div className="relative z-10 grid w-full items-center" style={gridColsStyle}>
@@ -4233,7 +4233,7 @@ const AdminBottomNavBar: React.FC<AdminBottomNavBarProps> = React.memo(({ active
                     }
                   }}
                   onClick={() => handleSelect(item.id)}
-                  className="group relative h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer text-slate-500 hover:text-slate-900 focus:outline-none"
+                  className="group relative h-[52px] min-w-0 flex flex-col items-center justify-center rounded-full bg-transparent cursor-pointer text-slate-400 hover:text-white focus:outline-none"
                 >
                   <div className="flex items-center justify-center shrink-0 pointer-events-none mb-0.5">
                     <Icon className="w-5 h-5 shrink-0 stroke-[1.8]" />
@@ -4261,7 +4261,7 @@ const AdminBottomNavBar: React.FC<AdminBottomNavBarProps> = React.memo(({ active
               ...gridColsStyle,
               willChange: "clip-path",
             }}
-            className="pointer-events-none absolute inset-0 z-20 grid w-full items-center bg-black text-white shadow-sm"
+            className="pointer-events-none absolute inset-0 z-20 grid w-full items-center bg-white text-slate-950 shadow-sm"
           >
             {ADMIN_NAV_ITEMS.map((item) => {
               const Icon = item.icon;

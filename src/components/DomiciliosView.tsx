@@ -1496,7 +1496,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                       onViewOrderTracking();
                     }
                   }}
-                  className="tap shrink-0 h-9 px-3.5 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer bg-black hover:bg-slate-900 text-white"
+                  className="tap shrink-0 h-9 px-3.5 rounded-xl font-black text-xs shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-slate-950"
                 >
                   <span>Ver seguimiento</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1908,7 +1908,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                   type="button"
                   onClick={handleLoadMoreRestaurants}
                   disabled={isLoadingMoreRestaurants}
-                  className="tap px-6 py-2.5 rounded-2xl bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-black text-xs shadow-md transition-all cursor-pointer"
+                  className="tap px-6 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md transition-all cursor-pointer"
                 >
                   {isLoadingMoreRestaurants
                     ? 'Cargando más locales...'

@@ -13,7 +13,7 @@ export const LocationPermissionModal: React.FC<LocationPermissionModalProps> = (
   isOpen,
   onClose,
   onRetry,
-  isDarkMode = false,
+  isDarkMode = true,
 }) => {
   return (
     <AnimatePresence>

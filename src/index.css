@@ -9,6 +9,19 @@
   --color-brand-500: #10b981;
   --color-brand-600: #059669;
   --color-brand-700: #047857;
+
+  /* Paleta oscura neutral mate (carbón / grafito sin tinte azul) */
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525b;
+  --color-slate-700: #323238;
+  --color-slate-800: #212125;
+  --color-slate-900: #151518;
+  --color-slate-950: #0c0c0e;
 }
 
 html, body {
@@ -29,12 +42,11 @@ input, textarea {
   -webkit-user-select: text;
 }
 
+html, body,
 html.dark, html.dark body {
-  background: #0f172a;
-}
-
-html:not(.dark), html:not(.dark) body {
-  background: #f8fafc;
+  background: #0c0c0e;
+  color: #f4f4f5;
+  color-scheme: dark;
 }
 
 #root {

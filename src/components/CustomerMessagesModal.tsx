@@ -75,7 +75,7 @@ const isUUID = (str: string) =>
 export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React.memo(({
   isOpen,
   onClose,
-  isDarkMode = false,
+  isDarkMode = true,
   activeRideDriver,
   showToast,
 }) => {
@@ -834,7 +834,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                           className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs shrink-0">
+                        <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 text-emerald-400 grid place-items-center font-bold text-xs shrink-0">
                           {selectedConversation.driverName.slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -1078,7 +1078,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                                   className="w-12 h-12 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
                                 />
                               ) : (
-                                <div className="w-12 h-12 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm shadow-2xs">
+                                <div className="w-12 h-12 rounded-full bg-slate-800 border border-slate-700 text-emerald-400 flex items-center justify-center font-bold text-sm shadow-2xs">
                                   {conv.driverName.slice(0, 2).toUpperCase()}
                                 </div>
                               )}
@@ -1194,7 +1194,7 @@ export const CustomerMessagesModal: React.FC<CustomerMessagesModalProps> = React
                                     className="w-11 h-11 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-2xs"
                                   />
                                 ) : (
-                                  <div className="w-11 h-11 rounded-full bg-slate-900 text-white grid place-items-center font-bold text-xs">
+                                  <div className="w-11 h-11 rounded-full bg-slate-800 border border-slate-700 text-emerald-400 grid place-items-center font-bold text-xs">
                                     {log.driverName.slice(0, 2).toUpperCase()}
                                   </div>
                                 )}

@@ -6,9 +6,6 @@ import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import {
   addLaJagua3DLayers,
-  LA_JAGUA_BEARING,
-  LA_JAGUA_PITCH,
-  setMap3DMode,
 } from "../../lib/laJaguaMapLayer";
 
 setWorkerUrl(workerUrl);
@@ -35,7 +32,7 @@ import { LocationPermissionModal } from "../../components/LocationPermissionModa
 import { TukTukIcon } from "../../components/TukTukIcon";
 import { FloatingStreakBadge } from "../../components/FloatingStreakBadge";
 import { recordTodayOrder, syncStreakFromOrders } from "../../lib/streakService";
-import { getSavedThemeIsDark, setSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
+import { applyAppTheme } from "../../lib/theme";
 import {
   MAX_REVIEW_WORDS,
   MAX_REVIEW_CHARS,
@@ -125,7 +122,6 @@ import {
 } from "./data/mockData";
 
 const MAP_STYLE_DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
-const MAP_STYLE_LIGHT = "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json";
 
 export function CustomerView() {
   const { user, profile, signOut, updateProfile } = useAuth();
@@ -226,18 +222,12 @@ export function CustomerView() {
     return {};
   });
   
-  // Modo claro por defecto siempre; modo oscuro únicamente si el usuario actual lo activó en su configuración
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => getSavedThemeIsDark(user?.id));
+  // Modo oscuro global permanente en toda la aplicación
+  const isDarkMode = true;
 
   useEffect(() => {
-    const savedForUser = getSavedThemeIsDark(user?.id);
-    setIsDarkMode(savedForUser);
-    applyAppTheme(savedForUser, user?.id);
-  }, [user?.id]);
-
-  useEffect(() => {
-    applyAppTheme(isDarkMode, user?.id);
-  }, [isDarkMode, user?.id]);
+    applyAppTheme(true);
+  }, []);
 
   // Ubicación del usuario: null por defecto (ninguna ubicación premarcada sin autorización del usuario)
   // Si el usuario la acepta, queda guardada permanentemente en localStorage
@@ -276,9 +266,6 @@ export function CustomerView() {
   const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
   const [rideStartTime, setRideStartTime] = useState<number | null>(null);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
-  // Siempre inicia en 2D al entrar a la aplicación (incluso si en una sesión anterior se activó 3D)
-  const [is3DMap, setIs3DMap] = useState(false);
-  const is3DMapRef = useRef(false);
   const [foodSearch, setFoodSearch] = useState<string>("");
 
   // Instancias de búsqueda difusa inteligente (Fuzzy search) con Fuse.js (solo indexa cuando hay búsqueda)
@@ -1139,7 +1126,7 @@ export function CustomerView() {
 
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<Map | null>(null);
-  const currentMapStyleRef = useRef<string>(isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT);
+  const currentMapStyleRef = useRef<string>(MAP_STYLE_DARK);
   const userMarkerRef = useRef<Marker | null>(null);
   const driverMarkerRef = useRef<Marker | null>(null);
   const foodCourierMarkerRef = useRef<Marker | null>(null);
@@ -2044,8 +2031,8 @@ export function CustomerView() {
       });
     }
 
-    // Capa catastral de La Jagua de Ibirico (respeta estado 2D/3D activo de la sesión, 2D por defecto al iniciar)
-    addLaJagua3DLayers(map, { isDark, is3D: is3DMapRef.current, beforeId: "route-casing" });
+    // Etiquetas mejoradas de lugares y comercios (sin vectores de viviendas/edificios)
+    addLaJagua3DLayers(map, { isDark: true, is3D: false, beforeId: "route-casing" });
 
     // 2. Capa de ruta del domicilio en camino
     if (!map.getSource("food-route")) {
@@ -2095,7 +2082,7 @@ export function CustomerView() {
     updateMapForMode(map, mode, confirmState, pendingFoodOrder, currentCoords);
   };
 
-  // Inicialización del Mapa (Carto Voyager en modo claro / Carto Dark Matter en modo oscuro)
+  // Inicialización del Mapa (Carto Dark Matter 2D con etiquetas claras de lugares)
   useEffect(() => {
     if (!mapContainer.current) return;
     if (mapInstance.current) {
@@ -2103,23 +2090,22 @@ export function CustomerView() {
       return;
     }
 
-    const initialStyle = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
-    currentMapStyleRef.current = initialStyle;
+    currentMapStyleRef.current = MAP_STYLE_DARK;
 
     const map = new Map({
       container: mapContainer.current,
-      style: initialStyle,
+      style: MAP_STYLE_DARK,
       center: userCoords || DEFAULT_ORIGIN,
       zoom: userCoords ? 16.5 : 15.5,
-      pitch: is3DMapRef.current ? LA_JAGUA_PITCH : 0,
-      maxPitch: 85,
-      bearing: is3DMapRef.current ? LA_JAGUA_BEARING : 0,
+      pitch: 0,
+      maxPitch: 0,
+      bearing: 0,
       attributionControl: false,
-      pitchWithRotate: true,
+      pitchWithRotate: false,
     });
 
     map.on("load", () => {
-      setupMapSourcesAndLayers(map, isDarkMode);
+      setupMapSourcesAndLayers(map, true);
 
       // Si el usuario ya tiene ubicación, enfocar el mapa inmediatamente en sus coordenadas
       const currentCoords = userCoordsRef.current || userCoords;
@@ -2135,23 +2121,6 @@ export function CustomerView() {
       mapInstance.current = null;
     };
   }, []);
-
-  // Actualizar reactivamente el estilo del mapa cuando el usuario cambia entre modo claro y oscuro sin recargar
-  useEffect(() => {
-    const map = mapInstance.current;
-    if (!map) return;
-
-    const targetStyle = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
-    if (currentMapStyleRef.current === targetStyle) return;
-    currentMapStyleRef.current = targetStyle;
-
-    map.setStyle(targetStyle);
-
-    map.once("style.load", () => {
-      setupMapSourcesAndLayers(map, isDarkMode);
-      map.resize();
-    });
-  }, [isDarkMode]);
 
   // Cambio de modo (Viajes / Domicilios / Carros / Entregas) - Memoizado para rendimiento móvil
   const handleModeChange = useCallback((newMode: Mode) => {
@@ -2748,11 +2717,7 @@ export function CustomerView() {
                       type="button"
                       onClick={() => setDrawerOpen(true)}
                       aria-label="Abrir menú de usuario"
-                      className={`tap w-12 h-12 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors ${
-                        isDarkMode
-                          ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
-                          : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
-                      }`}
+                      className="tap w-12 h-12 aspect-square rounded-full border bg-slate-900/95 backdrop-blur-md border-white/15 text-white hover:bg-slate-800 shadow-[0_10px_28px_rgba(0,0,0,0.65)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
                     >
                       <Menu className="h-5 w-5 stroke-[2.2] shrink-0" />
                     </button>
@@ -2780,13 +2745,9 @@ export function CustomerView() {
                       onClick={() => setMessagesModalOpen(true)}
                       aria-label="Mensajes y llamadas"
                       title="Mensajes y llamadas con conductores"
-                      className={`tap w-12 h-12 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative ${
-                        isDarkMode
-                          ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
-                          : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
-                      }`}
+                      className="tap w-12 h-12 aspect-square rounded-full border bg-slate-900/95 backdrop-blur-md border-white/15 text-white hover:bg-slate-800 shadow-[0_10px_28px_rgba(0,0,0,0.65)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative"
                     >
-                      <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-slate-800 dark:text-slate-100" />
+                      <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0 text-white" />
                       {customerMessagesBadgeCount > 0 && (
                         <span
                           className={`absolute -top-1 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-sm pointer-events-none ring-2 ${
@@ -2832,7 +2793,11 @@ export function CustomerView() {
                     backfaceVisibility: "hidden",
                     WebkitBackfaceVisibility: "hidden",
                   }}
-                  className="pointer-events-auto overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-slate-800/80 bg-slate-950 text-white"
+                  className={`pointer-events-auto overflow-hidden backdrop-blur-md border transition-colors duration-200 ${
+                    !isSelectingPax && confirmState !== "loading"
+                      ? "bg-emerald-500 border-emerald-400/80 text-slate-950 shadow-[0_10px_30px_rgba(16,185,129,0.35)]"
+                      : "bg-slate-900/95 border-white/15 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+                  }`}
                 >
                   <AnimatePresence mode="popLayout" initial={false}>
                     {confirmState === "loading" ? (
@@ -2949,9 +2914,9 @@ export function CustomerView() {
                                     setRideVehicle("carro");
                                     setDriverSelectStep("prices");
                                   }}
-                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                 >
-                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
                                     <TukTukIcon className="h-6 w-6" />
                                   </div>
                                   <span className="text-sm font-black text-white tracking-wide">Moto Carro</span>
@@ -2964,9 +2929,9 @@ export function CustomerView() {
                                     setRideVehicle("moto");
                                     setDriverSelectStep("prices");
                                   }}
-                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800/80 hover:border-emerald-500/50 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                 >
-                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1.5 group-hover:scale-105 transition-transform shadow-inner">
                                     <Bike className="h-6 w-6" />
                                   </div>
                                   <span className="text-sm font-black text-white tracking-wide">Moto</span>
@@ -3028,7 +2993,7 @@ export function CustomerView() {
                                       key={opt.id}
                                       type="button"
                                       onClick={() => handleConfirmClick(opt.id)}
-                                      className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
+                                      className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm text-center"
                                     >
                                       <span className="text-xs sm:text-[13px] font-black text-white leading-tight">{opt.label}</span>
                                       <span className="text-xs sm:text-[13px] font-black text-emerald-400 mt-1.5">
@@ -3042,7 +3007,7 @@ export function CustomerView() {
                                   <button
                                     type="button"
                                     onClick={() => handleConfirmClick("1")}
-                                    className="tap group transform-gpu flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm w-full"
+                                    className="tap group transform-gpu flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 transition-all duration-150 cursor-pointer active:scale-95 shadow-sm w-full"
                                   >
                                     <div className="flex items-center gap-3.5">
                                       <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform shadow-inner">
@@ -3085,9 +3050,9 @@ export function CustomerView() {
                             setDriverSelectStep("vehicle");
                             setIsSelectingPax(true);
                           }}
-                          className="tap w-full h-full px-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 hover:bg-slate-900 active:scale-98 text-white whitespace-nowrap"
+                          className="tap w-full h-full px-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors duration-150 hover:bg-emerald-400 active:scale-98 text-slate-950 whitespace-nowrap"
                         >
-                          <CarTaxiFront className="h-4.5 w-4.5 text-white shrink-0" />
+                          <CarTaxiFront className="h-4.5 w-4.5 text-slate-950 stroke-[2.4] shrink-0" />
                           <span className="text-[14px] font-black tracking-wide whitespace-nowrap">
                             Pedir conductor
                           </span>
@@ -3141,31 +3106,6 @@ export function CustomerView() {
               ) : (
                 <LocateFixed className="w-[42%] h-[42%] text-brand-500" />
               )}
-            </button>
-
-            <button
-              id="btn-3d-toggle"
-              onClick={() => {
-                const next3D = !is3DMap;
-                is3DMapRef.current = next3D;
-                setIs3DMap(next3D);
-                if (mapInstance.current) {
-                  setMap3DMode(mapInstance.current, next3D);
-                }
-              }}
-              className={`tap w-[clamp(38px,10.5vw,48px)] h-[clamp(38px,10.5vw,48px)] max-w-[6.2dvh] max-h-[6.2dvh] rounded-full shadow-float grid place-items-center text-[clamp(10px,2.8vw,12px)] font-extrabold tracking-wide transition-all duration-300 active:scale-90 cursor-pointer ${
-                is3DMap
-                  ? isDarkMode
-                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50 hover:bg-emerald-500/30"
-                    : "bg-emerald-600 text-white border border-emerald-500 hover:bg-emerald-700"
-                  : isDarkMode
-                  ? "bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700"
-                  : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-              }`}
-              aria-label={is3DMap ? "Cambiar mapa a 2D" : "Cambiar mapa a 3D"}
-              title={is3DMap ? "Vista 3D activa (toca para 2D)" : "Vista 2D activa (toca para 3D)"}
-            >
-              {is3DMap ? "3D" : "2D"}
             </button>
           </div>
         )}
@@ -3288,11 +3228,11 @@ export function CustomerView() {
                       e.stopPropagation();
                       handleOpenOrderDetails(activeFoodOrder);
                     }}
-                    className="tap h-8 px-3 rounded-xl bg-black hover:bg-slate-900 text-white font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all border-0 outline-none"
+                    className="tap h-8 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer shadow-sm transition-all border-0 outline-none"
                     title="Ver detalles completos del pedido"
                   >
-                    <span className="text-white font-black text-xs">Ver pedido</span>
-                    <ChevronRight className="h-3.5 w-3.5 text-white" stroke="#ffffff" />
+                    <span className="text-slate-950 font-black text-xs">Ver pedido</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-950" stroke="#0c0c0e" />
                   </button>
 
                   {(!activeFoodOrder.driverId || orderElapsedSeconds < 120) && (
@@ -3507,7 +3447,7 @@ export function CustomerView() {
                         <p>Tu carrito está vacío</p>
                         <button
                           onClick={() => setViewingCart(false)}
-                          className="mt-3 px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                          className="mt-3 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-black transition-colors cursor-pointer"
                         >
                           Explorar comidas
                         </button>
@@ -3596,7 +3536,7 @@ export function CustomerView() {
                         {/* Botón Confirmar Pedido (Guarda en Supabase) */}
                         <button
                           onClick={handleConfirmOrder}
-                          className="tap w-full h-14 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-base shadow-float flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
+                          className="tap w-full h-14 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-98 transition-colors cursor-pointer"
                         >
                           <CircleCheck className="h-5 w-5" />
                           <span>Confirmar ({money(finalCartTotal)})</span>
@@ -3840,10 +3780,10 @@ export function CustomerView() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpenOrderDetails(activeFoodOrder)}
-                                    className="tap flex-1 h-9 rounded-xl bg-black hover:bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                                    className="tap flex-1 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
                                   >
                                     <span>Ver seguimiento</span>
-                                    <ChevronRight className="h-3.5 w-3.5 text-white" />
+                                    <ChevronRight className="h-3.5 w-3.5 text-slate-950" />
                                   </button>
                                 ) : (
                                   <button
@@ -3907,7 +3847,7 @@ export function CustomerView() {
                               onClick={() => setSelectedFoodType(cat.id)}
                               className={`tap shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                                 on
-                                  ? "bg-slate-900 text-white shadow-soft"
+                                  ? "bg-emerald-500 text-slate-950 font-black shadow-soft"
                                   : isDarkMode
                                   ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
                                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -3969,7 +3909,7 @@ export function CustomerView() {
                                         <span className="font-black text-xs text-brand-500">{money(dish.price)}</span>
                                         <button
                                           onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                          className="relative tap h-8 w-8 rounded-full bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105 transition-transform"
+                                          className="relative tap h-8 w-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 grid place-items-center cursor-pointer shadow-soft hover:scale-105 transition-transform"
                                           title="Agregar al pedido"
                                         >
                                           <Plus className="h-4 w-4" />
@@ -4042,7 +3982,7 @@ export function CustomerView() {
                                       setSelectedMerchant(m);
                                       setSheetSnap("full", true);
                                     }}
-                                    className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer"
+                                    className="tap px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-soft cursor-pointer"
                                   >
                                     Ver carta
                                   </button>
@@ -4115,7 +4055,7 @@ export function CustomerView() {
                                     setSelectedMerchant(m);
                                     setSheetSnap("full", true);
                                   }}
-                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer"
+                                  className="tap px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-soft cursor-pointer"
                                 >
                                   Ver tienda
                                 </button>
@@ -4180,25 +4120,25 @@ export function CustomerView() {
                                       {qty === 0 ? (
                                         <button
                                           onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                          className="tap h-9 w-9 rounded-full bg-slate-900 hover:bg-black text-white grid place-items-center shadow-soft cursor-pointer hover:scale-105"
+                                          className="tap h-9 w-9 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 grid place-items-center shadow-soft cursor-pointer hover:scale-105"
                                           title="Agregar al pedido"
                                         >
-                                          <Plus className="h-4 w-4 text-white" />
+                                          <Plus className="h-4 w-4 text-slate-950 stroke-[2.5]" />
                                         </button>
                                       ) : (
-                                        <div className="flex items-center gap-2 bg-slate-900 text-white rounded-full px-2.5 py-1 shadow-sm">
+                                        <div className="flex items-center gap-2 bg-emerald-500 text-slate-950 rounded-full px-2.5 py-1 shadow-sm">
                                           <button
                                             onClick={(e) => removeFromCart(dish.id, e)}
-                                            className="tap text-white/80 hover:text-white p-0.5 cursor-pointer"
+                                            className="tap text-slate-950/80 hover:text-slate-950 p-0.5 cursor-pointer"
                                           >
-                                            <Minus className="h-3.5 w-3.5 text-white" />
+                                            <Minus className="h-3.5 w-3.5 text-slate-950" />
                                           </button>
-                                          <span className="font-black text-xs min-w-3 text-center text-white">{qty}</span>
+                                          <span className="font-black text-xs min-w-3 text-center text-slate-950">{qty}</span>
                                           <button
                                             onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                            className="tap text-white/80 hover:text-white p-0.5 cursor-pointer"
+                                            className="tap text-slate-950/80 hover:text-slate-950 p-0.5 cursor-pointer"
                                           >
-                                            <Plus className="h-3.5 w-3.5 text-white" />
+                                            <Plus className="h-3.5 w-3.5 text-slate-950" />
                                           </button>
                                         </div>
                                       )}
@@ -4290,7 +4230,7 @@ export function CustomerView() {
                                     setSelectedMerchant(m);
                                     setSheetSnap("full", true);
                                   }}
-                                  className="tap px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer"
+                                  className="tap px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-soft cursor-pointer"
                                 >
                                   Ver carta
                                 </button>
@@ -4351,7 +4291,7 @@ export function CustomerView() {
                                       setSelectedMerchant(m);
                                       setSheetSnap("full", true);
                                     }}
-                                    className="tap px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
+                                    className="tap px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer"
                                   >
                                     Ver
                                   </button>
@@ -4401,7 +4341,7 @@ export function CustomerView() {
 
                                     <button
                                       onClick={(e) => addToCart(dish.id, dish.name, e)}
-                                      className="relative tap h-9 w-9 rounded-full bg-slate-900 hover:bg-black dark:bg-slate-800 dark:hover:bg-slate-700 text-white grid place-items-center cursor-pointer shadow-soft hover:scale-105 transition-transform"
+                                      className="relative tap h-9 w-9 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 grid place-items-center cursor-pointer shadow-soft hover:scale-105 transition-transform"
                                       title="Agregar al pedido"
                                     >
                                       <Plus className="h-4 w-4" />
@@ -5163,50 +5103,9 @@ export function CustomerView() {
                   );
                 })()}
 
-                {/* 6. CONFIGURACIÓN (PERFIL + MODO OSCURO / CLARO) */}
+                {/* 6. CONFIGURACIÓN (PERFIL) */}
                 {activeDrawerView === "Configuración" && (
                   <div className="space-y-4">
-                    {/* Selector de Modo Claro / Modo Oscuro (Switch único y limpio) */}
-                    <div className={`p-4 rounded-3xl border flex items-center justify-between ${
-                      isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-white border-slate-200 shadow-soft text-slate-900"
-                    }`}>
-                      <div className="flex items-center gap-3">
-                        <div className={`h-10 w-10 rounded-2xl grid place-items-center ${isDarkMode ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-800"}`}>
-                          {isDarkMode ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-                        </div>
-                        <div>
-                          <h5 className="font-extrabold text-sm">Modo Oscuro</h5>
-                          <p className="text-[11px] text-slate-400">
-                            {isDarkMode ? "Activado (tema oscuro)" : "Desactivado (tema claro)"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = !isDarkMode;
-                          setIsDarkMode(next);
-                          setSavedThemeIsDark(next, user?.id);
-                          applyAppTheme(next, user?.id);
-                        }}
-                        className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none ${
-                          isDarkMode ? "bg-slate-900 border-slate-600" : "bg-slate-200 border-transparent"
-                        }`}
-                        role="switch"
-                        aria-checked={isDarkMode}
-                        title="Alternar modo claro / oscuro"
-                      >
-                        <span
-                          className={`pointer-events-none flex h-7 w-7 transform items-center justify-center rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
-                            isDarkMode ? "translate-x-6 text-slate-900" : "translate-x-0 text-slate-500"
-                          }`}
-                        >
-                          {isDarkMode ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-                        </span>
-                      </button>
-                    </div>
-
                     {/* Formulario Editar Perfil */}
                     <div className={`p-4 rounded-3xl border space-y-3.5 ${
                       isDarkMode ? "bg-slate-800/90 border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"
@@ -5230,14 +5129,14 @@ export function CustomerView() {
                               className="h-16 w-16 rounded-full object-cover shadow-soft ring-1 ring-black/5 dark:ring-white/10"
                             />
                           ) : (
-                            <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
-                              <User className="h-8 w-8 text-white" />
+                            <div className="h-16 w-16 rounded-full bg-slate-800 border border-slate-700 grid place-items-center text-emerald-400 shadow-soft">
+                              <User className="h-8 w-8 text-emerald-400" />
                             </div>
                           )}
                           <button
                             type="button"
                             onClick={() => avatarFileInputRef.current?.click()}
-                            className="tap absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-slate-900 hover:bg-black text-white border-2 border-white dark:border-slate-800 grid place-items-center shadow-soft cursor-pointer"
+                            className="tap absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-2 border-slate-900 grid place-items-center shadow-soft cursor-pointer"
                             title="Cambiar foto"
                           >
                             <Camera className="h-3.5 w-3.5" />
@@ -5253,7 +5152,7 @@ export function CustomerView() {
                             <button
                               type="button"
                               onClick={() => avatarFileInputRef.current?.click()}
-                              className="tap px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer flex items-center gap-1.5"
+                              className="tap px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shadow-soft cursor-pointer flex items-center gap-1.5"
                             >
                               <Upload className="h-3.5 w-3.5" />
                               <span>Cargar foto</span>
@@ -5373,11 +5272,11 @@ export function CustomerView() {
                         />
                       </div>
 
-                      {/* Botón Guardar Cambios en Negro */}
+                      {/* Botón Guardar Cambios de alto contraste */}
                       <button
                         disabled={savingProfile}
                         onClick={handleSaveProfile}
-                        className="tap w-full h-12 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
+                        className="tap w-full h-12 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 cursor-pointer transition-all mt-2"
                       >
                         {savingProfile ? (
                           <>
@@ -5645,8 +5544,8 @@ export function CustomerView() {
                       className="h-14 w-14 rounded-full object-cover shadow-soft shrink-0 ring-1 ring-black/5 dark:ring-white/10"
                     />
                   ) : (
-                    <div className="h-14 w-14 rounded-full bg-slate-900 grid place-items-center text-white shrink-0 shadow-soft">
-                      <User className="h-7 w-7 text-white" />
+                    <div className="h-14 w-14 rounded-full bg-slate-800 border border-slate-700 grid place-items-center text-emerald-400 shrink-0 shadow-soft">
+                      <User className="h-7 w-7 text-emerald-400" />
                     </div>
                   )}
                   <div>
@@ -5881,7 +5780,7 @@ export function CustomerView() {
                 <button
                   type="button"
                   onClick={applyCroppedAvatar}
-                  className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-black text-white shadow-soft cursor-pointer transition-colors"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-soft cursor-pointer transition-colors"
                 >
                   Listo
                 </button>
@@ -6643,7 +6542,7 @@ export function CustomerView() {
                       <button
                         type="button"
                         onClick={() => setViewingCart(false)}
-                        className="mt-5 px-6 py-2.5 bg-slate-900 hover:bg-black text-white rounded-2xl text-xs font-black transition-transform active:scale-95 cursor-pointer shadow-soft"
+                        className="mt-5 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl text-xs font-black transition-transform active:scale-95 cursor-pointer shadow-lg shadow-emerald-500/20"
                       >
                         Explorar comidas
                       </button>
@@ -6750,9 +6649,9 @@ export function CustomerView() {
                         handleConfirmOrder();
                         setViewingCart(false);
                       }}
-                      className="tap w-full h-13 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-sm shadow-float flex items-center justify-center gap-2 active:scale-98 transition-all cursor-pointer"
+                      className="tap w-full h-13 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 active:scale-98 transition-all cursor-pointer"
                     >
-                      <CircleCheck className="h-5 w-5 text-emerald-400" />
+                      <CircleCheck className="h-5 w-5 text-slate-950 stroke-[2.4]" />
                       <span>Confirmar ({money(finalCartTotal)})</span>
                     </button>
                   </div>

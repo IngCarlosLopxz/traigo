@@ -152,37 +152,37 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
       {/* Contenedor adaptado a pantalla completa en teléfonos móviles y tarjeta elegante en desktop */}
-      <div className="w-full max-w-md sm:max-w-lg min-h-[95vh] sm:min-h-0 bg-white rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden text-slate-800 animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-md sm:max-w-lg min-h-[95vh] sm:min-h-0 bg-slate-900 rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden text-slate-100 animate-in fade-in zoom-in-95 duration-200">
         
         {/* Cabecera con Logo y Bienvenida */}
-        <div className="p-6 pb-4 bg-gradient-to-b from-slate-50 to-white text-center flex flex-col items-center">
+        <div className="p-6 pb-4 bg-gradient-to-b from-slate-900 to-slate-900 text-center flex flex-col items-center">
           <div className="relative mb-3">
             <img 
-              src="/faviconclaro.png" 
+              src="/favicooscuro.png" 
               alt="Traigo App" 
-              className="h-16 w-16 rounded-3xl object-cover shadow-soft ring-4 ring-white"
+              className="h-16 w-16 rounded-3xl object-cover shadow-soft ring-4 ring-slate-900"
             />
-            <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-500 text-white shadow-sm ring-2 ring-white">
+            <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-500 text-white shadow-sm ring-2 ring-slate-900">
               <Sparkles className="h-3 w-3" />
             </span>
           </div>
           
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h2 className="text-2xl font-black text-white tracking-tight">
             {mode === "register" ? "¡Te damos la bienvenida!" : "Bienvenido de nuevo"}
           </h2>
-          <p className="text-xs font-semibold text-slate-500 mt-1 max-w-[280px]">
+          <p className="text-xs font-semibold text-slate-400 mt-1 max-w-[280px]">
             {mode === "register" 
               ? "Crea tu cuenta para comenzar a pedir viajes, domicilios o generar ingresos." 
               : "Ingresa tu número registrado para acceder a tu cuenta."}
           </p>
 
           {/* Selector de Modo: Registro vs Login */}
-          <div className="mt-4 flex w-full bg-slate-100 p-1 rounded-2xl">
+          <div className="mt-4 flex w-full bg-slate-800 p-1 rounded-2xl">
             <button
               type="button"
               onClick={() => { setMode("register"); setErrorMsg(null); }}
               className={`flex-1 py-2 text-xs font-extrabold rounded-xl transition-all ${
-                mode === "register" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                mode === "register" ? "bg-slate-900 text-white shadow-sm" : "text-slate-400 hover:text-slate-100"
               }`}
             >
               Nuevo Usuario
@@ -191,7 +191,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
               type="button"
               onClick={() => { setMode("login"); setErrorMsg(null); }}
               className={`flex-1 py-2 text-xs font-extrabold rounded-xl transition-all ${
-                mode === "login" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                mode === "login" ? "bg-slate-900 text-white shadow-sm" : "text-slate-400 hover:text-slate-100"
               }`}
             >
               Ya tengo cuenta
@@ -227,11 +227,11 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                         }}
                         className={`p-3 rounded-2xl flex flex-col items-center text-center gap-1.5 transition-all border ${
                           active 
-                            ? "bg-slate-900 text-white border-slate-900 shadow-soft" 
-                            : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
+                            ? "bg-emerald-500 text-slate-950 border-emerald-500 shadow-soft" 
+                            : "bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800"
                         }`}
                       >
-                        <Icon className={`h-5 w-5 ${active ? "text-brand-400" : "text-slate-500"}`} />
+                        <Icon className={`h-5 w-5 ${active ? "text-brand-400" : "text-slate-400"}`} />
                         <span className="text-[11px] font-bold leading-tight">{item.label}</span>
                       </button>
                     );
@@ -246,10 +246,10 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                 <span>Número de Celular</span>
                 <span className="text-slate-400 font-medium">10 dígitos</span>
               </label>
-              <div className={`flex items-center bg-slate-50 border rounded-2xl px-3.5 py-3 transition-colors ${
-                phoneError ? "border-rose-400 bg-rose-50/40" : "border-slate-200 focus-within:border-slate-900 focus-within:bg-white"
+              <div className={`flex items-center bg-slate-950 border rounded-2xl px-3.5 py-3 transition-colors ${
+                phoneError ? "border-rose-400 bg-rose-500/15" : "border-slate-800 focus-within:border-emerald-500 focus-within:bg-slate-900"
               }`}>
-                <div className="flex items-center gap-1.5 text-xs font-black text-slate-500 pr-2.5 border-r border-slate-200">
+                <div className="flex items-center gap-1.5 text-xs font-black text-slate-400 pr-2.5 border-r border-slate-800">
                   <span>🇨🇴</span>
                   <span>+57</span>
                 </div>
@@ -272,7 +272,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                     }
                   }}
                   placeholder="312 345 6789"
-                  className="w-full pl-3 bg-transparent font-bold text-sm text-slate-900 outline-none placeholder:text-slate-300"
+                  className="w-full pl-3 bg-transparent font-bold text-sm text-white outline-none placeholder:text-slate-500"
                   required
                 />
                 <Phone className="h-4 w-4 text-slate-400 shrink-0" />
@@ -293,13 +293,13 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
                     Nombre Completo
                   </label>
-                  <div className="flex items-center bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 focus-within:border-slate-900 focus-within:bg-white transition-colors">
+                  <div className="flex items-center bg-slate-950 border border-slate-800 rounded-2xl px-3.5 py-3 focus-within:border-emerald-500 focus-within:bg-slate-900 transition-colors">
                     <input
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Ej. Carlos López"
-                      className="w-full bg-transparent font-bold text-sm text-slate-900 outline-none placeholder:text-slate-300"
+                      className="w-full bg-transparent font-bold text-sm text-white outline-none placeholder:text-slate-500"
                       required
                     />
                     <User className="h-4 w-4 text-slate-400 shrink-0" />
@@ -308,21 +308,21 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
 
                 {/* Si es CONDUCTOR: Placa de vehículo */}
                 {role === "driver" && (
-                  <div className="p-4 bg-emerald-50/60 border border-emerald-100 rounded-3xl space-y-3">
-                    <div className="flex items-center gap-2 text-emerald-800 font-extrabold text-xs">
-                      <CarFront className="h-4 w-4 text-emerald-600" />
+                  <div className="p-4 bg-emerald-500/15 border border-emerald-500/30 rounded-3xl space-y-3">
+                    <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-xs">
+                      <CarFront className="h-4 w-4 text-emerald-400" />
                       <span>Datos del Vehículo (Automóvil)</span>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-black uppercase text-slate-500">Placa del Carro</label>
+                      <label className="text-[10px] font-black uppercase text-slate-400">Placa del Carro</label>
                       <input
                         type="text"
                         value={plate}
                         onChange={(e) => setPlate(e.target.value.toUpperCase())}
                         placeholder="Ej. UER 482"
                         maxLength={7}
-                        className="w-full bg-white border border-emerald-200 font-black text-sm text-slate-900 uppercase tracking-widest px-3.5 py-2.5 rounded-xl outline-none placeholder:text-slate-300"
+                        className="w-full bg-slate-900 border border-emerald-500/30 font-black text-sm text-white uppercase tracking-widest px-3.5 py-2.5 rounded-xl outline-none placeholder:text-slate-500"
                         required
                       />
                     </div>
@@ -331,9 +331,9 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
 
                 {/* Si es REPARTIDOR: Tipo de vehículo + Placa si aplica */}
                 {role === "courier" && (
-                  <div className="p-4 bg-amber-50/60 border border-amber-100 rounded-3xl space-y-3">
-                    <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs">
-                      <Bike className="h-4 w-4 text-amber-600" />
+                  <div className="p-4 bg-amber-500/15 border border-amber-500/30 rounded-3xl space-y-3">
+                    <div className="flex items-center gap-2 text-amber-300 font-extrabold text-xs">
+                      <Bike className="h-4 w-4 text-amber-400" />
                       <span>Tipo de Transporte para Entregas</span>
                     </div>
 
@@ -349,8 +349,8 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                           onClick={() => setVehicleType(v.id as any)}
                           className={`py-2 text-xs font-bold rounded-xl border transition-all ${
                             vehicleType === v.id
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white text-slate-700 border-slate-200"
+                              ? "bg-emerald-500 text-slate-950 border-emerald-500"
+                              : "bg-slate-900 text-slate-200 border-slate-800"
                           }`}
                         >
                           {v.label}
@@ -360,14 +360,14 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
 
                     {vehicleType !== "bicicleta" && (
                       <div className="space-y-1 pt-1">
-                        <label className="text-[10px] font-black uppercase text-slate-500">Placa</label>
+                        <label className="text-[10px] font-black uppercase text-slate-400">Placa</label>
                         <input
                           type="text"
                           value={plate}
                           onChange={(e) => setPlate(e.target.value.toUpperCase())}
                           placeholder={vehicleType === "moto" ? "Ej. ABC 12D" : "Ej. XYZ 987"}
                           maxLength={7}
-                          className="w-full bg-white border border-amber-200 font-black text-sm text-slate-900 uppercase tracking-widest px-3.5 py-2.5 rounded-xl outline-none placeholder:text-slate-300"
+                          className="w-full bg-slate-900 border border-amber-500/30 font-black text-sm text-white uppercase tracking-widest px-3.5 py-2.5 rounded-xl outline-none placeholder:text-slate-500"
                           required
                         />
                       </div>
@@ -377,7 +377,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
 
                 {/* Pertenencia a un Gremio (para repartidores y conductores) */}
                 {(role === "courier" || role === "driver") && (
-                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl space-y-3">
+                  <div className="p-4 bg-slate-950 border border-slate-800 rounded-3xl space-y-3">
                     <label className="flex items-center gap-3 cursor-pointer">
                       <input
                         type="checkbox"
@@ -386,8 +386,8 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                         className="h-5 w-5 rounded-lg text-brand-600 focus:ring-brand-500 accent-brand-500 cursor-pointer"
                       />
                       <div className="flex-1">
-                        <p className="text-xs font-extrabold text-slate-900">¿Perteneces a un gremio o sindicato?</p>
-                        <p className="text-[10px] text-slate-500">Accede a tarifas y beneficios grupales</p>
+                        <p className="text-xs font-extrabold text-white">¿Perteneces a un gremio o sindicato?</p>
+                        <p className="text-[10px] text-slate-400">Accede a tarifas y beneficios grupales</p>
                       </div>
                     </label>
 
@@ -402,7 +402,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                             value={guildCode}
                             onChange={(e) => setGuildCode(e.target.value.toUpperCase())}
                             placeholder="Ej. GREMIO-BOGOTA"
-                            className="w-full bg-white border border-slate-200 font-mono font-bold text-xs text-slate-900 px-3.5 py-2.5 rounded-xl outline-none focus:border-slate-900 uppercase"
+                            className="w-full bg-slate-900 border border-slate-800 font-mono font-bold text-xs text-white px-3.5 py-2.5 rounded-xl outline-none focus:border-emerald-500 uppercase"
                             required={hasGuild}
                           />
                         </div>
@@ -416,7 +416,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
                                 key={g.code}
                                 type="button"
                                 onClick={() => setGuildCode(g.code)}
-                                className="text-[10px] font-mono font-bold bg-white border border-slate-200 hover:border-brand-500 text-slate-700 px-2 py-0.5 rounded-lg"
+                                className="text-[10px] font-mono font-bold bg-slate-900 border border-slate-800 hover:border-brand-500 text-slate-200 px-2 py-0.5 rounded-lg"
                               >
                                 {g.code}
                               </button>
@@ -432,7 +432,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
 
             {/* Mensaje de Error General */}
             {errorMsg && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-2 text-rose-700 text-xs font-bold animate-in fade-in">
+              <div className="p-3 bg-rose-500/15 border border-rose-500/30 rounded-2xl flex items-center gap-2 text-rose-300 text-xs font-bold animate-in fade-in">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
@@ -444,7 +444,7 @@ export const WelcomeAuthModal: React.FC<WelcomeAuthProps> = ({ onSuccess }) => {
             <button
               type="submit"
               disabled={isSubmitting || !!phoneError}
-              className="tap w-full h-14 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-extrabold text-sm rounded-2xl shadow-float flex items-center justify-center gap-2 transition-all"
+              className="tap w-full h-14 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-extrabold text-sm rounded-2xl shadow-float flex items-center justify-center gap-2 transition-all"
             >
               {isSubmitting ? (
                 <div className="flex items-center gap-2">

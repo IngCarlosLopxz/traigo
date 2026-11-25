@@ -67,7 +67,7 @@ export function MaintenanceView({
   };
 
   return (
-    <div className="h-[100dvh] w-full bg-white text-slate-900 flex flex-col justify-between items-center px-6 pt-[max(env(safe-area-inset-top,44px),44px)] pb-6 relative overflow-hidden select-none">
+    <div className="h-[100dvh] w-full bg-slate-950 text-slate-100 flex flex-col justify-between items-center px-6 pt-[max(env(safe-area-inset-top,44px),44px)] pb-6 relative overflow-hidden select-none">
       {/* Alerta de acceso denegado a no-administradores durante mantenimiento */}
       {deniedNotice && (
         <div className="fixed top-[max(env(safe-area-inset-top,44px),44px)] left-4 right-4 z-50 max-w-sm mx-auto p-3.5 rounded-2xl bg-rose-600 text-white text-xs font-bold shadow-xl border border-rose-500 flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4">
@@ -100,25 +100,29 @@ export function MaintenanceView({
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 8, ease: "linear" }}
-          className="text-emerald-500 mb-5 flex items-center justify-center drop-shadow-xs"
+          className="text-emerald-400 mb-5 flex items-center justify-center drop-shadow-xs"
         >
           <Cog className="w-16 h-16 sm:w-20 sm:h-20 stroke-[1.6]" />
         </motion.div>
 
         {/* Título de estado */}
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-snug mb-2">
+        <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug mb-2">
           El sistema se encuentra en mantenimiento
         </h1>
 
         {/* Mensaje descriptivo */}
-        <p className="text-xs sm:text-sm font-medium text-slate-500 leading-relaxed max-w-xs">
+        <p className="text-xs sm:text-sm font-medium text-slate-400 leading-relaxed max-w-xs">
           {message || "La plataforma se encuentra en mantenimiento."}
         </p>
       </main>
 
-      {/* 3. Footer: Creado por Leapcol (idéntico al Login) */}
-      <footer className="w-full max-w-sm text-center pt-4 pb-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium shrink-0">
-        <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong></span>
+      {/* 3. Footer: From leapcol (idéntico al Splash y Login) */}
+      <footer className="w-full max-w-sm flex items-center justify-center pt-4 pb-2 shrink-0">
+        <img
+          src="/leapcolplash.png"
+          alt="From leapcol"
+          className="h-8 w-auto max-w-[98px] object-contain opacity-95 select-none pointer-events-none"
+        />
       </footer>
     </div>
   );

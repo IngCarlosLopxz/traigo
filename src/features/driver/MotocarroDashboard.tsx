@@ -13,7 +13,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { addLaJagua3DLayers } from "../../lib/laJaguaMapLayer";
+import { addLaJagua3DLayers, LA_JAGUA_STYLE_DARK } from "../../lib/laJaguaMapLayer";
 
 setWorkerUrl(workerUrl);
 
@@ -968,9 +968,9 @@ export const MotocarroDashboard: React.FC = () => {
         source: "driver-street-route",
         layout: { "line-cap": "round", "line-join": "round", visibility: "visible" },
         paint: {
-          "line-color": "#ffffff",
+          "line-color": "#020617",
           "line-width": 8.5,
-          "line-opacity": 0.95,
+          "line-opacity": 0.9,
         },
       });
     }
@@ -982,7 +982,7 @@ export const MotocarroDashboard: React.FC = () => {
         source: "driver-street-route",
         layout: { "line-cap": "round", "line-join": "round", visibility: "visible" },
         paint: {
-          "line-color": "#0f172a",
+          "line-color": "#10b981",
           "line-width": 5,
         },
       });
@@ -1427,14 +1427,14 @@ export const MotocarroDashboard: React.FC = () => {
     try {
       const map = new Map({
         container: mapContainerRef.current,
-        style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+        style: LA_JAGUA_STYLE_DARK,
         center: effectiveDriverCoords,
         zoom: 16.5,
         pitch: 0,
-        maxPitch: 85,
+        maxPitch: 0,
         bearing: 0,
         attributionControl: false,
-        pitchWithRotate: true,
+        pitchWithRotate: false,
       });
 
       map.on("load", () => {
@@ -1459,7 +1459,7 @@ export const MotocarroDashboard: React.FC = () => {
           .setLngLat(effectiveDriverCoords)
           .addTo(map);
 
-        addLaJagua3DLayers(map, { isDark: false });
+        addLaJagua3DLayers(map, { isDark: true });
         ensureRouteLayers(map);
         map.resize();
         setMapReady(true);
@@ -1540,10 +1540,10 @@ export const MotocarroDashboard: React.FC = () => {
   }, [incomingRide?.id, activeRide?.id, activeRide?.status, activeTab, isStage1, mapReady, effectiveDriverCoords]);
 
   return (
-    <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-slate-900">
+    <div className="relative w-full h-[100dvh] bg-[#0a0f1d] flex justify-center items-center overflow-hidden font-sans select-none text-white">
       <div
         id="app-motocarro-pro"
-        className="relative w-full h-[100dvh] overflow-hidden bg-slate-100"
+        className="relative w-full h-[100dvh] overflow-hidden bg-slate-800"
       >
         {/* ============================================================== */}
         {/* MAPA DE FONDO A PANTALLA COMPLETA (INSET-0 Z-0 100% FIJO) */}
@@ -1575,7 +1575,7 @@ export const MotocarroDashboard: React.FC = () => {
                 setDrawerOpen(true);
                 setActiveDrawerView(null);
               }}
-              className="tap shrink-0 h-11 w-11 rounded-full shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center bg-white text-slate-800 border border-slate-200/90 cursor-pointer hover:bg-slate-50 active:scale-95 transition-all"
+              className="tap shrink-0 h-11 w-11 rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.55)] grid place-items-center bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 cursor-pointer hover:bg-slate-800 active:scale-95 transition-all"
               aria-label="Menú principal"
             >
               <Menu className="h-5 w-5 stroke-[2.2]" />
@@ -1587,7 +1587,7 @@ export const MotocarroDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab("messages")}
-                className="tap relative shrink-0 h-11 w-11 rounded-full shadow-[0_10px_28px_rgba(15,23,42,0.16)] grid place-items-center bg-white text-slate-800 border border-slate-200/90 cursor-pointer hover:bg-slate-50 active:scale-95 transition-all"
+                className="tap relative shrink-0 h-11 w-11 rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.55)] grid place-items-center bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 cursor-pointer hover:bg-slate-800 active:scale-95 transition-all"
                 aria-label="Mensajes"
               >
                 <MessageCircle className="h-5 w-5 stroke-[2.2]" />
@@ -1604,7 +1604,7 @@ export const MotocarroDashboard: React.FC = () => {
                 className={`tap shrink-0 h-11 px-4 rounded-full font-black text-xs flex items-center gap-2 shadow-[0_10px_28px_rgba(15,23,42,0.16)] border transition-all cursor-pointer active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
                   isAvailable
                     ? "bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-400/50"
-                    : "bg-slate-900 hover:bg-black text-white border-slate-800"
+                    : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
                 }`}
                 title={isAvailable ? "Conectado (On) - Recibiendo viajes" : "Desconectado (Off)"}
               >
@@ -1635,10 +1635,10 @@ export const MotocarroDashboard: React.FC = () => {
             style={{
               bottom: "calc(92px + env(safe-area-inset-bottom, 0px))",
             }}
-            className={`tap absolute right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
+            className={`tap absolute right-3.5 z-30 h-12 w-12 rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.55)] flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
               locateState === "success"
-                ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
-                : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
+                ? "bg-slate-900/95 text-emerald-400 ring-2 ring-emerald-400/50 border border-emerald-500/50"
+                : "bg-slate-900/95 text-white hover:bg-slate-800 border border-slate-700/80"
             }`}
             title={
               locateState === "loading"
@@ -1649,11 +1649,11 @@ export const MotocarroDashboard: React.FC = () => {
             }
           >
             {locateState === "loading" ? (
-              <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+              <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
             ) : locateState === "success" ? (
               <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
             ) : (
-              <LocateFixed className="h-5 w-5 text-emerald-600" />
+              <LocateFixed className="h-5 w-5 text-emerald-400" />
             )}
           </button>
         )}
@@ -1716,8 +1716,8 @@ export const MotocarroDashboard: React.FC = () => {
               disabled={locateState === "loading"}
               className={`tap absolute -top-14 right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
                 locateState === "success"
-                  ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
-                  : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
+                  ? "bg-slate-900 text-emerald-400 ring-2 ring-emerald-400/50 shadow-md"
+                  : "bg-slate-900 text-slate-100 hover:bg-slate-950 border border-slate-800"
               }`}
               title={
                 locateState === "loading"
@@ -1728,16 +1728,16 @@ export const MotocarroDashboard: React.FC = () => {
               }
             >
               {locateState === "loading" ? (
-                <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
               ) : locateState === "success" ? (
                 <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
               ) : (
-                <LocateFixed className="h-5 w-5 text-emerald-600" />
+                <LocateFixed className="h-5 w-5 text-emerald-400" />
               )}
             </button>
 
             {/* Contenedor de la tarjeta con scroll interno */}
-            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] max-h-[85dvh] overflow-y-auto no-scrollbar pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+6.5rem))] space-y-3">
+            <div className="bg-slate-900 border-t border-slate-800 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.22)] max-h-[85dvh] overflow-y-auto no-scrollbar pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+6.5rem))] space-y-3">
               {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo en tiempo real */}
               <div
                 onClick={() => {
@@ -1756,22 +1756,22 @@ export const MotocarroDashboard: React.FC = () => {
                     Punto de recogida
                   </span>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-full">
+                    <span className="inline-flex items-center gap-1.5 bg-slate-800 text-slate-200 text-xs font-bold px-2.5 py-1 rounded-full">
                       {displayRide.payment_method === "efectivo" ? (
                         <>
-                          <Banknote className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <Banknote className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                           <span>Efectivo</span>
                         </>
                       ) : (
                         <>
-                          <CreditCard className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <CreditCard className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                           <span>Transferencia</span>
                         </>
                       )}
                     </span>
                     {incomingRide && (
-                      <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-mono font-bold px-2.5 py-1 rounded-full">
-                        <Clock className="w-3 h-3 text-emerald-600 animate-spin" />
+                      <span className="inline-flex items-center gap-1 bg-slate-800 text-slate-200 text-xs font-mono font-bold px-2.5 py-1 rounded-full">
+                        <Clock className="w-3 h-3 text-emerald-400 animate-spin" />
                         <span>{countdown}s</span>
                       </span>
                     )}
@@ -1780,7 +1780,7 @@ export const MotocarroDashboard: React.FC = () => {
 
               {/* Tarifa sugerida en formato grande y destacado */}
               <div className="text-right">
-                <div className="text-2xl font-black text-slate-900 leading-tight">
+                <div className="text-2xl font-black text-white leading-tight">
                   ${selectedOfferFare.toLocaleString("es-CO")}
                 </div>
                 <span className="text-[10px] font-bold text-slate-400">COP sugerido</span>
@@ -1789,8 +1789,8 @@ export const MotocarroDashboard: React.FC = () => {
 
             {/* UBICACIÓN: ÚNICAMENTE PUNTO DE RECOGIDA (ORIGEN) */}
             <div className="flex items-start gap-2.5 py-0.5">
-              <MapPin className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-              <p className="font-extrabold text-slate-900 text-sm leading-snug">
+              <MapPin className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <p className="font-extrabold text-white text-sm leading-snug">
                 {displayRide.pickup_address && !displayRide.pickup_address.toLowerCase().includes("ubicación gps del cliente")
                   ? displayRide.pickup_address
                   : "Punto de recogida del pasajero"}
@@ -1809,8 +1809,8 @@ export const MotocarroDashboard: React.FC = () => {
                   }}
                   className={`tap flex-1 min-w-[75px] py-2.5 px-3 rounded-2xl text-xs font-black transition-all cursor-pointer text-center border ${
                     selectedOfferFare === baseFare && !showCustomFareInput
-                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                      : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                      ? "bg-emerald-500 text-slate-950 border-emerald-500 shadow-xs"
+                      : "bg-slate-800 hover:bg-slate-800 text-slate-200 border-slate-800"
                   }`}
                 >
                   ${baseFare.toLocaleString("es-CO")}
@@ -1827,8 +1827,8 @@ export const MotocarroDashboard: React.FC = () => {
                     }}
                     className={`tap flex-1 min-w-[75px] py-2.5 px-3 rounded-2xl text-xs font-black transition-all cursor-pointer text-center border ${
                       selectedOfferFare === f && !showCustomFareInput
-                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                        : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                        ? "bg-emerald-500 text-slate-950 border-emerald-500 shadow-xs"
+                        : "bg-slate-800 hover:bg-slate-800 text-slate-200 border-slate-800"
                     }`}
                   >
                     +${(f - baseFare).toLocaleString("es-CO")}
@@ -1841,8 +1841,8 @@ export const MotocarroDashboard: React.FC = () => {
                   onClick={() => setShowCustomFareInput(!showCustomFareInput)}
                   className={`tap shrink-0 py-2.5 px-3.5 rounded-2xl text-xs font-bold transition-all cursor-pointer border ${
                     showCustomFareInput
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-700 border-dashed border-slate-300 hover:border-slate-400"
+                      ? "bg-emerald-500 text-slate-950 border-emerald-500"
+                      : "bg-slate-900 text-slate-200 border-dashed border-slate-700 hover:border-slate-400"
                   }`}
                 >
                   + Otra
@@ -1865,7 +1865,7 @@ export const MotocarroDashboard: React.FC = () => {
                         }
                       }}
                       placeholder="Ej: 11000"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-7 pr-3 py-2 text-xs font-black outline-none focus:border-slate-900 focus:bg-white"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-7 pr-3 py-2 text-xs font-black outline-none focus:border-emerald-500 focus:bg-slate-900"
                       autoFocus
                     />
                   </div>
@@ -1877,7 +1877,7 @@ export const MotocarroDashboard: React.FC = () => {
                         setSelectedOfferFare(val);
                       }
                     }}
-                    className="tap px-3.5 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl cursor-pointer"
+                    className="tap px-3.5 py-2 bg-emerald-500 text-slate-950 font-bold text-xs rounded-xl cursor-pointer"
                   >
                     Fijar
                   </button>
@@ -1890,7 +1890,7 @@ export const MotocarroDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleRejectRide()}
-                className="tap h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold text-xs transition-colors cursor-pointer flex items-center justify-center"
+                className="tap h-12 rounded-2xl bg-slate-800 hover:bg-slate-800 active:scale-[0.98] text-slate-200 font-bold text-xs transition-colors cursor-pointer flex items-center justify-center"
               >
                 Rechazar
               </button>
@@ -1898,7 +1898,7 @@ export const MotocarroDashboard: React.FC = () => {
                 type="button"
                 disabled={actionLoading}
                 onClick={() => handleAcceptRideWithFare(displayRide.id)}
-                className="tap h-12 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs shadow-soft transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="tap h-12 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-xs shadow-soft transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 {actionLoading && (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -1931,8 +1931,8 @@ export const MotocarroDashboard: React.FC = () => {
               disabled={locateState === "loading"}
               className={`tap absolute -top-14 right-3.5 z-30 h-12 w-12 rounded-full shadow-float flex items-center justify-center transition-all duration-300 active:scale-90 cursor-pointer ${
                 locateState === "success"
-                  ? "bg-white text-emerald-600 ring-2 ring-emerald-400/50 shadow-md"
-                  : "bg-white text-slate-800 hover:bg-slate-50 border border-slate-200/90"
+                  ? "bg-slate-900 text-emerald-400 ring-2 ring-emerald-400/50 shadow-md"
+                  : "bg-slate-900 text-slate-100 hover:bg-slate-950 border border-slate-800"
               }`}
               title={
                 locateState === "loading"
@@ -1943,16 +1943,16 @@ export const MotocarroDashboard: React.FC = () => {
               }
             >
               {locateState === "loading" ? (
-                <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
               ) : locateState === "success" ? (
                 <Check className="h-5.5 w-5.5 text-emerald-500 stroke-[2.5] animate-in zoom-in-75 duration-200" />
               ) : (
-                <LocateFixed className="h-5 w-5 text-emerald-600" />
+                <LocateFixed className="h-5 w-5 text-emerald-400" />
               )}
             </button>
 
             {/* Contenedor de la tarjeta con scroll interno */}
-            <div className="bg-white border-t border-slate-200 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+6.5rem))]">
+            <div className="bg-slate-900 border-t border-slate-800 rounded-t-[32px] p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] max-h-[85dvh] overflow-y-auto no-scrollbar space-y-3 pb-[max(6.5rem,calc(env(safe-area-inset-bottom,0px)+6.5rem))]">
               {/* DRAG HANDLE: Deslizar hacia arriba o hacia abajo en tiempo real */}
               <div
                 onClick={() => {
@@ -1968,35 +1968,35 @@ export const MotocarroDashboard: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-                  <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                  <span className="text-xs font-black text-white uppercase tracking-wider">
                     {activeRide.status === "en_camino" ? "En viaje al destino" : "Viaje en camino"}
                   </span>
                 </div>
-                <span className="text-base font-black text-emerald-600">
+                <span className="text-base font-black text-emerald-400">
                   ${activeRide.amount.toLocaleString("es-CO")}
                 </span>
               </div>
 
             {/* CONTENEDOR UNIFICADO: FOTO, NOMBRE, DIRECCIÓN Y BOTONES DE LLAMADA/CHAT */}
-            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/90 flex items-center justify-between gap-3">
+            <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 {activeRide.client?.avatar_url ? (
                   <img
                     src={activeRide.client.avatar_url}
                     alt="Foto Pasajero"
-                    className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                    className="w-10 h-10 rounded-full object-cover border border-slate-800 shrink-0"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
                     {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-black text-slate-900 truncate">
+                  <p className="text-xs font-black text-white truncate">
                     {activeRide.client?.full_name || "Pasajero Traigo"}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-medium truncate flex items-center gap-1 mt-0.5">
-                    <MapPin className="w-3 h-3 text-emerald-600 shrink-0 inline" />
+                  <p className="text-[11px] text-slate-400 font-medium truncate flex items-center gap-1 mt-0.5">
+                    <MapPin className="w-3 h-3 text-emerald-400 shrink-0 inline" />
                     <span className="truncate">
                       {activeRide.status === "en_camino"
                         ? activeRide.dropoff_address
@@ -2014,10 +2014,10 @@ export const MotocarroDashboard: React.FC = () => {
                   <a
                     href={`tel:${activeRide.contact_phone}`}
                     onClick={() => handleLogPhoneCall(activeRide)}
-                    className="tap h-9 w-9 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                    className="tap h-9 w-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                     title="Llamar al pasajero"
                   >
-                    <Phone className="w-4 h-4 text-slate-700" />
+                    <Phone className="w-4 h-4 text-slate-200" />
                   </a>
                 )}
 
@@ -2027,7 +2027,7 @@ export const MotocarroDashboard: React.FC = () => {
                     setActiveChatRide(activeRide);
                     setActiveTab("messages");
                   }}
-                  className="tap h-9 w-9 rounded-xl bg-slate-900 hover:bg-black text-white border border-slate-900 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
+                  className="tap h-9 w-9 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-500 shadow-2xs flex items-center justify-center transition-transform active:scale-90 cursor-pointer"
                   title="Abrir chat con el pasajero"
                 >
                   <MessageCircle className="w-4 h-4 text-white stroke-[2.2]" />
@@ -2042,7 +2042,7 @@ export const MotocarroDashboard: React.FC = () => {
                   type="button"
                   disabled={actionLoading}
                   onClick={() => handleUpdateRideStatus("en_sitio")}
-                  className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                  className="tap w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                 >
                   <MapPin className="w-4 h-4 text-emerald-400" />
                   <span>Ya llegué al punto de recogida</span>
@@ -2054,7 +2054,7 @@ export const MotocarroDashboard: React.FC = () => {
                   type="button"
                   disabled={actionLoading}
                   onClick={() => handleUpdateRideStatus("en_camino")}
-                  className="tap w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
+                  className="tap w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all"
                 >
                   <Navigation className="w-4 h-4 text-emerald-400" />
                   <span>Pasajero a bordo (Iniciar carrera)</span>
@@ -2081,10 +2081,10 @@ export const MotocarroDashboard: React.FC = () => {
         {/* VISTA SUPERIOR: MIS VIAJES (Historial) */}
         {/* ============================================================== */}
         {activeTab === "history" && (
-          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-28 p-4 space-y-3 animate-in fade-in duration-200">
+          <div className="absolute inset-0 z-20 bg-slate-950 overflow-y-auto pt-20 pb-28 p-4 space-y-3 animate-in fade-in duration-200">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-                <History className="w-4 h-4 text-emerald-600" />
+              <h3 className="text-sm font-black text-white flex items-center gap-1.5">
+                <History className="w-4 h-4 text-emerald-400" />
                 <span>Historial de Carreras</span>
               </h3>
               <span className="text-xs font-extrabold text-slate-400">
@@ -2093,14 +2093,14 @@ export const MotocarroDashboard: React.FC = () => {
             </div>
 
             {completedRides.length === 0 ? (
-              <div className="p-8 bg-white border border-slate-200 rounded-3xl text-center space-y-2 shadow-xs">
+              <div className="p-8 bg-slate-900 border border-slate-800 rounded-3xl text-center space-y-2 shadow-xs">
                 <CarFront className="w-10 h-10 text-slate-300 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">Aún no tienes viajes completados</p>
+                <p className="text-xs font-bold text-slate-200">Aún no tienes viajes completados</p>
                 <p className="text-[11px] text-slate-400">Aquí podrás consultar todas tus carreras.</p>
               </div>
             ) : (
               completedRides.map((ride) => (
-                <div key={ride.id} className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2">
+                <div key={ride.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-slate-400">
                       {new Date(ride.created_at).toLocaleDateString("es-CO", {
@@ -2110,23 +2110,23 @@ export const MotocarroDashboard: React.FC = () => {
                         minute: "2-digit",
                       })}
                     </span>
-                    <span className="text-xs font-black text-emerald-600">
+                    <span className="text-xs font-black text-emerald-400">
                       +${ride.amount.toLocaleString("es-CO")}
                     </span>
                   </div>
 
                   <div className="text-xs space-y-1">
-                    <p className="text-slate-800 font-medium truncate">
-                      <strong className="text-slate-500 font-bold">Desde:</strong> {ride.pickup_address}
+                    <p className="text-slate-100 font-medium truncate">
+                      <strong className="text-slate-400 font-bold">Desde:</strong> {ride.pickup_address}
                     </p>
-                    <p className="text-slate-800 font-medium truncate">
-                      <strong className="text-slate-500 font-bold">Hasta:</strong> {ride.dropoff_address}
+                    <p className="text-slate-100 font-medium truncate">
+                      <strong className="text-slate-400 font-bold">Hasta:</strong> {ride.dropoff_address}
                     </p>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                     <span>Pago: {ride.payment_method === "efectivo" ? "Efectivo" : "Transferencia"}</span>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-extrabold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 font-extrabold text-[10px]">
                       Completado
                     </span>
                   </div>
@@ -2140,8 +2140,8 @@ export const MotocarroDashboard: React.FC = () => {
         {/* VISTA SUPERIOR: GANANCIAS (Billetera) */}
         {/* ============================================================== */}
         {activeTab === "wallet" && (
-          <div className="absolute inset-0 z-20 bg-slate-50 overflow-y-auto pt-20 pb-28 p-4 space-y-4 animate-in fade-in duration-200">
-            <div className="bg-slate-900 text-white rounded-3xl p-5 shadow-xl space-y-3 relative overflow-hidden">
+          <div className="absolute inset-0 z-20 bg-slate-950 overflow-y-auto pt-20 pb-28 p-4 space-y-4 animate-in fade-in duration-200">
+            <div className="bg-slate-900 border border-slate-800 text-white rounded-3xl p-5 shadow-xl space-y-3 relative overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Balance del Día</span>
                 <DollarSign className="w-5 h-5 text-emerald-400" />
@@ -2155,14 +2155,14 @@ export const MotocarroDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-3xl p-4 space-y-2 shadow-xs">
-              <h4 className="text-xs font-black text-slate-900">Métodos de cobro del mototaxi</h4>
-              <p className="text-[11px] text-slate-500 font-medium">
+            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-2 shadow-xs">
+              <h4 className="text-xs font-black text-white">Métodos de cobro del mototaxi</h4>
+              <p className="text-[11px] text-slate-400 font-medium">
                 Recibes pagos directamente de los pasajeros en efectivo o transferencias directas a tu Nequi / Daviplata.
               </p>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-800">
+              <div className="p-3 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-100">
                 <span>Teléfono para transferencias:</span>
-                <span className="font-mono text-emerald-600">{profile?.phone || "Sin registrar"}</span>
+                <span className="font-mono text-emerald-400">{profile?.phone || "Sin registrar"}</span>
               </div>
             </div>
           </div>
@@ -2175,19 +2175,19 @@ export const MotocarroDashboard: React.FC = () => {
         {/* PESTAÑA DE MENSAJES (LISTA DE CHATS Y REGISTRO DE LLAMADAS)    */}
         {/* ============================================================== */}
         {activeTab === "messages" && !activeChatRide && (
-          <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 pb-24 animate-in fade-in duration-150">
+          <div className="absolute inset-0 z-20 bg-slate-900 flex flex-col pt-18 pb-24 animate-in fade-in duration-150">
             {/* LISTA CON SUB-PESTAÑAS: CHATS Y REGISTRO DE LLAMADAS */}
             <div className="flex-1 flex flex-col overflow-hidden">
                 {/* SELECTOR DE SUB-PESTAÑAS TIPO PÍLDORAS / CHIPS (WHATSAPP STYLE) */}
-                <div className="bg-white border-b border-gray-100 shrink-0">
+                <div className="bg-slate-900 border-b border-slate-800 shrink-0">
                   <div className="flex items-center overflow-x-auto no-scrollbar gap-2 py-2 px-4">
                     <button
                       type="button"
                       onClick={() => setMessagesSubTab("chats")}
                       className={`tap rounded-full px-4 py-1.5 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer ${
                         messagesSubTab === "chats"
-                          ? "bg-slate-900 text-white"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "bg-slate-800 text-gray-600 hover:bg-gray-200"
                       }`}
                     >
                       <span>Chats</span>
@@ -2198,8 +2198,8 @@ export const MotocarroDashboard: React.FC = () => {
                       onClick={() => setMessagesSubTab("calls")}
                       className={`tap rounded-full px-4 py-1.5 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer ${
                         messagesSubTab === "calls"
-                          ? "bg-slate-900 text-white"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "bg-slate-800 text-gray-600 hover:bg-gray-200"
                       }`}
                     >
                       <span>Llamadas</span>
@@ -2207,7 +2207,7 @@ export const MotocarroDashboard: React.FC = () => {
                         <span
                           className={`text-xs px-1.5 py-0.5 rounded-full font-bold font-mono ${
                             messagesSubTab === "calls"
-                              ? "bg-white/20 text-white"
+                              ? "bg-slate-900/20 text-white"
                               : "bg-gray-200 text-gray-700"
                           }`}
                         >
@@ -2222,7 +2222,7 @@ export const MotocarroDashboard: React.FC = () => {
                 {messagesSubTab === "chats" ? (
                   <div className="flex-1 overflow-y-auto">
                     {/* Buscador limpio de chats */}
-                    <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-2.5 border-b border-gray-100 shadow-2xs">
+                    <div className="sticky top-0 z-10 bg-slate-900 px-4 pt-2 pb-2.5 border-b border-slate-800 shadow-2xs">
                       <div className="relative">
                         <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
@@ -2230,7 +2230,7 @@ export const MotocarroDashboard: React.FC = () => {
                           value={chatSearch}
                           onChange={(e) => setChatSearch(e.target.value)}
                           placeholder="Buscar por nombre o lugar..."
-                          className="w-full bg-gray-100 focus:bg-gray-50 border border-transparent focus:border-gray-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-gray-800 placeholder-gray-400 outline-none transition-all"
+                          className="w-full bg-slate-800 focus:bg-slate-950 border border-transparent focus:border-slate-800 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-gray-800 placeholder-gray-400 outline-none transition-all"
                         />
                         {chatSearch && (
                           <button
@@ -2248,7 +2248,7 @@ export const MotocarroDashboard: React.FC = () => {
                     <div className="divide-y divide-gray-100">
                       {/* Carrera Activa (si no fue eliminada) */}
                       {activeRide && !deletedChatRideIds.includes(activeRide.id) && (
-                        <div className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors group">
+                        <div className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-950 active:bg-slate-800 transition-colors group">
                           <button
                             type="button"
                             onClick={() => setActiveChatRide(activeRide)}
@@ -2259,14 +2259,14 @@ export const MotocarroDashboard: React.FC = () => {
                                 <img
                                   src={activeRide.client.avatar_url}
                                   alt="Foto"
-                                  className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                                  className="w-12 h-12 rounded-full object-cover border border-slate-800"
                                 />
                               ) : (
-                                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-2xs">
+                                <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-sm shadow-2xs">
                                   {(activeRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
                                 </div>
                               )}
-                              <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                              <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-slate-900" />
                             </div>
 
                             <div className="flex-1 min-w-0">
@@ -2274,19 +2274,19 @@ export const MotocarroDashboard: React.FC = () => {
                                 <h4 className="font-extrabold text-sm text-gray-900 truncate">
                                   {activeRide.client?.full_name || "Pasajero Traigo"}
                                 </h4>
-                                <span className="text-xs text-emerald-600 font-bold shrink-0 ml-2">
+                                <span className="text-xs text-emerald-400 font-bold shrink-0 ml-2">
                                   Ahora
                                 </span>
                               </div>
 
                               <div className="flex items-center justify-between">
                                 <p className="text-xs text-gray-600 truncate flex items-center gap-1">
-                                  <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                                  <span className="text-emerald-400 font-semibold flex items-center gap-1">
                                     <MapPin className="w-3 h-3 shrink-0" /> Recogida:
                                   </span>
                                   <span className="truncate">{activeRide.pickup_address}</span>
                                 </p>
-                                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full shrink-0 ml-2">
+                                <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 font-bold text-[10px] rounded-full shrink-0 ml-2">
                                   En curso
                                 </span>
                               </div>
@@ -2299,7 +2299,7 @@ export const MotocarroDashboard: React.FC = () => {
                               e.stopPropagation();
                               confirmDeleteChatPermanently(activeRide);
                             }}
-                            className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 ml-2 cursor-pointer"
+                            className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors shrink-0 ml-2 cursor-pointer"
                             title="Eliminar chat permanentemente"
                             aria-label="Eliminar chat permanentemente"
                           >
@@ -2329,7 +2329,7 @@ export const MotocarroDashboard: React.FC = () => {
                           return (
                             <div
                               key={ride.id}
-                              className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors group"
+                              className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-950 active:bg-slate-800 transition-colors group"
                             >
                               <button
                                 type="button"
@@ -2341,10 +2341,10 @@ export const MotocarroDashboard: React.FC = () => {
                                     <img
                                       src={ride.client.avatar_url}
                                       alt="Foto"
-                                      className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                                      className="w-12 h-12 rounded-full object-cover border border-slate-800"
                                     />
                                   ) : (
-                                    <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center font-bold text-sm border border-gray-200">
+                                    <div className="w-12 h-12 rounded-full bg-slate-800 text-gray-700 flex items-center justify-center font-bold text-sm border border-slate-800">
                                       {passengerName.slice(0, 2).toUpperCase()}
                                     </div>
                                   )}
@@ -2378,7 +2378,7 @@ export const MotocarroDashboard: React.FC = () => {
                                   e.stopPropagation();
                                   confirmDeleteChatPermanently(ride);
                                 }}
-                                className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 ml-2 cursor-pointer"
+                                className="tap p-2.5 rounded-full text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors shrink-0 ml-2 cursor-pointer"
                                 title="Eliminar chat permanentemente"
                                 aria-label="Eliminar chat permanentemente"
                               >
@@ -2391,7 +2391,7 @@ export const MotocarroDashboard: React.FC = () => {
                       {(!activeRide || deletedChatRideIds.includes(activeRide.id)) &&
                         completedRides.filter((r) => !deletedChatRideIds.includes(r.id)).length === 0 && (
                           <div className="py-14 px-4 text-center">
-                            <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">
+                            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-2 text-gray-400">
                               <MessageCircle className="w-6 h-6" />
                             </div>
                             <p className="text-sm font-semibold text-gray-800">No hay chats activos</p>
@@ -2405,15 +2405,15 @@ export const MotocarroDashboard: React.FC = () => {
                 ) : (
                   /* SUB-PESTAÑA: REGISTRO DE LLAMADAS */
                   <div className="flex-1 overflow-y-auto">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-100 flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                         Historial de Llamadas ({callLogs.length})
                       </span>
                       {callLogs.length > 0 && (
                         <button
                           type="button"
                           onClick={handleClearAllCallLogs}
-                          className="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer transition-colors"
+                          className="text-[11px] font-bold text-rose-400 hover:text-rose-300 cursor-pointer transition-colors"
                         >
                           Vaciar registro
                         </button>
@@ -2425,7 +2425,7 @@ export const MotocarroDashboard: React.FC = () => {
                         {callLogs.map((log) => (
                           <div
                             key={log.id}
-                            className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
+                            className="flex items-center justify-between px-4 py-3 hover:bg-slate-950 transition-colors"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               <div className="relative shrink-0">
@@ -2433,10 +2433,10 @@ export const MotocarroDashboard: React.FC = () => {
                                   <img
                                     src={log.passengerAvatar}
                                     alt={log.passengerName}
-                                    className="w-11 h-11 rounded-full object-cover border border-slate-200"
+                                    className="w-11 h-11 rounded-full object-cover border border-slate-800"
                                   />
                                 ) : (
-                                  <div className="w-11 h-11 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm border border-slate-200">
+                                  <div className="w-11 h-11 rounded-full bg-slate-800 text-slate-200 flex items-center justify-center font-bold text-sm border border-slate-800">
                                     {log.passengerName.slice(0, 2).toUpperCase()}
                                   </div>
                                 )}
@@ -2447,7 +2447,7 @@ export const MotocarroDashboard: React.FC = () => {
                                   {log.passengerName}
                                 </h4>
                                 <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5">
-                                  <PhoneOutgoing className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                  <PhoneOutgoing className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                                   <span className="font-mono font-medium">{log.phone}</span>
                                   <span>•</span>
                                   <span className="text-[11px] text-gray-400">{log.dateFormatted}</span>
@@ -2470,15 +2470,15 @@ export const MotocarroDashboard: React.FC = () => {
                                     pickup_address: log.pickupAddress,
                                   })
                                 }
-                                className="tap h-9 w-9 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 grid place-items-center transition-colors cursor-pointer"
+                                className="tap h-9 w-9 rounded-full bg-emerald-500/15 hover:bg-emerald-500/20 text-emerald-300 grid place-items-center transition-colors cursor-pointer"
                                 title="Volver a llamar"
                               >
-                                <Phone className="w-4 h-4 text-emerald-600" />
+                                <Phone className="w-4 h-4 text-emerald-400" />
                               </a>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteCallLog(log.id)}
-                                className="tap p-2 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                className="tap p-2 rounded-full text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                                 title="Eliminar del registro"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -2489,7 +2489,7 @@ export const MotocarroDashboard: React.FC = () => {
                       </div>
                     ) : (
                       <div className="py-16 px-4 text-center">
-                        <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">
+                        <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-2 text-gray-400">
                           <Phone className="w-6 h-6" />
                         </div>
                         <p className="text-sm font-semibold text-gray-800">No hay llamadas registradas</p>
@@ -2508,14 +2508,14 @@ export const MotocarroDashboard: React.FC = () => {
         {/* VISTA DEL CHAT INDIVIDUAL (PANTALLA COMPLETA CON SCROLL FLUIDO)*/}
         {/* ============================================================== */}
         {activeChatRide && (
-          <div className="absolute inset-0 z-50 bg-slate-50 flex flex-col overflow-hidden select-text animate-in fade-in duration-150">
+          <div className="absolute inset-0 z-50 bg-slate-950 flex flex-col overflow-hidden select-text animate-in fade-in duration-150">
             {/* Cabecera del chat con botón de retroceso a la lista */}
-            <div className="bg-white px-4 py-3 pt-[max(env(safe-area-inset-top),14px)] border-b border-gray-100 flex items-center justify-between shadow-2xs shrink-0">
+            <div className="bg-slate-900 px-4 py-3 pt-[max(env(safe-area-inset-top),14px)] border-b border-slate-800 flex items-center justify-between shadow-2xs shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setActiveChatRide(null)}
-                  className="tap p-2 -ml-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors cursor-pointer shrink-0"
+                  className="tap p-2 -ml-2 rounded-full hover:bg-slate-800 text-gray-700 transition-colors cursor-pointer shrink-0"
                   aria-label="Volver a los mensajes"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -2526,22 +2526,22 @@ export const MotocarroDashboard: React.FC = () => {
                     <img
                       src={activeChatRide.client.avatar_url}
                       alt="Avatar"
-                      className="w-10 h-10 rounded-full object-cover border border-gray-200"
+                      className="w-10 h-10 rounded-full object-cover border border-slate-800"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm shadow-2xs">
+                    <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-300 font-bold flex items-center justify-center text-sm shadow-2xs">
                       {(activeChatRide.client?.full_name || "Pasajero").slice(0, 2).toUpperCase()}
                     </div>
                   )}
-                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-slate-900" />
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <h4 className="font-extrabold text-sm text-gray-900 leading-tight truncate">
                     {activeChatRide.client?.full_name || "Pasajero Traigo"}
                   </h4>
-                  <p className="text-[11px] text-emerald-600 font-bold truncate flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+                  <p className="text-[11px] text-emerald-400 font-bold truncate flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-emerald-400 shrink-0" />
                     <span className="truncate">{activeChatRide.pickup_address}</span>
                   </p>
                 </div>
@@ -2552,16 +2552,16 @@ export const MotocarroDashboard: React.FC = () => {
                   <a
                     href={`tel:${activeChatRide.contact_phone}`}
                     onClick={() => handleLogPhoneCall(activeChatRide)}
-                    className="tap h-9 w-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
+                    className="tap h-9 w-9 rounded-full bg-slate-800 hover:bg-gray-200 text-gray-700 grid place-items-center transition-colors cursor-pointer"
                     title="Llamar al pasajero"
                   >
-                    <Phone className="w-4 h-4 text-emerald-600" />
+                    <Phone className="w-4 h-4 text-emerald-400" />
                   </a>
                 )}
                 <button
                   type="button"
                   onClick={() => confirmDeleteChatPermanently(activeChatRide)}
-                  className="tap h-9 w-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 grid place-items-center transition-colors cursor-pointer"
+                  className="tap h-9 w-9 rounded-full bg-rose-500/15 hover:bg-rose-500/20 text-rose-400 grid place-items-center transition-colors cursor-pointer"
                   title="Eliminar chat permanentemente"
                   aria-label="Eliminar chat permanentemente"
                 >
@@ -2577,7 +2577,7 @@ export const MotocarroDashboard: React.FC = () => {
               style={{ WebkitOverflowScrolling: "touch" }}
             >
               <div className="text-center my-1">
-                <span className="text-[10px] font-bold text-gray-400 bg-white border border-gray-200 px-3 py-1 rounded-full shadow-2xs">
+                <span className="text-[10px] font-bold text-gray-400 bg-slate-900 border border-slate-800 px-3 py-1 rounded-full shadow-2xs">
                   Chat directo de carrera • Traigo
                 </span>
               </div>
@@ -2592,8 +2592,8 @@ export const MotocarroDashboard: React.FC = () => {
                     <div
                       className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xs select-text ${
                         isDriver
-                          ? "bg-slate-900 text-white rounded-br-xs"
-                          : "bg-white text-gray-800 border border-gray-200 rounded-bl-xs"
+                          ? "bg-emerald-500 text-slate-950 rounded-br-xs"
+                          : "bg-slate-900 text-gray-800 border border-slate-800 rounded-bl-xs"
                       }`}
                     >
                       <p>{msg.text}</p>
@@ -2608,7 +2608,7 @@ export const MotocarroDashboard: React.FC = () => {
             </div>
 
             {/* Chips de Respuestas Rápidas para el Conductor (diseño compacto, sin cortarse) */}
-            <div className="shrink-0 w-full bg-white border-t border-gray-100 py-2.5 px-3 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain">
+            <div className="shrink-0 w-full bg-slate-900 border-t border-slate-800 py-2.5 px-3 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain">
               <div className="flex items-center gap-1.5 whitespace-nowrap min-w-max pr-6">
                 {[
                   "¡Ya llegué!",
@@ -2622,7 +2622,7 @@ export const MotocarroDashboard: React.FC = () => {
                     key={idx}
                     type="button"
                     onClick={() => handleSendDriverMessage(chip)}
-                    className="tap inline-flex items-center shrink-0 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 text-[11px] font-bold border border-slate-200/80 cursor-pointer transition-colors shadow-2xs"
+                    className="tap inline-flex items-center shrink-0 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-800 active:bg-slate-300 text-slate-100 text-[11px] font-bold border border-slate-800 cursor-pointer transition-colors shadow-2xs"
                   >
                     {chip}
                   </button>
@@ -2631,7 +2631,7 @@ export const MotocarroDashboard: React.FC = () => {
             </div>
 
             {/* Input de Texto y Botón Enviar */}
-            <div className="shrink-0 p-3 border-t border-gray-100 bg-white flex items-center gap-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+            <div className="shrink-0 p-3 border-t border-slate-800 bg-slate-900 flex items-center gap-2 pb-[max(12px,env(safe-area-inset-bottom))]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -2644,12 +2644,12 @@ export const MotocarroDashboard: React.FC = () => {
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Escribe un mensaje al pasajero..."
-                  className="flex-1 bg-gray-100 border border-transparent focus:border-gray-300 text-xs text-gray-900 rounded-2xl px-4 py-2.5 outline-none font-medium placeholder-gray-400 focus:bg-white transition-all select-text"
+                  className="flex-1 bg-slate-800 border border-transparent focus:border-gray-300 text-xs text-gray-900 rounded-2xl px-4 py-2.5 outline-none font-medium placeholder-gray-400 focus:bg-slate-900 transition-all select-text"
                 />
                 <button
                   type="submit"
                   disabled={!chatInput.trim()}
-                  className="tap h-10 w-10 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-40 text-white grid place-items-center shadow-soft cursor-pointer transition-all shrink-0"
+                  className="tap h-10 w-10 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 grid place-items-center shadow-soft cursor-pointer transition-all shrink-0"
                   aria-label="Enviar mensaje"
                 >
                   <Send className="h-4 w-4 text-white" />
@@ -2664,18 +2664,18 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ============================================================== */}
         {chatToDelete && (
           <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl animate-in zoom-in-95">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <div className="bg-slate-900 rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl animate-in zoom-in-95">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto">
                 <Trash2 className="w-6 h-6" />
               </div>
 
               <div className="text-center space-y-1">
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-black text-white">
                   ¿Eliminar chat permanentemente?
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-400">
                   Se borrará toda la conversación y mensajes con{" "}
-                  <strong className="text-slate-800">
+                  <strong className="text-slate-100">
                     {chatToDelete.client?.full_name || "el pasajero"}
                   </strong>
                   . Esta acción no se puede deshacer.
@@ -2686,7 +2686,7 @@ export const MotocarroDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setChatToDelete(null)}
-                  className="tap flex-1 py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+                  className="tap flex-1 py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -2706,14 +2706,14 @@ export const MotocarroDashboard: React.FC = () => {
         {/* PESTAÑA DE GREMIOS (CREAR / UNIRSE / VER GREMIOS)              */}
         {/* ============================================================== */}
         {activeTab === "guilds" && (
-          <div className="absolute inset-0 z-20 bg-white flex flex-col pt-18 pb-24 animate-in fade-in duration-150">
+          <div className="absolute inset-0 z-20 bg-slate-900 flex flex-col pt-18 pb-24 animate-in fade-in duration-150">
             {/* Cabecera */}
-            <div className="px-4 pb-3 border-b border-slate-100 shrink-0">
+            <div className="px-4 pb-3 border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Crown className="w-5 h-5 text-amber-500" />
-                <h2 className="text-base font-black text-slate-900">Gremios</h2>
+                <h2 className="text-base font-black text-white">Gremios</h2>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                 Únete a un gremio o crea el tuyo para recibir beneficios exclusivos
               </p>
             </div>
@@ -2724,13 +2724,13 @@ export const MotocarroDashboard: React.FC = () => {
                 {/* Crear Gremio */}
                 <button
                   type="button"
-                  className="tap p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/80 border border-amber-200/80 flex flex-col items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transition-all"
+                  className="tap p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/80 border border-amber-500/30 flex flex-col items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transition-all"
                 >
                   <div className="h-11 w-11 rounded-xl bg-amber-500 flex items-center justify-center shadow-sm">
                     <Crown className="w-5.5 h-5.5 text-white" />
                   </div>
-                  <span className="text-xs font-extrabold text-slate-900">Crear Gremio</span>
-                  <span className="text-[10px] text-slate-500 font-medium text-center leading-tight">
+                  <span className="text-xs font-extrabold text-white">Crear Gremio</span>
+                  <span className="text-[10px] text-slate-400 font-medium text-center leading-tight">
                     Forma tu propio grupo de conductores
                   </span>
                 </button>
@@ -2738,13 +2738,13 @@ export const MotocarroDashboard: React.FC = () => {
                 {/* Unirse a Gremio */}
                 <button
                   type="button"
-                  className="tap p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/80 border border-emerald-200/80 flex flex-col items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transition-all"
+                  className="tap p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/80 border border-emerald-500/30 flex flex-col items-center gap-2 cursor-pointer hover:shadow-md active:scale-95 transition-all"
                 >
                   <div className="h-11 w-11 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm">
                     <UserPlus className="w-5.5 h-5.5 text-white" />
                   </div>
-                  <span className="text-xs font-extrabold text-slate-900">Unirse</span>
-                  <span className="text-[10px] text-slate-500 font-medium text-center leading-tight">
+                  <span className="text-xs font-extrabold text-white">Unirse</span>
+                  <span className="text-[10px] text-slate-400 font-medium text-center leading-tight">
                     Ingresa con un código de invitación
                   </span>
                 </button>
@@ -2756,84 +2756,84 @@ export const MotocarroDashboard: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Buscar gremios en tu zona..."
-                  className="w-full h-10 pl-9 pr-3 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 outline-none text-slate-900 placeholder:text-slate-400 focus:border-slate-400 transition-colors"
+                  className="w-full h-10 pl-9 pr-3 rounded-xl text-xs font-semibold bg-slate-950 border border-slate-800 outline-none text-white placeholder:text-slate-500 focus:border-emerald-500 transition-colors"
                 />
               </div>
 
               {/* Gremios Disponibles */}
               <div>
-                <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">
                   Gremios en tu zona
                 </h3>
 
                 <div className="space-y-2.5">
                   {/* Gremio 1 */}
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 flex items-center gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-amber-100 border border-amber-200/80 flex items-center justify-center shrink-0">
-                      <Shield className="w-5 h-5 text-amber-600" />
+                  <div className="p-3.5 bg-slate-950 rounded-2xl border border-slate-800 flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-amber-400" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900">Motocarros Sincelejo</p>
+                      <p className="text-xs font-extrabold text-white">Motocarros Sincelejo</p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-0.5">
+                        <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-0.5">
                           <Users className="w-3 h-3" /> 24 miembros
                         </span>
-                        <span className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                        <span className="text-[10px] text-amber-400 font-bold flex items-center gap-0.5">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.8
                         </span>
                       </div>
                     </div>
                     <button
                       type="button"
-                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black active:scale-95 transition-all"
+                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-[10px] font-bold cursor-pointer hover:bg-emerald-400 active:scale-95 transition-all"
                     >
                       Unirse
                     </button>
                   </div>
 
                   {/* Gremio 2 */}
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 flex items-center gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-emerald-100 border border-emerald-200/80 flex items-center justify-center shrink-0">
-                      <Shield className="w-5 h-5 text-emerald-600" />
+                  <div className="p-3.5 bg-slate-950 rounded-2xl border border-slate-800 flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-emerald-400" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900">Conductores del Caribe</p>
+                      <p className="text-xs font-extrabold text-white">Conductores del Caribe</p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-0.5">
+                        <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-0.5">
                           <Users className="w-3 h-3" /> 56 miembros
                         </span>
-                        <span className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                        <span className="text-[10px] text-amber-400 font-bold flex items-center gap-0.5">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.9
                         </span>
                       </div>
                     </div>
                     <button
                       type="button"
-                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black active:scale-95 transition-all"
+                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-[10px] font-bold cursor-pointer hover:bg-emerald-400 active:scale-95 transition-all"
                     >
                       Unirse
                     </button>
                   </div>
 
                   {/* Gremio 3 */}
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 flex items-center gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-blue-100 border border-blue-200/80 flex items-center justify-center shrink-0">
-                      <Shield className="w-5 h-5 text-blue-600" />
+                  <div className="p-3.5 bg-slate-950 rounded-2xl border border-slate-800 flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center shrink-0">
+                      <Shield className="w-5 h-5 text-blue-400" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-extrabold text-slate-900">Ruta Express Sucre</p>
+                      <p className="text-xs font-extrabold text-white">Ruta Express Sucre</p>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-0.5">
+                        <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-0.5">
                           <Users className="w-3 h-3" /> 18 miembros
                         </span>
-                        <span className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                        <span className="text-[10px] text-amber-400 font-bold flex items-center gap-0.5">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.6
                         </span>
                       </div>
                     </div>
                     <button
                       type="button"
-                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black active:scale-95 transition-all"
+                      className="tap shrink-0 px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-[10px] font-bold cursor-pointer hover:bg-emerald-400 active:scale-95 transition-all"
                     >
                       Unirse
                     </button>
@@ -2842,11 +2842,11 @@ export const MotocarroDashboard: React.FC = () => {
               </div>
 
               {/* Info de beneficios */}
-              <div className="flex items-start gap-2.5 p-3 bg-amber-50/70 rounded-2xl border border-amber-100">
-                <Info className="w-4.5 h-4.5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2.5 p-3 bg-amber-500/15 rounded-2xl border border-amber-500/30">
+                <Info className="w-4.5 h-4.5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-[11px] font-bold text-amber-900">¿Por qué unirte a un gremio?</p>
-                  <ul className="text-[10px] text-amber-800 font-medium mt-1 space-y-0.5 leading-relaxed">
+                  <p className="text-[11px] font-bold text-amber-300">¿Por qué unirte a un gremio?</p>
+                  <ul className="text-[10px] text-amber-300 font-medium mt-1 space-y-0.5 leading-relaxed">
                     <li>• Viajes prioritarios en tu zona</li>
                     <li>• Tarifas preferenciales para miembros</li>
                     <li>• Soporte y respaldo del grupo</li>
@@ -2863,30 +2863,30 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ============================================================== */}
         <aside
           id="driver-drawer"
-          className={`absolute inset-0 w-full h-full z-[60] transition-transform duration-300 ease-out flex flex-col p-5 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar bg-white text-slate-900 ${
+          className={`absolute inset-0 w-full h-full z-[60] transition-transform duration-300 ease-out flex flex-col p-5 pt-[max(env(safe-area-inset-top),20px)] overflow-y-auto no-scrollbar bg-slate-900 text-white ${
             drawerOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           {activeDrawerView ? (
             /* SUB-VISTA DETALLADA DENTRO DEL DRAWER */
             <div className="flex-1 flex flex-col animate-in fade-in duration-200">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <button
                   type="button"
                   onClick={() => setActiveDrawerView(null)}
-                  className="tap flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className="tap flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   <span>Volver</span>
                 </button>
-                <h4 className="font-extrabold text-sm text-slate-900">{activeDrawerView}</h4>
+                <h4 className="font-extrabold text-sm text-white">{activeDrawerView}</h4>
                 <button
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false);
                     setActiveDrawerView(null);
                   }}
-                  className="tap p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                  className="tap p-1.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2894,8 +2894,8 @@ export const MotocarroDashboard: React.FC = () => {
 
               <div className="flex-1 overflow-y-auto py-4 space-y-4 no-scrollbar">
                 {saveSuccessMsg && (
-                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="p-2.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span>{saveSuccessMsg}</span>
                   </div>
                 )}
@@ -2904,13 +2904,13 @@ export const MotocarroDashboard: React.FC = () => {
                 {activeDrawerView === "Configuración" && (
                   <div className="space-y-4">
                     {/* Formulario Editar Perfil (Estilo Idéntico a la Vista Principal del Cliente) */}
-                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-3.5 shadow-2xs">
-                      <h5 className="font-extrabold text-xs uppercase tracking-wider text-slate-500">
+                    <div className="p-4 bg-slate-950 rounded-3xl border border-slate-800 space-y-3.5 shadow-2xs">
+                      <h5 className="font-extrabold text-xs uppercase tracking-wider text-slate-400">
                         Editar Perfil
                       </h5>
 
                       {/* Vista previa y carga de foto desde archivo/cámara */}
-                      <div className="flex items-center gap-4 pb-3 border-b border-slate-200/60">
+                      <div className="flex items-center gap-4 pb-3 border-b border-slate-800">
                         <div className="relative shrink-0">
                           {avatarUrl ? (
                             <img
@@ -2919,7 +2919,7 @@ export const MotocarroDashboard: React.FC = () => {
                               className="h-16 w-16 rounded-full object-cover shadow-soft ring-1 ring-black/5"
                             />
                           ) : (
-                            <div className="h-16 w-16 rounded-full bg-slate-900 grid place-items-center text-white shadow-soft">
+                            <div className="h-16 w-16 rounded-full bg-slate-900 border border-slate-800 grid place-items-center text-white shadow-soft">
                               <User className="h-8 w-8 text-white" />
                             </div>
                           )}
@@ -2927,7 +2927,7 @@ export const MotocarroDashboard: React.FC = () => {
                             type="button"
                             onClick={() => avatarInputRef.current?.click()}
                             disabled={savingAvatar}
-                            className="tap absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-slate-900 hover:bg-black text-white border-2 border-white grid place-items-center shadow-soft cursor-pointer"
+                            className="tap absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-2 border-white grid place-items-center shadow-soft cursor-pointer"
                             title="Cambiar foto"
                           >
                             {savingAvatar ? (
@@ -2940,7 +2940,7 @@ export const MotocarroDashboard: React.FC = () => {
 
                         <div className="flex-1 min-w-0 space-y-2">
                           <div>
-                            <p className="text-xs font-extrabold text-slate-900">Foto de perfil</p>
+                            <p className="text-xs font-extrabold text-white">Foto de perfil</p>
                             <p className="text-[11px] text-slate-400 font-medium">
                               Carga una foto desde tu galería o cámara
                             </p>
@@ -2950,7 +2950,7 @@ export const MotocarroDashboard: React.FC = () => {
                               type="button"
                               onClick={() => avatarInputRef.current?.click()}
                               disabled={savingAvatar}
-                              className="tap px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-soft cursor-pointer flex items-center gap-1.5"
+                              className="tap px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-soft cursor-pointer flex items-center gap-1.5"
                             >
                               <Upload className="h-3.5 w-3.5" />
                               <span>Cargar foto</span>
@@ -2960,7 +2960,7 @@ export const MotocarroDashboard: React.FC = () => {
                                 type="button"
                                 onClick={handleRemoveAvatar}
                                 disabled={savingAvatar}
-                                className="tap px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-50 text-xs font-bold cursor-pointer"
+                                className="tap px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-500/15 text-xs font-bold cursor-pointer"
                               >
                                 Quitar
                               </button>
@@ -2972,7 +2972,7 @@ export const MotocarroDashboard: React.FC = () => {
                       {/* Input Correo Electrónico (Solo Lectura) */}
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="block text-[11px] font-bold text-slate-600">
+                          <label className="block text-[11px] font-bold text-slate-300">
                             Correo Electrónico
                           </label>
                           <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
@@ -2985,7 +2985,7 @@ export const MotocarroDashboard: React.FC = () => {
                             readOnly
                             disabled
                             value={profile?.email || user?.email || "No registrado"}
-                            className="w-full h-11 pl-9 pr-3.5 rounded-xl text-xs font-semibold border cursor-not-allowed select-none bg-slate-100/80 border-slate-200 text-slate-500"
+                            className="w-full h-11 pl-9 pr-3.5 rounded-xl text-xs font-semibold border cursor-not-allowed select-none bg-slate-800/80 border-slate-800 text-slate-400"
                           />
                           <Mail className="absolute left-3 top-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
                         </div>
@@ -2994,7 +2994,7 @@ export const MotocarroDashboard: React.FC = () => {
                       {/* Input Número de Cédula (Solo Lectura) */}
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="block text-[11px] font-bold text-slate-600">
+                          <label className="block text-[11px] font-bold text-slate-300">
                             Número de Cédula / Documento
                           </label>
                           <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
@@ -3007,7 +3007,7 @@ export const MotocarroDashboard: React.FC = () => {
                             readOnly
                             disabled
                             value={profile?.id_number || "No registrado"}
-                            className="w-full h-11 pl-9 pr-3.5 rounded-xl text-xs font-semibold border cursor-not-allowed select-none bg-slate-100/80 border-slate-200 text-slate-500"
+                            className="w-full h-11 pl-9 pr-3.5 rounded-xl text-xs font-semibold border cursor-not-allowed select-none bg-slate-800/80 border-slate-800 text-slate-400"
                           />
                           <CreditCard className="absolute left-3 top-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
                         </div>
@@ -3015,7 +3015,7 @@ export const MotocarroDashboard: React.FC = () => {
 
                       {/* Input Nombre Completo (Editable) */}
                       <div>
-                        <label className="block text-[11px] font-bold mb-1 text-slate-600">
+                        <label className="block text-[11px] font-bold mb-1 text-slate-300">
                           Nombre Completo
                         </label>
                         <input
@@ -3023,13 +3023,13 @@ export const MotocarroDashboard: React.FC = () => {
                           value={driverName}
                           onChange={(e) => setDriverName(e.target.value)}
                           placeholder="Tu nombre completo"
-                          className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
+                          className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-slate-900 border-slate-800 text-white placeholder:text-slate-500 focus:border-emerald-500"
                         />
                       </div>
 
                       {/* Input Número de Teléfono (Editable) */}
                       <div>
-                        <label className="block text-[11px] font-bold mb-1 text-slate-600">
+                        <label className="block text-[11px] font-bold mb-1 text-slate-300">
                           Número de Teléfono
                         </label>
                         <input
@@ -3051,7 +3051,7 @@ export const MotocarroDashboard: React.FC = () => {
                             }
                           }}
                           placeholder="Ej: 300 123 4567"
-                          className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400"
+                          className="w-full h-11 px-3.5 rounded-xl text-xs font-semibold outline-none border transition-colors bg-slate-900 border-slate-800 text-white placeholder:text-slate-500 focus:border-emerald-500"
                         />
                       </div>
 
@@ -3060,7 +3060,7 @@ export const MotocarroDashboard: React.FC = () => {
                         type="button"
                         disabled={savingProfile}
                         onClick={handleSaveDriverProfile}
-                        className="tap w-full h-12 rounded-2xl bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
+                        className="tap w-full h-12 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft cursor-pointer transition-all mt-2"
                       >
                         {savingProfile ? (
                           <>
@@ -3077,15 +3077,15 @@ export const MotocarroDashboard: React.FC = () => {
                     </div>
 
                     {/* Selector de Tarifa de Carrera */}
-                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-3 shadow-2xs">
+                    <div className="p-4 bg-slate-950 rounded-3xl border border-slate-800 space-y-3 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
                             Tarifa de Carrera
                           </span>
-                          <p className="text-[10px] text-slate-500 font-medium">Fija el valor base para tus viajes</p>
+                          <p className="text-[10px] text-slate-400 font-medium">Fija el valor base para tus viajes</p>
                         </div>
-                        <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800">
+                        <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300">
                           ${baseFare.toLocaleString("es-CO")}
                         </span>
                       </div>
@@ -3103,8 +3103,8 @@ export const MotocarroDashboard: React.FC = () => {
                             onClick={() => handleSelectFare(item.value)}
                             className={`p-2.5 rounded-xl text-left border text-xs font-extrabold transition-all cursor-pointer ${
                               baseFare === item.value
-                                ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                                ? "bg-emerald-500 text-slate-950 border-emerald-500 shadow-sm"
+                                : "bg-slate-900 text-slate-200 border-slate-800 hover:bg-slate-800"
                             }`}
                           >
                             {item.label}
@@ -3118,11 +3118,11 @@ export const MotocarroDashboard: React.FC = () => {
                           value={customFareInput}
                           onChange={(e) => setCustomFareInput(e.target.value)}
                           placeholder="Otra tarifa ($)"
-                          className="flex-1 bg-white border border-slate-200 font-bold text-xs px-3 py-2 rounded-xl outline-none"
+                          className="flex-1 bg-slate-900 border border-slate-800 font-bold text-xs px-3 py-2 rounded-xl outline-none"
                         />
                         <button
                           type="submit"
-                          className="px-4 py-2 bg-slate-900 text-white font-extrabold text-xs rounded-xl cursor-pointer"
+                          className="px-4 py-2 bg-emerald-500 text-slate-950 font-extrabold text-xs rounded-xl cursor-pointer"
                         >
                           Fijar
                         </button>
@@ -3131,15 +3131,15 @@ export const MotocarroDashboard: React.FC = () => {
 
                     {/* Notificación si hay una petición de cambio pendiente */}
                     {pendingVehiclePetition && (
-                      <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 space-y-1 shadow-2xs">
+                      <div className="p-3.5 bg-amber-500/15 border border-amber-500/30 rounded-2xl text-amber-300 space-y-1 shadow-2xs">
                         <div className="flex items-center gap-1.5 font-bold text-xs">
-                          <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                           <span>Petición de cambio en revisión</span>
                         </div>
-                        <p className="text-[11px] text-amber-800 leading-snug">
+                        <p className="text-[11px] text-amber-300 leading-snug">
                           Nueva placa: <strong className="font-mono">{pendingVehiclePetition.plate}</strong> • {pendingVehiclePetition.model}.
                         </p>
-                        <p className="text-[10px] text-amber-600 pt-0.5">
+                        <p className="text-[10px] text-amber-400 pt-0.5">
                           La administración está validando los datos para su respectiva aprobación.
                         </p>
                       </div>
@@ -3149,7 +3149,7 @@ export const MotocarroDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowVehiclePetitionModal(true)}
-                      className="tap w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft transition-all cursor-pointer"
+                      className="tap w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-soft transition-all cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5 text-white" />
                       <span>Mandar Petición de Cambio de Vehículo</span>
@@ -3160,14 +3160,14 @@ export const MotocarroDashboard: React.FC = () => {
                 {/* VISTA DETALLADA: PERMISOS DE LA APLICACIÓN */}
                 {activeDrawerView === "Permisos" && (
                   <div className="space-y-4">
-                    <div className="p-4 bg-slate-50 rounded-3xl border border-slate-200/90 space-y-1 shadow-2xs">
-                      <div className="flex items-center gap-2 text-slate-900">
-                        <ShieldCheck className="w-4 h-4 text-slate-800" />
+                    <div className="p-4 bg-slate-950 rounded-3xl border border-slate-800 space-y-1 shadow-2xs">
+                      <div className="flex items-center gap-2 text-white">
+                        <ShieldCheck className="w-4 h-4 text-slate-100" />
                         <h5 className="font-extrabold text-xs uppercase tracking-wider">
                           Permisos del Conductor
                         </h5>
                       </div>
-                      <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
+                      <p className="text-[11px] text-slate-400 font-medium leading-relaxed">
                         Gestiona y verifica todos los accesos que necesita la aplicación para enviar solicitudes, navegar y operar en segundo plano. Al activarlos, tu teléfono te solicitará la confirmación del sistema.
                       </p>
                     </div>
@@ -3175,14 +3175,14 @@ export const MotocarroDashboard: React.FC = () => {
 
                     <div className="space-y-2.5">
                       {/* Permiso de Sonido y Alertas */}
-                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="p-4 bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-start gap-3">
-                          <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-800 shrink-0 mt-0.5">
+                          <div className="p-2.5 rounded-2xl bg-slate-800 text-slate-100 shrink-0 mt-0.5">
                             <Volume2 className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-900">Permiso de Sonido y Alertas</p>
-                            <p className="text-[11px] text-slate-500 leading-snug">
+                            <p className="text-xs font-black text-white">Permiso de Sonido y Alertas</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
                               Emite un tono audible inmediato al entrar una nueva solicitud de viaje.
                             </p>
                           </div>
@@ -3197,7 +3197,7 @@ export const MotocarroDashboard: React.FC = () => {
                           aria-checked={soundEnabled}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-900 shadow-md transition duration-200 ease-in-out ${
                               soundEnabled ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
@@ -3205,14 +3205,14 @@ export const MotocarroDashboard: React.FC = () => {
                       </div>
 
                       {/* Permiso de Ubicación GPS */}
-                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="p-4 bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-start gap-3">
-                          <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-800 shrink-0 mt-0.5">
+                          <div className="p-2.5 rounded-2xl bg-slate-800 text-slate-100 shrink-0 mt-0.5">
                             <Navigation className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-900">Permiso de Ubicación (GPS)</p>
-                            <p className="text-[11px] text-slate-500 leading-snug">
+                            <p className="text-xs font-black text-white">Permiso de Ubicación (GPS)</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
                               Rastreo por satélite para despachar pasajeros cercanos y trazar la ruta en calles.
                             </p>
                           </div>
@@ -3227,7 +3227,7 @@ export const MotocarroDashboard: React.FC = () => {
                           aria-checked={locationPerm}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-900 shadow-md transition duration-200 ease-in-out ${
                               locationPerm ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
@@ -3235,14 +3235,14 @@ export const MotocarroDashboard: React.FC = () => {
                       </div>
 
                       {/* Permiso de Notificaciones Push */}
-                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="p-4 bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-start gap-3">
-                          <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-800 shrink-0 mt-0.5">
+                          <div className="p-2.5 rounded-2xl bg-slate-800 text-slate-100 shrink-0 mt-0.5">
                             <Bell className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-900">Permiso de Notificaciones</p>
-                            <p className="text-[11px] text-slate-500 leading-snug">
+                            <p className="text-xs font-black text-white">Permiso de Notificaciones</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
                               Avisos con pantalla bloqueada o cuando la app está minimizada.
                             </p>
                           </div>
@@ -3257,7 +3257,7 @@ export const MotocarroDashboard: React.FC = () => {
                           aria-checked={pushPerm}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-900 shadow-md transition duration-200 ease-in-out ${
                               pushPerm ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
@@ -3265,14 +3265,14 @@ export const MotocarroDashboard: React.FC = () => {
                       </div>
 
                       {/* Permiso de Cámara y Fotos */}
-                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="p-4 bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-start gap-3">
-                          <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-800 shrink-0 mt-0.5">
+                          <div className="p-2.5 rounded-2xl bg-slate-800 text-slate-100 shrink-0 mt-0.5">
                             <Camera className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-900">Permiso de Cámara y Fotos</p>
-                            <p className="text-[11px] text-slate-500 leading-snug">
+                            <p className="text-xs font-black text-white">Permiso de Cámara y Fotos</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
                               Para actualizar tu foto de perfil y adjuntar documentos o reportes.
                             </p>
                           </div>
@@ -3287,7 +3287,7 @@ export const MotocarroDashboard: React.FC = () => {
                           aria-checked={cameraPerm}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-900 shadow-md transition duration-200 ease-in-out ${
                               cameraPerm ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
@@ -3295,14 +3295,14 @@ export const MotocarroDashboard: React.FC = () => {
                       </div>
 
                       {/* Permiso de Micrófono */}
-                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="p-4 bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-start gap-3">
-                          <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-800 shrink-0 mt-0.5">
+                          <div className="p-2.5 rounded-2xl bg-slate-800 text-slate-100 shrink-0 mt-0.5">
                             <Mic className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-900">Permiso de Micrófono (Audio)</p>
-                            <p className="text-[11px] text-slate-500 leading-snug">
+                            <p className="text-xs font-black text-white">Permiso de Micrófono (Audio)</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
                               Para llamadas de soporte y notas de voz directas con el pasajero.
                             </p>
                           </div>
@@ -3317,7 +3317,7 @@ export const MotocarroDashboard: React.FC = () => {
                           aria-checked={micPerm}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-900 shadow-md transition duration-200 ease-in-out ${
                               micPerm ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
@@ -3325,14 +3325,14 @@ export const MotocarroDashboard: React.FC = () => {
                       </div>
 
                       {/* Permiso de Segundo Plano */}
-                      <div className="p-4 bg-white border border-slate-200 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="p-4 bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-between gap-3 shadow-2xs">
                         <div className="flex items-start gap-3">
-                          <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-800 shrink-0 mt-0.5">
+                          <div className="p-2.5 rounded-2xl bg-slate-800 text-slate-100 shrink-0 mt-0.5">
                             <BatteryCharging className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="text-xs font-black text-slate-900">Permiso de Segundo Plano</p>
-                            <p className="text-[11px] text-slate-500 leading-snug">
+                            <p className="text-xs font-black text-white">Permiso de Segundo Plano</p>
+                            <p className="text-[11px] text-slate-400 leading-snug">
                               Evita que el sistema operativo suspenda la app mientras esperas pasajeros.
                             </p>
                           </div>
@@ -3347,7 +3347,7 @@ export const MotocarroDashboard: React.FC = () => {
                           aria-checked={backgroundPerm}
                         >
                           <span
-                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
+                            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-900 shadow-md transition duration-200 ease-in-out ${
                               backgroundPerm ? "translate-x-5" : "translate-x-0"
                             }`}
                           />
@@ -3360,8 +3360,8 @@ export const MotocarroDashboard: React.FC = () => {
                 {/* VISTA DETALLADA: AYUDA Y SOPORTE */}
                 {activeDrawerView === "Ayuda y Soporte" && (
                   <div className="space-y-3">
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
-                      <p className="text-xs font-bold text-slate-700 leading-relaxed">
+                    <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2">
+                      <p className="text-xs font-bold text-slate-200 leading-relaxed">
                         Si tienes algún problema con una carrera, la aplicación o tu cuenta, comunícate directamente con la central de soporte por WhatsApp.
                       </p>
                       <button
@@ -3382,27 +3382,27 @@ export const MotocarroDashboard: React.FC = () => {
             <div className="flex-1 flex flex-col justify-between">
               <div>
                 {/* CABECERA: FOTO Y NOMBRE SUBIDOS ARRIBA */}
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                   <div className="flex items-center gap-3">
                     <div className="relative shrink-0">
                       {avatarUrl ? (
                         <img
                           src={avatarUrl}
                           alt={profile?.full_name || "Conductor"}
-                          className="w-14 h-14 rounded-full object-cover border-2 border-slate-200 shadow-sm"
+                          className="w-14 h-14 rounded-full object-cover border-2 border-slate-800 shadow-sm"
                         />
                       ) : (
-                        <div className="w-14 h-14 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 font-bold">
+                        <div className="w-14 h-14 rounded-full bg-slate-800 border border-slate-800 flex items-center justify-center text-slate-300 font-bold">
                           <User className="w-7 h-7 text-slate-400" />
                         </div>
                       )}
                     </div>
 
                     <div>
-                      <h3 className="font-extrabold text-base leading-tight text-slate-900">
+                      <h3 className="font-extrabold text-base leading-tight text-white">
                         {profile?.full_name || "Conductor Traigo"}
                       </h3>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold mt-0.5">
+                      <div className="flex items-center gap-2 text-xs text-slate-400 font-semibold mt-0.5">
                         <span className="font-mono">{plate || "Sin placa"}</span>
                         <span>•</span>
                         <span className="flex items-center gap-0.5 text-amber-500 font-black">
@@ -3419,7 +3419,7 @@ export const MotocarroDashboard: React.FC = () => {
                       setDrawerOpen(false);
                       setActiveDrawerView(null);
                     }}
-                    className="tap p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer shrink-0"
+                    className="tap p-2 rounded-full bg-slate-800 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer shrink-0"
                     aria-label="Cerrar menú"
                   >
                     <X className="h-5 w-5" />
@@ -3430,17 +3430,17 @@ export const MotocarroDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveDrawerView("Configuración")}
-                  className="tap w-full text-left mt-4 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 hover:bg-emerald-100/60 transition-all cursor-pointer flex items-center justify-between"
+                  className="tap w-full text-left mt-4 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/20 transition-all cursor-pointer flex items-center justify-between"
                 >
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                       Tarifa Base de Carrera
                     </span>
-                    <p className="text-sm font-black text-slate-900 mt-0.5">
+                    <p className="text-sm font-black text-white mt-0.5">
                       ${baseFare.toLocaleString("es-CO")}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-xl shadow-xs">
+                  <span className="text-xs font-bold text-emerald-300 bg-slate-900 px-2.5 py-1 rounded-xl shadow-xs">
                     Configurar ›
                   </span>
                 </button>
@@ -3458,9 +3458,9 @@ export const MotocarroDashboard: React.FC = () => {
                       onClick={() => {
                         setActiveDrawerView(item.label as DriverDrawerView);
                       }}
-                      className="tap w-full flex items-center gap-3.5 rounded-2xl px-3.5 py-3 font-semibold text-slate-800 hover:bg-slate-100 active:bg-slate-200 text-left transition-colors cursor-pointer"
+                      className="tap w-full flex items-center gap-3.5 rounded-2xl px-3.5 py-3 font-semibold text-slate-100 hover:bg-slate-800 active:bg-slate-800 text-left transition-colors cursor-pointer"
                     >
-                      <item.icon className="h-5 w-5 text-emerald-600 shrink-0" />
+                      <item.icon className="h-5 w-5 text-emerald-400 shrink-0" />
                       <span className="flex-1 text-sm font-bold">{item.label}</span>
                       <span className="text-xs text-slate-400">›</span>
                     </button>
@@ -3470,41 +3470,41 @@ export const MotocarroDashboard: React.FC = () => {
                 {/* ============================================================== */}
                 {/* SECCIÓN GREMIOS (DEBAJO DEL MENÚ DE OPCIONES) */}
                 {/* ============================================================== */}
-                <div className="mt-4 pt-3 border-t border-slate-100">
+                <div className="mt-4 pt-3 border-t border-slate-800">
                   {/* Tarjeta de Gremio compacta */}
-                  <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-200/70 space-y-2">
+                  <div className="p-3 bg-slate-950/70 rounded-2xl border border-slate-800 space-y-2">
                     {/* Header: Icono + Nombre + Badge */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-emerald-50 border border-emerald-200/60 flex items-center justify-center">
-                          <Shield className="w-4 h-4 text-emerald-600" />
+                        <div className="h-8 w-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                          <Shield className="w-4 h-4 text-emerald-400" />
                         </div>
                         <div>
-                          <p className="text-[11px] font-extrabold text-slate-900 leading-tight">Motocarros Sincelejo</p>
+                          <p className="text-[11px] font-extrabold text-white leading-tight">Motocarros Sincelejo</p>
                           <p className="text-[9px] text-slate-400 font-semibold">Gremio Regional</p>
                         </div>
                       </div>
-                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[9px] font-black uppercase tracking-wide border border-emerald-100">
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[9px] font-black uppercase tracking-wide border border-emerald-500/30">
                         Miembro
                       </span>
                     </div>
 
                     {/* Estadísticas: Miembros · Rating · Ranking en fila compacta */}
-                    <div className="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-slate-100">
+                    <div className="flex items-center justify-between bg-slate-900 rounded-xl px-3 py-2 border border-slate-800">
                       <div className="flex items-center gap-1.5">
                         <Users className="w-3 h-3 text-slate-400" />
-                        <span className="text-xs font-black text-slate-900">24</span>
+                        <span className="text-xs font-black text-white">24</span>
                         <span className="text-[9px] text-slate-400 font-semibold">miembros</span>
                       </div>
                       <span className="text-slate-200">|</span>
                       <div className="flex items-center gap-1">
                         <Star className="w-3 h-3 text-emerald-500 fill-emerald-400" />
-                        <span className="text-xs font-black text-slate-900">4.8</span>
+                        <span className="text-xs font-black text-white">4.8</span>
                       </div>
                       <span className="text-slate-200">|</span>
                       <div className="flex items-center gap-1">
-                        <Crown className="w-3 h-3 text-slate-500" />
-                        <span className="text-xs font-black text-slate-900">#3</span>
+                        <Crown className="w-3 h-3 text-slate-400" />
+                        <span className="text-xs font-black text-white">#3</span>
                         <span className="text-[9px] text-slate-400 font-semibold">ranking</span>
                       </div>
                     </div>
@@ -3513,11 +3513,11 @@ export const MotocarroDashboard: React.FC = () => {
               </div>
 
               {/* BOTÓN CERRAR SESIÓN ABAJO DEL DRAWER */}
-              <div className="pt-4 border-t border-slate-100">
+              <div className="pt-4 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => signOut()}
-                  className="tap w-full py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="tap w-full py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-rose-500/15 hover:text-rose-400 text-slate-200 font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <LogOut className="w-4 h-4 text-rose-500" />
                   <span>Cerrar sesión</span>
@@ -3532,14 +3532,14 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ============================================================== */}
         {ratingModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-            <div className="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl space-y-4 animate-in zoom-in-95">
+            <div className="w-full max-w-sm bg-slate-900 rounded-3xl p-5 shadow-2xl space-y-4 animate-in zoom-in-95">
               <div className="text-center space-y-1">
-                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-xl">
+                <div className="w-12 h-12 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-xl">
                   ✨
                 </div>
-                <h3 className="text-base font-black text-slate-900">¡Carrera Finalizada!</h3>
-                <p className="text-xs text-slate-500 font-medium">
-                  Cobro: <strong className="text-emerald-600 font-black">${finishedRide?.amount.toLocaleString("es-CO")}</strong> ({finishedRide?.payment_method})
+                <h3 className="text-base font-black text-white">¡Carrera Finalizada!</h3>
+                <p className="text-xs text-slate-400 font-medium">
+                  Cobro: <strong className="text-emerald-400 font-black">${finishedRide?.amount.toLocaleString("es-CO")}</strong> ({finishedRide?.payment_method})
                 </p>
               </div>
 
@@ -3568,13 +3568,13 @@ export const MotocarroDashboard: React.FC = () => {
                 value={ratingComment}
                 onChange={(e) => setRatingComment(e.target.value)}
                 placeholder="Comentario sobre el viaje (opcional)"
-                className="w-full bg-slate-50 border border-slate-200 text-xs rounded-xl px-3 py-2.5 outline-none font-medium placeholder:text-slate-400"
+                className="w-full bg-slate-950 border border-slate-800 text-xs rounded-xl px-3 py-2.5 outline-none font-medium placeholder:text-slate-500"
               />
 
               <button
                 type="button"
                 onClick={handleSubmitRating}
-                className="tap w-full py-3 bg-slate-900 hover:bg-black text-white font-extrabold text-xs rounded-2xl shadow-soft cursor-pointer transition-colors"
+                className="tap w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs rounded-2xl shadow-soft cursor-pointer transition-colors"
               >
                 Completar y continuar
               </button>
@@ -3587,14 +3587,14 @@ export const MotocarroDashboard: React.FC = () => {
         {/* ============================================================== */}
         {showVehiclePetitionModal && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-slate-100">
+            <div className="bg-slate-900 rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl border border-slate-800">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2.5 rounded-2xl bg-slate-100 text-slate-900">
-                    <CarFront className="w-5 h-5 text-slate-900" />
+                  <div className="p-2.5 rounded-2xl bg-slate-800 text-white">
+                    <CarFront className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-sm text-slate-900 leading-tight">
+                    <h4 className="font-extrabold text-sm text-white leading-tight">
                       Cambio de Vehículo
                     </h4>
                     <p className="text-[10px] text-slate-400 font-medium">
@@ -3605,15 +3605,15 @@ export const MotocarroDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowVehiclePetitionModal(false)}
-                  className="tap p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="tap p-1.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl text-[11px] text-slate-600 font-medium leading-relaxed">
+              <div className="p-3 bg-slate-950 border border-slate-800 rounded-2xl text-[11px] text-slate-300 font-medium leading-relaxed">
                 <p>
-                  Vehículo actual: <strong className="font-mono text-slate-900">{plate || "S/P"}</strong> ({vehicleModel} - {vehicleColor})
+                  Vehículo actual: <strong className="font-mono text-white">{plate || "S/P"}</strong> ({vehicleModel} - {vehicleColor})
                 </p>
                 <p className="text-[10px] text-slate-400 mt-1">
                   Ingresa los datos del nuevo vehículo. La administración validará la documentación y SOAT antes de habilitarlo.
@@ -3622,7 +3622,7 @@ export const MotocarroDashboard: React.FC = () => {
 
               <form onSubmit={handleSendVehiclePetition} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Nueva Placa *
                   </label>
                   <input
@@ -3631,12 +3631,12 @@ export const MotocarroDashboard: React.FC = () => {
                     value={petitionNewPlate}
                     onChange={(e) => setPetitionNewPlate(e.target.value.toUpperCase())}
                     placeholder="Ej: ABC-123"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 font-mono font-bold text-xs uppercase bg-white outline-none focus:border-slate-400"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-800 font-mono font-bold text-xs uppercase bg-slate-900 outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Nuevo Modelo / Marca *
                   </label>
                   <input
@@ -3645,12 +3645,12 @@ export const MotocarroDashboard: React.FC = () => {
                     value={petitionNewModel}
                     onChange={(e) => setPetitionNewModel(e.target.value)}
                     placeholder="Ej: Bajaj RE Torito 2024"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 font-bold text-xs bg-white outline-none focus:border-slate-400"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-800 font-bold text-xs bg-slate-900 outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Nuevo Color
                   </label>
                   <input
@@ -3658,12 +3658,12 @@ export const MotocarroDashboard: React.FC = () => {
                     value={petitionNewColor}
                     onChange={(e) => setPetitionNewColor(e.target.value)}
                     placeholder="Ej: Amarillo / Negro"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 font-bold text-xs bg-white outline-none focus:border-slate-400"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-800 font-bold text-xs bg-slate-900 outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Motivo o Justificación del Cambio
                   </label>
                   <textarea
@@ -3671,7 +3671,7 @@ export const MotocarroDashboard: React.FC = () => {
                     value={petitionReason}
                     onChange={(e) => setPetitionReason(e.target.value)}
                     placeholder="Ej: Renovación de vehículo o mantenimiento"
-                    className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white outline-none focus:border-slate-400 resize-none"
+                    className="w-full p-2.5 rounded-xl border border-slate-800 text-xs font-medium bg-slate-900 outline-none focus:border-emerald-500 resize-none"
                   />
                 </div>
 
@@ -3679,14 +3679,14 @@ export const MotocarroDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowVehiclePetitionModal(false)}
-                    className="tap flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition-colors"
+                    className="tap flex-1 h-11 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs cursor-pointer transition-colors"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={petitionSending}
-                    className="tap flex-1 h-11 rounded-xl bg-slate-900 hover:bg-black text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-soft cursor-pointer transition-colors disabled:opacity-50"
+                    className="tap flex-1 h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-soft cursor-pointer transition-colors disabled:opacity-50"
                   >
                     {petitionSending ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -3716,6 +3716,7 @@ export const MotocarroDashboard: React.FC = () => {
             tripsBadge={completedRides.length > 0 ? completedRides.length : ridesCountToday}
             earningsBadge={ridesCountToday > 0 ? ridesCountToday : completedRides.length}
             guildsBadge={3}
+            isDarkMode={true}
           />
         )}
 

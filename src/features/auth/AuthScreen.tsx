@@ -43,12 +43,12 @@ export const AuthScreen: React.FC = () => {
     return false;
   }, []);
 
-  // El login SIEMPRE debe estar en modo blanco: forzar modo claro sin excepciones
+  // Modo oscuro global permanente en toda la aplicación
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
+      document.documentElement.classList.add("dark");
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", "#ffffff");
+      if (meta) meta.setAttribute("content", "#0c0c0e");
     }
   }, []);
 
@@ -250,35 +250,35 @@ export const AuthScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full h-[100dvh] min-h-[100dvh] bg-slate-50 overflow-y-auto overflow-x-hidden flex flex-col items-center sm:justify-center p-0 sm:p-4 md:p-6 lg:p-8 font-sans select-none text-slate-900 overscroll-contain">
+    <div className="relative w-full h-[100dvh] min-h-[100dvh] bg-slate-950 overflow-y-auto overflow-x-hidden flex flex-col items-center sm:justify-center p-0 sm:p-4 md:p-6 lg:p-8 font-sans select-none text-slate-100 overscroll-contain">
       {/* Marco adaptable a cualquier pantalla */}
       <div
         id="app-auth"
-        className="relative w-full sm:max-w-md md:max-w-lg min-h-full sm:min-h-0 bg-white flex flex-col justify-between sm:justify-center px-6 pt-8 pb-28 sm:pb-8 sm:px-8 md:px-10 sm:rounded-3xl sm:shadow-2xl sm:border border-slate-200/80 my-auto shrink-0 transition-all"
+        className="relative w-full sm:max-w-md md:max-w-lg min-h-full sm:min-h-0 bg-slate-950 sm:bg-slate-900 flex flex-col justify-between sm:justify-center px-6 pt-10 pb-28 sm:pb-8 sm:px-8 md:px-10 sm:rounded-3xl sm:shadow-2xl sm:border sm:border-slate-800 my-auto shrink-0 transition-all"
       >
         <div className="w-full my-auto shrink-0">
           {/* Cabecera: Logo centrado */}
-          <div className="text-center mb-5 flex flex-col items-center shrink-0">
-            <div className="flex justify-center items-center mb-2">
+          <div className="text-center mb-6 flex flex-col items-center shrink-0">
+            <div className="flex justify-center items-center mb-1">
               <img
                 src={logoImg}
                 alt="Traigo"
-                className="h-12 w-auto max-w-[220px] object-contain transition-transform hover:scale-105"
+                className="h-20 sm:h-24 w-auto max-w-[290px] object-contain transition-transform hover:scale-105"
               />
             </div>
-            <p className="text-[12px] font-semibold text-slate-400">
+            <p className="text-[12px] font-medium text-slate-400">
               Viajes en motocarro, domicilios y encargos locales
             </p>
           </div>
 
           {/* Segmented Control de Iniciar sesión / Crear cuenta */}
           <div
-            className="relative h-12 rounded-full bg-slate-100 p-1 grid grid-cols-2 mb-5 border border-slate-200/70 shrink-0"
+            className="relative h-12 rounded-full bg-slate-900 sm:bg-slate-950 p-1 grid grid-cols-2 mb-5 border border-slate-800 shrink-0"
             role="tablist"
           >
             {/* Pastilla deslizante animada */}
             <div
-              className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-slate-900 shadow-sm transition-transform duration-300 ease-out pointer-events-none ${
+              className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/20 transition-transform duration-300 ease-out pointer-events-none ${
                 isLogin ? "translate-x-0 left-1" : "translate-x-full left-1"
               }`}
             />
@@ -293,8 +293,8 @@ export const AuthScreen: React.FC = () => {
                 setErrorMessage(null);
                 setSuccessMessage(null);
               }}
-              className={`relative z-10 flex items-center justify-center text-xs font-bold rounded-full transition-colors duration-200 cursor-pointer ${
-                isLogin ? "text-white" : "text-slate-500 hover:text-slate-800"
+              className={`relative z-10 flex items-center justify-center text-xs font-extrabold rounded-full transition-colors duration-200 cursor-pointer ${
+                isLogin ? "text-slate-950" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               Iniciar sesión
@@ -309,8 +309,8 @@ export const AuthScreen: React.FC = () => {
                 setErrorMessage(null);
                 setSuccessMessage(null);
               }}
-              className={`relative z-10 flex items-center justify-center text-xs font-bold rounded-full transition-colors duration-200 cursor-pointer ${
-                !isLogin ? "text-white" : "text-slate-500 hover:text-slate-800"
+              className={`relative z-10 flex items-center justify-center text-xs font-extrabold rounded-full transition-colors duration-200 cursor-pointer ${
+                !isLogin ? "text-slate-950" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               Crear cuenta
@@ -319,59 +319,59 @@ export const AuthScreen: React.FC = () => {
 
           {/* Mensajes de Alerta */}
           {errorMessage && (
-            <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 shrink-0">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+            <div className="mb-4 p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2.5 shrink-0">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
               <span className="font-medium">{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 shrink-0">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            <div className="mb-4 p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-start gap-2.5 shrink-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
               <span className="font-medium">{successMessage}</span>
             </div>
           )}
 
           {/* VISTA 1: Iniciar Sesión */}
           {isLogin && (
-            <form onSubmit={handleLoginSubmit} className="space-y-3 shrink-0">
+            <form onSubmit={handleLoginSubmit} className="space-y-3.5 shrink-0">
               {/* Correo Electrónico */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
                   Correo electrónico
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value.replace(/\s/g, ""))}
                     placeholder="Correo electrónico"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    className="w-full pl-10 pr-4 py-3 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
 
               {/* Contraseña */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
                   Contraseña
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    className="w-full pl-10 pr-10 py-3 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none transition-colors flex items-center justify-center cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 focus:outline-none transition-colors flex items-center justify-center cursor-pointer"
                     aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
                   >
                     {showPassword ? (
@@ -387,7 +387,7 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || isOAuthSubmitting}
-                className="tap w-full mt-3 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="tap w-full mt-3 py-3.5 px-4 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-xs rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
@@ -397,18 +397,18 @@ export const AuthScreen: React.FC = () => {
                 ) : (
                   <>
                     <span>Entrar a Traigo</span>
-                    <ArrowRight className="w-4 h-4 text-brand-400" />
+                    <ArrowRight className="w-4 h-4 text-slate-950" />
                   </>
                 )}
               </button>
 
               {/* Divisor */}
               <div className="relative my-4 flex items-center">
-                <div className="grow border-t border-slate-200" aria-hidden="true" />
-                <span className="shrink-0 px-3 text-[11px] font-semibold text-slate-400">
+                <div className="grow border-t border-slate-800" aria-hidden="true" />
+                <span className="shrink-0 px-3 text-[11px] font-semibold text-slate-500">
                   o continúa con
                 </span>
-                <div className="grow border-t border-slate-200" aria-hidden="true" />
+                <div className="grow border-t border-slate-800" aria-hidden="true" />
               </div>
 
               {/* Botones Continuar con Google (y Apple solo en iPhone/iOS) */}
@@ -417,11 +417,11 @@ export const AuthScreen: React.FC = () => {
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={isSubmitting || isOAuthSubmitting}
-                  className="tap py-2.5 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed border border-slate-200 text-slate-700 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="tap py-3 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed border border-slate-700/80 text-slate-100 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   {isOAuthSubmitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                      <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
                       <span>Conectando...</span>
                     </>
                   ) : (
@@ -454,7 +454,7 @@ export const AuthScreen: React.FC = () => {
                     type="button"
                     onClick={handleAppleSignIn}
                     disabled={isSubmitting || isOAuthSubmitting}
-                    className="tap py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="tap py-3 px-3 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-white font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <svg className="w-4 h-4 fill-current shrink-0 object-contain" viewBox="0 0 24 24">
                       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.38c.62-.75 1.04-1.8 0.93-2.85-.9.04-1.98.6-2.61 1.34-.56.65-.96 1.7-0.83 2.73.99.08 2.01-.5 2.51-1.22z" />
@@ -471,29 +471,29 @@ export const AuthScreen: React.FC = () => {
             <form onSubmit={handleStep1Proceed} className="space-y-3 shrink-0">
               {/* Nombre completo */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Nombre completo
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, ""))}
                     placeholder="Ej. Carlos Mendoza"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
 
               {/* Teléfono de contacto */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Teléfono de contacto (WhatsApp)
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="tel"
                     inputMode="numeric"
@@ -517,18 +517,18 @@ export const AuthScreen: React.FC = () => {
                       }
                     }}
                     placeholder="Ej. 312 456 7890"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
 
               {/* Número de Cédula / Documento de Identidad */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Cédula o documento de identidad
                 </label>
                 <div className="relative">
-                  <CreditCard className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <CreditCard className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="tel"
                     inputMode="numeric"
@@ -541,48 +541,48 @@ export const AuthScreen: React.FC = () => {
                       setIdNumber(onlyNums);
                     }}
                     placeholder="Ej. 1102849201"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
 
               {/* Correo Electrónico */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Correo electrónico
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value.replace(/\s/g, ""))}
                     placeholder="usuario@correo.com"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
 
               {/* Contraseña */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Contraseña
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+                    placeholder="Mínimo 8 caracteres"
+                    className="w-full pl-10 pr-10 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none transition-colors flex items-center justify-center cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 focus:outline-none transition-colors flex items-center justify-center cursor-pointer"
                     aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
                   >
                     {showPassword ? (
@@ -595,18 +595,18 @@ export const AuthScreen: React.FC = () => {
 
                 {/* Indicador interactivo de Contraseña Segura */}
                 {password.length > 0 && (
-                  <div className="mt-2 space-y-2 p-3 bg-slate-50 border border-slate-200/80 rounded-2xl animate-in fade-in duration-200">
+                  <div className="mt-2 space-y-2 p-3 bg-slate-900/90 border border-slate-800 rounded-2xl animate-in fade-in duration-200">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-700">
+                      <span className="text-[11px] font-bold text-slate-300">
                         Nivel de seguridad:
                       </span>
                       <span
                         className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
                           passwordScore <= 2
-                            ? "bg-rose-100 text-rose-700"
+                            ? "bg-rose-500/20 text-rose-300"
                             : passwordScore === 3
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-emerald-100 text-emerald-700"
+                            ? "bg-amber-500/20 text-amber-300"
+                            : "bg-emerald-500/20 text-emerald-300"
                         }`}
                       >
                         {passwordScore <= 1
@@ -635,7 +635,7 @@ export const AuthScreen: React.FC = () => {
                           <div
                             key={step}
                             className={`h-full rounded-full transition-all duration-300 ${
-                              isActive ? barColor : "bg-slate-200"
+                              isActive ? barColor : "bg-slate-800"
                             }`}
                           />
                         );
@@ -646,13 +646,13 @@ export const AuthScreen: React.FC = () => {
                     <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px]">
                       <div
                         className={`flex items-center gap-1.5 font-medium ${
-                          passwordCriteria.hasMinLength ? "text-emerald-600 font-bold" : "text-slate-400"
+                          passwordCriteria.hasMinLength ? "text-emerald-400 font-bold" : "text-slate-500"
                         }`}
                       >
                         {passwordCriteria.hasMinLength ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.5]" />
                         ) : (
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 ml-1 mr-1" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-600 ml-1 mr-1" />
                         )}
                         <span>Mínimo 8 caracteres</span>
                       </div>
@@ -660,40 +660,40 @@ export const AuthScreen: React.FC = () => {
                       <div
                         className={`flex items-center gap-1.5 font-medium ${
                           passwordCriteria.hasUpper && passwordCriteria.hasLower
-                            ? "text-emerald-600 font-bold"
-                            : "text-slate-400"
+                            ? "text-emerald-400 font-bold"
+                            : "text-slate-500"
                         }`}
                       >
                         {passwordCriteria.hasUpper && passwordCriteria.hasLower ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.5]" />
                         ) : (
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 ml-1 mr-1" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-600 ml-1 mr-1" />
                         )}
                         <span>Mayúscula y minúscula</span>
                       </div>
 
                       <div
                         className={`flex items-center gap-1.5 font-medium ${
-                          passwordCriteria.hasNumber ? "text-emerald-600 font-bold" : "text-slate-400"
+                          passwordCriteria.hasNumber ? "text-emerald-400 font-bold" : "text-slate-500"
                         }`}
                       >
                         {passwordCriteria.hasNumber ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.5]" />
                         ) : (
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 ml-1 mr-1" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-600 ml-1 mr-1" />
                         )}
                         <span>Al menos un número</span>
                       </div>
 
                       <div
                         className={`flex items-center gap-1.5 font-medium ${
-                          passwordCriteria.hasSpecial ? "text-emerald-600 font-bold" : "text-slate-400"
+                          passwordCriteria.hasSpecial ? "text-emerald-400 font-bold" : "text-slate-500"
                         }`}
                       >
                         {passwordCriteria.hasSpecial ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.5]" />
                         ) : (
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300 ml-1 mr-1" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-600 ml-1 mr-1" />
                         )}
                         <span>Símbolo especial (!@#$)</span>
                       </div>
@@ -704,12 +704,12 @@ export const AuthScreen: React.FC = () => {
 
               {/* Checkbox de Términos y Condiciones */}
               <div className="pt-2 pb-1">
-                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer select-none">
+                <label className="flex items-start gap-2.5 text-xs text-slate-400 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={acceptedTerms}
                     onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded-md border-slate-300 text-emerald-600 focus:ring-emerald-500/30 accent-emerald-600 cursor-pointer shrink-0"
+                    className="mt-0.5 h-4 w-4 rounded-md border-slate-700 bg-slate-900 text-emerald-500 focus:ring-emerald-500/30 accent-emerald-500 cursor-pointer shrink-0"
                   />
                   <span className="leading-snug text-[11px]">
                     He leído y acepto los{" "}
@@ -720,7 +720,7 @@ export const AuthScreen: React.FC = () => {
                         e.stopPropagation();
                         setIsTermsModalOpen(true);
                       }}
-                      className="font-extrabold text-emerald-600 hover:text-emerald-700 underline underline-offset-2 cursor-pointer"
+                      className="font-extrabold text-emerald-400 hover:text-emerald-300 underline underline-offset-2 cursor-pointer"
                     >
                       Términos, Condiciones y Política de Privacidad
                     </button>{" "}
@@ -733,7 +733,7 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || isOAuthSubmitting}
-                className="tap w-full mt-3 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="tap w-full mt-3 py-3.5 px-4 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-xs rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
@@ -743,18 +743,18 @@ export const AuthScreen: React.FC = () => {
                 ) : (
                   <>
                     <span>Comenzar ahora</span>
-                    <ArrowRight className="w-4 h-4 text-brand-400" />
+                    <ArrowRight className="w-4 h-4 text-slate-950" />
                   </>
                 )}
               </button>
 
               {/* Divisor */}
               <div className="relative my-4 flex items-center">
-                <div className="grow border-t border-slate-200" aria-hidden="true" />
-                <span className="shrink-0 px-3 text-[11px] font-semibold text-slate-400">
+                <div className="grow border-t border-slate-800" aria-hidden="true" />
+                <span className="shrink-0 px-3 text-[11px] font-semibold text-slate-500">
                   o continúa con
                 </span>
-                <div className="grow border-t border-slate-200" aria-hidden="true" />
+                <div className="grow border-t border-slate-800" aria-hidden="true" />
               </div>
 
               {/* Botones Continuar con Google (y Apple solo en iPhone/iOS) */}
@@ -763,11 +763,11 @@ export const AuthScreen: React.FC = () => {
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={isSubmitting || isOAuthSubmitting}
-                  className="tap py-2.5 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed border border-slate-200 text-slate-700 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="tap py-3 px-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed border border-slate-700/80 text-slate-100 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   {isOAuthSubmitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                      <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
                       <span>Conectando...</span>
                     </>
                   ) : (
@@ -800,7 +800,7 @@ export const AuthScreen: React.FC = () => {
                     type="button"
                     onClick={handleAppleSignIn}
                     disabled={isSubmitting || isOAuthSubmitting}
-                    className="tap py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-900 font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="tap py-3 px-3 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-white font-bold text-xs rounded-2xl shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <svg className="w-4 h-4 fill-current shrink-0 object-contain" viewBox="0 0 24 24">
                       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.38c.62-.75 1.04-1.8 0.93-2.85-.9.04-1.98.6-2.61 1.34-.56.65-.96 1.7-0.83 2.73.99.08 2.01-.5 2.51-1.22z" />
@@ -819,7 +819,7 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRegisterStep(1)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Volver a mis datos</span>
@@ -827,10 +827,10 @@ export const AuthScreen: React.FC = () => {
 
               {/* Título de la vista */}
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 mb-1">
+                <h3 className="text-base font-extrabold text-white mb-1">
                   ¿Cómo usarás Traigo?
                 </h3>
-                <p className="text-[12px] text-slate-500 font-medium">
+                <p className="text-[12px] text-slate-400 font-medium">
                   Elige la opción que mejor se adapte a tu actividad
                 </p>
               </div>
@@ -842,23 +842,23 @@ export const AuthScreen: React.FC = () => {
                   onClick={() => setRole("cliente")}
                   className={`p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between cursor-pointer ${
                     role === "cliente"
-                      ? "bg-brand-50 border-brand-500 shadow-sm"
-                      : "bg-slate-50 border-slate-200/80 hover:bg-slate-100/70"
+                      ? "bg-emerald-500/15 border-emerald-500 shadow-sm"
+                      : "bg-slate-900/80 border-slate-800 hover:bg-slate-800/80"
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                         role === "cliente"
-                          ? "bg-brand-500 text-white"
-                          : "bg-white text-slate-600 shadow-xs"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "bg-slate-800 text-slate-300"
                       }`}
                     >
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-slate-900">Cliente</h4>
-                      <p className="text-[11px] text-slate-500">
+                      <h4 className="text-xs font-bold text-white">Cliente</h4>
+                      <p className="text-[11px] text-slate-400">
                         Pedir domicilios, comida y solicitar motocarros
                       </p>
                     </div>
@@ -866,8 +866,8 @@ export const AuthScreen: React.FC = () => {
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
                       role === "cliente"
-                        ? "border-brand-500 bg-brand-500 text-white"
-                        : "border-slate-300 bg-white"
+                        ? "border-emerald-500 bg-emerald-500 text-slate-950"
+                        : "border-slate-700 bg-slate-900"
                     }`}
                   >
                     {role === "cliente" && <Check className="w-3 h-3 stroke-[3]" />}
@@ -879,23 +879,23 @@ export const AuthScreen: React.FC = () => {
                   onClick={() => setRole("repartidor")}
                   className={`p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between cursor-pointer ${
                     role === "repartidor"
-                      ? "bg-brand-50 border-brand-500 shadow-sm"
-                      : "bg-slate-50 border-slate-200/80 hover:bg-slate-100/70"
+                      ? "bg-emerald-500/15 border-emerald-500 shadow-sm"
+                      : "bg-slate-900/80 border-slate-800 hover:bg-slate-800/80"
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                         role === "repartidor"
-                          ? "bg-brand-500 text-white"
-                          : "bg-white text-slate-600 shadow-xs"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "bg-slate-800 text-slate-300"
                       }`}
                     >
                       <Bike className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-slate-900">Repartidor</h4>
-                      <p className="text-[11px] text-slate-500">
+                      <h4 className="text-xs font-bold text-white">Repartidor</h4>
+                      <p className="text-[11px] text-slate-400">
                         Entregar pedidos en moto o bicicleta y generar ingresos
                       </p>
                     </div>
@@ -903,8 +903,8 @@ export const AuthScreen: React.FC = () => {
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
                       role === "repartidor"
-                        ? "border-brand-500 bg-brand-500 text-white"
-                        : "border-slate-300 bg-white"
+                        ? "border-emerald-500 bg-emerald-500 text-slate-950"
+                        : "border-slate-700 bg-slate-900"
                     }`}
                   >
                     {role === "repartidor" && <Check className="w-3 h-3 stroke-[3]" />}
@@ -916,23 +916,23 @@ export const AuthScreen: React.FC = () => {
                   onClick={() => setRole("conductor_motocarro")}
                   className={`p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between cursor-pointer ${
                     role === "conductor_motocarro"
-                      ? "bg-brand-50 border-brand-500 shadow-sm"
-                      : "bg-slate-50 border-slate-200/80 hover:bg-slate-100/70"
+                      ? "bg-emerald-500/15 border-emerald-500 shadow-sm"
+                      : "bg-slate-900/80 border-slate-800 hover:bg-slate-800/80"
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                         role === "conductor_motocarro"
-                          ? "bg-brand-500 text-white"
-                          : "bg-white text-slate-600 shadow-xs"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "bg-slate-800 text-slate-300"
                       }`}
                     >
                       <CarFront className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-slate-900">Motocarro</h4>
-                      <p className="text-[11px] text-slate-500">
+                      <h4 className="text-xs font-bold text-white">Motocarro</h4>
+                      <p className="text-[11px] text-slate-400">
                         Realizar viajes de transporte de pasajeros
                       </p>
                     </div>
@@ -940,8 +940,8 @@ export const AuthScreen: React.FC = () => {
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
                       role === "conductor_motocarro"
-                        ? "border-brand-500 bg-brand-500 text-white"
-                        : "border-slate-300 bg-white"
+                        ? "border-emerald-500 bg-emerald-500 text-slate-950"
+                        : "border-slate-700 bg-slate-900"
                     }`}
                   >
                     {role === "conductor_motocarro" && <Check className="w-3 h-3 stroke-[3]" />}
@@ -954,7 +954,7 @@ export const AuthScreen: React.FC = () => {
                 type="button"
                 onClick={handleFinalSignUp}
                 disabled={isSubmitting}
-                className="tap w-full mt-4 py-3.5 px-4 bg-slate-900 hover:bg-black active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-2xl shadow-soft flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="tap w-full mt-4 py-3.5 px-4 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-xs rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
@@ -964,7 +964,7 @@ export const AuthScreen: React.FC = () => {
                 ) : (
                   <>
                     <span>Completar registro y entrar</span>
-                    <ArrowRight className="w-4 h-4 text-brand-400" />
+                    <ArrowRight className="w-4 h-4 text-slate-950" />
                   </>
                 )}
               </button>
@@ -972,9 +972,13 @@ export const AuthScreen: React.FC = () => {
           )}
         </div>
 
-        {/* Footer: Creado por Leapcol */}
-        <div className="pt-6 pb-2 text-center border-t border-slate-100 text-[11px] text-slate-400 font-medium shrink-0">
-          <span>Creado por <strong className="text-slate-700 font-bold">Leapcol</strong></span>
+        {/* Footer: From leapcol (mismo tamaño y proporción que el Splash Screen) */}
+        <div className="pt-6 pb-2 flex items-center justify-center shrink-0">
+          <img
+            src="/leapcolplash.png"
+            alt="From leapcol"
+            className="h-8 w-auto max-w-[98px] object-contain opacity-95 select-none pointer-events-none"
+          />
         </div>
       </div>
 

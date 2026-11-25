@@ -6,7 +6,7 @@ import { App } from "@capacitor/app";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
 import type { Profile, UserRole } from "../types/database.types";
-import { applyAppTheme, forceLightForAuth, setSavedThemeIsDark } from "../lib/theme";
+import { applyAppTheme } from "../lib/theme";
 import { setNativeOAuthActive } from "../hooks/useAppPermissions";
 
 interface NativeGoogleAuthPlugin {
@@ -149,7 +149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn("Aviso al cerrar sesión local por concurrencia:", e);
     }
 
-    forceLightForAuth();
+    applyAppTheme(true);
 
     try {
       localStorage.removeItem(SESSION_TOKEN_KEY);
@@ -336,7 +336,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setIsLoading(false);
         });
       } else {
-        forceLightForAuth();
+        applyAppTheme(true);
         setIsLoading(false);
       }
     });
@@ -353,7 +353,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(newSession);
         setUser(currentUser);
       } else {
-        forceLightForAuth();
+        applyAppTheme(true);
         setProfile(null);
         setSession(null);
         setUser(null);
@@ -620,9 +620,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isKickedRef.current = false;
         setShowSessionKickedModal(false);
 
-        // Toda cuenta recién creada inicia siempre en modo claro por defecto
-        setSavedThemeIsDark(false, authData.user.id);
-        applyAppTheme(false, authData.user.id);
+        applyAppTheme(true);
 
         await supabase
           .from("profiles")
@@ -871,7 +869,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn("Aviso al cerrar sesión:", e);
     }
     // El Login SIEMPRE debe estar en modo blanco: forzar inmediatamente al cerrar sesión
-    forceLightForAuth();
+    applyAppTheme(true);
     try {
       localStorage.removeItem(SESSION_TOKEN_KEY);
       localStorage.removeItem("traigo_theme_active_uid");
@@ -1053,15 +1051,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       {/* Modal estilo Roblox: Sesión iniciada en otro dispositivo */}
       {showSessionKickedModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center flex flex-col items-center">
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4 shadow-sm">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center flex flex-col items-center">
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4 shadow-sm">
               <Smartphone className="w-8 h-8" />
             </div>
-            <h3 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">
+            <h3 className="text-xl font-bold text-white mb-2">
               Sesión cerrada
             </h3>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6 leading-relaxed">
+            <p className="text-sm text-slate-400 mb-6 leading-relaxed">
               Tu sesión se ha cerrado porque iniciaste sesión en otro dispositivo. En Traigo solo se permite una sesión activa a la vez.
             </p>
             <button
@@ -1070,7 +1068,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setShowSessionKickedModal(false);
                 isKickedRef.current = false;
               }}
-              className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+              className="w-full py-3.5 px-4 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-slate-950 font-bold rounded-xl shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
             >
               Entendido
             </button>

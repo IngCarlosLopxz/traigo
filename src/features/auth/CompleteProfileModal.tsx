@@ -19,12 +19,12 @@ import {
 export function CompleteProfileModal() {
   const { user, profile, updateProfile, refreshProfile, signOut } = useAuth();
 
-  // Forzar modo claro estricto en esta vista por diseño minimalista
+  // Modo oscuro global permanente
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.classList.remove("dark");
+      document.documentElement.classList.add("dark");
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", "#ffffff");
+      if (meta) meta.setAttribute("content", "#0c0c0e");
     }
   }, []);
 
@@ -137,7 +137,7 @@ export function CompleteProfileModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-50 text-slate-900 font-sans overflow-y-auto overscroll-contain">
+    <div className="fixed inset-0 z-50 bg-slate-950 text-slate-100 font-sans overflow-y-auto overscroll-contain">
       <div className="max-w-md w-full mx-auto px-4 pt-10 pb-8 sm:pt-14 sm:pb-12 min-h-full flex flex-col justify-between">
         <div>
           {/* Logo centrado en la mitad, con margen superior seguro para evitar el panel de notificaciones */}
@@ -145,26 +145,26 @@ export function CompleteProfileModal() {
             <img
               src={logoImg}
               alt="Traigo"
-              className="h-11 sm:h-13 w-auto object-contain mx-auto"
+              className="h-18 sm:h-20 w-auto max-w-[260px] object-contain mx-auto"
             />
           </div>
 
-          {/* Tarjeta Central Sencilla y Minimalista en Blanco */}
-          <div className="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-200/60 space-y-5">
+          {/* Tarjeta Central en Modo Oscuro */}
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
             {/* Título de bienvenida */}
             <div className="text-center space-y-1">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                 ¿Cómo deseas usar Traigo?
               </h1>
-              <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+              <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
                 Selecciona tu tipo de cuenta para continuar:
               </p>
             </div>
 
             {/* Mensaje de Error */}
             {error && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+              <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span>{error}</span>
               </div>
             )}
@@ -174,7 +174,7 @@ export function CompleteProfileModal() {
               {/* TRES CARTICAS EN LÍNEA HORIZONTAL (SIN PALOMITA)           */}
               {/* ========================================================== */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-400">
                   Selecciona tu Rol:
                 </label>
 
@@ -188,22 +188,22 @@ export function CompleteProfileModal() {
                     }}
                     className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[96px] ${
                       selectedRole === "cliente"
-                        ? "bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm ring-2 ring-emerald-500/20"
-                        : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
+                        ? "bg-emerald-500/15 border-2 border-emerald-500 text-white shadow-sm ring-2 ring-emerald-500/20"
+                        : "bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700"
                     }`}
                   >
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
                         selectedRole === "cliente"
-                          ? "bg-emerald-500 text-white shadow-sm"
-                          : "bg-white border border-slate-200 text-emerald-600"
+                          ? "bg-emerald-500 text-slate-950 shadow-sm"
+                          : "bg-slate-900 border border-slate-800 text-emerald-400"
                       }`}
                     >
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                     <div className="mt-2 text-center w-full">
-                      <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Cliente</h3>
-                      <p className="text-[10px] text-slate-500 mt-0.5 font-medium leading-tight truncate">
+                      <h3 className="text-xs font-extrabold text-white leading-tight">Cliente</h3>
+                      <p className="text-[10px] text-slate-400 mt-0.5 font-medium leading-tight truncate">
                         Cliente
                       </p>
                     </div>
@@ -218,22 +218,22 @@ export function CompleteProfileModal() {
                     }}
                     className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[96px] ${
                       selectedRole === "conductor_motocarro"
-                        ? "bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm ring-2 ring-emerald-500/20"
-                        : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
+                        ? "bg-emerald-500/15 border-2 border-emerald-500 text-white shadow-sm ring-2 ring-emerald-500/20"
+                        : "bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700"
                     }`}
                   >
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
                         selectedRole === "conductor_motocarro"
-                          ? "bg-emerald-500 text-white shadow-sm"
-                          : "bg-white border border-slate-200 text-emerald-600"
+                          ? "bg-emerald-500 text-slate-950 shadow-sm"
+                          : "bg-slate-900 border border-slate-800 text-emerald-400"
                       }`}
                     >
                       <CarFront className="w-5 h-5" />
                     </div>
                     <div className="mt-2 text-center w-full">
-                      <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Conductor</h3>
-                      <p className="text-[10px] text-slate-500 mt-0.5 font-medium leading-tight truncate">
+                      <h3 className="text-xs font-extrabold text-white leading-tight">Conductor</h3>
+                      <p className="text-[10px] text-slate-400 mt-0.5 font-medium leading-tight truncate">
                         Motocarro
                       </p>
                     </div>
@@ -248,22 +248,22 @@ export function CompleteProfileModal() {
                     }}
                     className={`tap p-2.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[96px] ${
                       selectedRole === "repartidor"
-                        ? "bg-emerald-50/90 border-2 border-emerald-500 text-slate-900 shadow-sm ring-2 ring-emerald-500/20"
-                        : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-300"
+                        ? "bg-emerald-500/15 border-2 border-emerald-500 text-white shadow-sm ring-2 ring-emerald-500/20"
+                        : "bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700"
                     }`}
                   >
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-colors ${
                         selectedRole === "repartidor"
-                          ? "bg-emerald-500 text-white shadow-sm"
-                          : "bg-white border border-slate-200 text-emerald-600"
+                          ? "bg-emerald-500 text-slate-950 shadow-sm"
+                          : "bg-slate-900 border border-slate-800 text-emerald-400"
                       }`}
                     >
                       <Bike className="w-5 h-5" />
                     </div>
                     <div className="mt-2 text-center w-full">
-                      <h3 className="text-xs font-extrabold text-slate-900 leading-tight">Domiciliario</h3>
-                      <p className="text-[10px] text-slate-500 mt-0.5 font-medium leading-tight truncate">
+                      <h3 className="text-xs font-extrabold text-white leading-tight">Domiciliario</h3>
+                      <p className="text-[10px] text-slate-400 mt-0.5 font-medium leading-tight truncate">
                         Repartidor
                       </p>
                     </div>
@@ -277,17 +277,17 @@ export function CompleteProfileModal() {
               <div className="space-y-3.5 pt-1">
                 {/* Teléfono WhatsApp */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Teléfono (WhatsApp)
                   </label>
                   <div
                     className={`relative flex items-center rounded-2xl px-3.5 py-2.5 transition-all ${
                       phoneWarning
-                        ? "border border-amber-400 bg-amber-50"
-                        : "bg-slate-50 border border-slate-200 focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/10"
+                        ? "border border-amber-500/60 bg-amber-500/10"
+                        : "bg-slate-950/80 border border-slate-800 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15"
                     }`}
                   >
-                    <span className="text-xs font-black text-slate-500 mr-2">🇨🇴 +57</span>
+                    <span className="text-xs font-black text-slate-400 mr-2">🇨🇴 +57</span>
                     <input
                       type="tel"
                       inputMode="numeric"
@@ -308,12 +308,12 @@ export function CompleteProfileModal() {
                         }
                       }}
                       placeholder="300 123 4567"
-                      className="w-full bg-transparent font-bold text-xs text-slate-900 outline-none placeholder:text-slate-400"
+                      className="w-full bg-transparent font-bold text-xs text-white outline-none placeholder:text-slate-500"
                     />
-                    <Phone className="w-4 h-4 text-slate-400 shrink-0" />
+                    <Phone className="w-4 h-4 text-slate-500 shrink-0" />
                   </div>
                   {phoneWarning && (
-                    <p className="text-[10px] font-bold text-amber-600 mt-1 pl-1">
+                    <p className="text-[10px] font-bold text-amber-400 mt-1 pl-1">
                       {phoneWarning}
                     </p>
                   )}
@@ -321,11 +321,11 @@ export function CompleteProfileModal() {
 
                 {/* Número de Cédula o Documento de Identidad */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Número de Cédula o Documento de Identidad
                   </label>
-                  <div className="relative flex items-center bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/10 transition-all">
-                    <CreditCard className="w-4 h-4 text-slate-400 shrink-0 mr-2.5" />
+                  <div className="relative flex items-center bg-slate-950/80 border border-slate-800 rounded-2xl px-3.5 py-2.5 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 transition-all">
+                    <CreditCard className="w-4 h-4 text-slate-500 shrink-0 mr-2.5" />
                     <input
                       type="text"
                       inputMode="numeric"
@@ -339,7 +339,7 @@ export function CompleteProfileModal() {
                         setError(null);
                       }}
                       placeholder="Ej: 1102839201"
-                      className="w-full bg-transparent font-bold text-xs text-slate-900 outline-none placeholder:text-slate-400"
+                      className="w-full bg-transparent font-bold text-xs text-white outline-none placeholder:text-slate-500"
                     />
                   </div>
                   <p className="text-[10px] text-slate-500 mt-1 pl-1">
@@ -350,7 +350,7 @@ export function CompleteProfileModal() {
 
               {/* Check de Términos y Condiciones */}
               <div className="pt-1">
-                <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200 hover:bg-slate-100/60 transition-colors cursor-pointer select-none">
+                <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-950/70 border border-slate-800 hover:bg-slate-800/60 transition-colors cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={acceptedTerms}
@@ -358,9 +358,9 @@ export function CompleteProfileModal() {
                       setAcceptedTerms(e.target.checked);
                       setError(null);
                     }}
-                    className="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 bg-white cursor-pointer accent-emerald-600"
+                    className="mt-0.5 w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500 border-slate-700 bg-slate-900 cursor-pointer accent-emerald-500"
                   />
-                  <span className="text-[11px] text-slate-600 leading-snug">
+                  <span className="text-[11px] text-slate-400 leading-snug">
                     He leído y acepto los{" "}
                     <button
                       type="button"
@@ -368,7 +368,7 @@ export function CompleteProfileModal() {
                         e.stopPropagation();
                         setIsTermsModalOpen(true);
                       }}
-                      className="text-emerald-600 font-bold underline hover:text-emerald-700 cursor-pointer"
+                      className="text-emerald-400 font-bold underline hover:text-emerald-300 cursor-pointer"
                     >
                       Términos y Condiciones
                     </button>{" "}
@@ -384,7 +384,7 @@ export function CompleteProfileModal() {
                 <button
                   type="submit"
                   disabled={loading || !!phoneWarning}
-                  className="tap w-full h-12 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25"
+                  className="tap w-full h-12 rounded-2xl font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/25"
                 >
                   {loading ? (
                     <>
@@ -405,9 +405,9 @@ export function CompleteProfileModal() {
                 <button
                   type="button"
                   onClick={() => signOut()}
-                  className="tap w-full h-11 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-colors cursor-pointer shadow-sm"
+                  className="tap w-full h-11 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 border border-slate-800 bg-slate-950/60 hover:bg-rose-500/15 hover:border-rose-500/30 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4 text-slate-400" />
+                  <LogOut className="w-4 h-4" />
                   <span>Cerrar sesión</span>
                 </button>
               </div>
@@ -415,11 +415,13 @@ export function CompleteProfileModal() {
           </div>
         </div>
 
-        {/* Footer simple */}
-        <div className="mt-5 text-center pb-2">
-          <p className="text-[11px] text-slate-400 font-medium">
-            Creado por <strong className="text-slate-500">Leapcol</strong>
-          </p>
+        {/* Footer con marca From leapcol */}
+        <div className="mt-5 flex items-center justify-center pb-2">
+          <img
+            src="/leapcolplash.png"
+            alt="From leapcol"
+            className="h-8 w-auto max-w-[98px] object-contain opacity-95 select-none pointer-events-none"
+          />
         </div>
       </div>
 

@@ -39,21 +39,21 @@ export const FullScreenModal: React.FC<FullScreenModalProps> = ({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 24, opacity: 0 }}
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-[9999] w-full h-[100dvh] bg-white flex flex-col overflow-hidden transform-gpu"
+          className="fixed inset-0 z-[9999] w-full h-[100dvh] bg-slate-950 text-slate-100 flex flex-col overflow-hidden transform-gpu"
         >
           {/* Barra superior fija con safe-area */}
-          <div className="shrink-0 bg-white border-b border-slate-100 px-4 pt-[max(env(safe-area-inset-top,14px),14px)] pb-3">
+          <div className="shrink-0 bg-slate-900 border-b border-slate-800 px-4 pt-[max(env(safe-area-inset-top,14px),14px)] pb-3">
             <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Cerrar"
-                  className="tap h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 grid place-items-center shrink-0 transition-colors cursor-pointer"
+                  className="tap h-9 w-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 grid place-items-center shrink-0 transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
                 </button>
-                <h2 className="text-base font-bold text-slate-900 truncate">
+                <h2 className="text-base font-bold text-white truncate">
                   {title}
                 </h2>
               </div>
@@ -62,7 +62,7 @@ export const FullScreenModal: React.FC<FullScreenModalProps> = ({
           </div>
 
           {/* Cuerpo desplazable */}
-          <div className="flex-1 overflow-y-auto overscroll-contain bg-slate-50/50 px-4 pt-5 pb-10">
+          <div className="flex-1 overflow-y-auto overscroll-contain bg-slate-950 px-4 pt-5 pb-10">
             <div className="max-w-xl mx-auto w-full space-y-4">
               {children}
             </div>
@@ -70,7 +70,7 @@ export const FullScreenModal: React.FC<FullScreenModalProps> = ({
 
           {/* Barra inferior fija de acciones con margen seguro del borde inferior */}
           {footer && (
-            <div className="shrink-0 bg-white border-t border-slate-100 px-4 pt-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+36px)]">
+            <div className="shrink-0 bg-slate-900 border-t border-slate-800 px-4 pt-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+36px)]">
               <div className="max-w-xl mx-auto w-full flex items-center justify-end gap-2.5">
                 {footer}
               </div>

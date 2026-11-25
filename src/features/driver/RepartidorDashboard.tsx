@@ -4,16 +4,13 @@ import { Map, Marker, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import {
   addLaJagua3DLayers,
-  LA_JAGUA_BEARING,
   LA_JAGUA_CENTER,
-  LA_JAGUA_PITCH,
-  setMap3DMode,
 } from "../../lib/laJaguaMapLayer";
 import { getStreetRoute } from "../../lib/routingService";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { adminService } from "../../lib/adminService";
-import { getSavedThemeIsDark, setSavedThemeIsDark, applyAppTheme } from "../../lib/theme";
+import { applyAppTheme } from "../../lib/theme";
 import { DriverBottomNavBar, type DriverNavTab } from "../../components/DriverBottomNavBar";
 import type { Order, Guild } from "../../types/database.types";
 import { Capacitor } from "@capacitor/core";
@@ -53,7 +50,6 @@ import {
 setWorkerUrl(workerUrl);
 
 const MAP_STYLE_DARK = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
-const MAP_STYLE_LIGHT = "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json";
 
 type DriverDrawerView =
   | null
@@ -114,17 +110,11 @@ const playSoftPinPin = () => {
 export const RepartidorDashboard: React.FC = () => {
   const { user, profile, signOut, updateProfile } = useAuth();
 
-  // Tema claro/oscuro sincronizado con la app
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => getSavedThemeIsDark(user?.id));
+  // Modo oscuro global permanente
+  const isDarkMode = true;
   useEffect(() => {
-    const saved = getSavedThemeIsDark(user?.id);
-    setIsDarkMode(saved);
-    applyAppTheme(saved, user?.id);
-  }, [user?.id]);
-
-  useEffect(() => {
-    applyAppTheme(isDarkMode, user?.id);
-  }, [isDarkMode, user?.id]);
+    applyAppTheme(true);
+  }, []);
 
   // Navegación principal (barra inferior) y drawer lateral
   const [activeTab, setActiveTab] = useState<DriverNavTab>("map");
@@ -164,7 +154,7 @@ export const RepartidorDashboard: React.FC = () => {
   const driverMarkerRef = useRef<Marker | null>(null);
   const pickupMarkerRef = useRef<Marker | null>(null);
   const dropoffMarkerRef = useRef<Marker | null>(null);
-  const currentMapStyleRef = useRef<string>(isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT);
+  const currentMapStyleRef = useRef<string>(MAP_STYLE_DARK);
   const [driverCoords, setDriverCoords] = useState<[number, number]>(() => {
     if (profile?.current_lng && profile?.current_lat) {
       return [Number(profile.current_lng), Number(profile.current_lat)];
@@ -173,8 +163,6 @@ export const RepartidorDashboard: React.FC = () => {
   });
   const driverCoordsRef = useRef<[number, number]>(driverCoords);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
-  const [is3DMap, setIs3DMap] = useState<boolean>(false);
-  const is3DMapRef = useRef<boolean>(false);
 
   // Perfil y permisos en drawer
   const [profileName, setProfileName] = useState<string>(profile?.full_name || "");
@@ -482,11 +470,8 @@ export const RepartidorDashboard: React.FC = () => {
   }, []);
 
   const setupMapLayers = useCallback(
-    (map: Map, dark: boolean) => {
-      addLaJagua3DLayers(map, { isDark: dark });
-      if (is3DMapRef.current) {
-        setMap3DMode(map, true);
-      }
+    (map: Map) => {
+      addLaJagua3DLayers(map, { isDark: true });
 
       if (!map.getSource("driver-delivery-route")) {
         map.addSource("driver-delivery-route", {
@@ -517,110 +502,31 @@ export const RepartidorDashboard: React.FC = () => {
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-    const initialStyle = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
-    currentMapStyleRef.current = initialStyle;
+    currentMapStyleRef.current = MAP_STYLE_DARK;
 
     const map = new Map({
       container: mapContainerRef.current,
-      style: initialStyle,
+      style: MAP_STYLE_DARK,
       center: driverCoordsRef.current,
       zoom: 15.2,
       pitch: 0,
+      maxPitch: 0,
       bearing: 0,
       attributionControl: false,
+      pitchWithRotate: false,
     });
 
     map.on("load", () => {
-      setupMapLayers(map, isDarkMode);
+      setupMapLayers(map);
     });
 
     mapInstanceRef.current = map;
-    const handleCreateGuild = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newGuildName.trim();
-    if (!name || !user || savingGuild) return;
-    setSavingGuild(true);
-    try {
-      const code =
-        name
-          .toUpperCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/[^A-Z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")
-          .slice(0, 12) +
-        "-" +
-        Math.floor(100 + Math.random() * 900);
 
-      const saved = await adminService.saveGuild({
-        code,
-        name,
-        city: newGuildCity.trim() || "Sincelejo",
-        leader_name: profile?.full_name || "Repartidor",
-        member_count: 1,
-        rating: 5.0,
-        ranking_position: guilds.length + 1,
-        is_active: true,
-      });
-
-      await updateProfile({ guild_code: saved.code || code });
-      const refreshed = await adminService.getGuilds();
-      setGuilds(refreshed);
-      setNewGuildName("");
-      setGuildMode("list");
-      showToast(`✅ Gremio creado · Código: ${saved.code || code}`);
-    } catch {
-      showToast("Error al crear el gremio");
-    } finally {
-      setSavingGuild(false);
-    }
-  };
-
-  const handleJoinGuildByCode = async (targetCode: string) => {
-    const cleanCode = targetCode.trim().toUpperCase();
-    if (!cleanCode || !user || savingGuild) return;
-    const found = guilds.find((g) => g.code.toUpperCase() === cleanCode);
-    if (!found) {
-      showToast("⚠️ No encontramos un gremio con ese código");
-      return;
-    }
-    setSavingGuild(true);
-    try {
-      await updateProfile({ guild_code: found.code });
-      await adminService.saveGuild({
-        ...found,
-        member_count: (found.member_count || 0) + 1,
-      });
-      const refreshed = await adminService.getGuilds();
-      setGuilds(refreshed);
-      setJoinGuildCode("");
-      setGuildMode("list");
-      showToast(`✅ Te uniste a ${found.name}`);
-    } catch {
-      showToast("No se pudo unir al gremio");
-    } finally {
-      setSavingGuild(false);
-    }
-  };
-
-  return () => {
+    return () => {
       map.remove();
       mapInstanceRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    const targetStyle = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT;
-    if (currentMapStyleRef.current === targetStyle) return;
-    currentMapStyleRef.current = targetStyle;
-    map.setStyle(targetStyle);
-    map.once("style.load", () => {
-      setupMapLayers(map, isDarkMode);
-      map.resize();
-    });
-  }, [isDarkMode, setupMapLayers]);
+  }, [setupMapLayers]);
 
   // Trazar ruta en el mapa cuando hay orden activa
   useEffect(() => {
@@ -944,11 +850,7 @@ export const RepartidorDashboard: React.FC = () => {
                   type="button"
                   onClick={() => setActiveTab("messages")}
                   aria-label="Chat y mensajes"
-                  className={`tap w-12 h-12 aspect-square rounded-full border shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative ${
-                    isDarkMode
-                      ? "bg-slate-900 border-slate-800 text-white hover:bg-slate-800"
-                      : "bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50"
-                  }`}
+                  className="tap w-12 h-12 aspect-square rounded-full border bg-slate-900/95 backdrop-blur-md border-white/15 text-white hover:bg-slate-800 shadow-[0_10px_28px_rgba(0,0,0,0.65)] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative"
                 >
                   <MessageCircle className="h-5 w-5 stroke-[2.2] shrink-0" />
                   {visiblePendingOrders.length > 0 && (
@@ -971,7 +873,11 @@ export const RepartidorDashboard: React.FC = () => {
                   borderRadius: isIslandExpanded ? 28 : 24,
                 }}
                 transition={{ type: "spring", stiffness: 440, damping: 34, mass: 0.65 }}
-                className="pointer-events-auto overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-slate-800/80 bg-slate-950 text-white"
+                className={`pointer-events-auto overflow-hidden backdrop-blur-md border transition-colors ${
+                  !isIslandExpanded && currentOffer
+                    ? "bg-emerald-500 border-emerald-400 text-slate-950 shadow-[0_12px_32px_rgba(16,185,129,0.35)]"
+                    : "bg-slate-900/95 border-white/15 text-white shadow-[0_20px_50px_rgba(0,0,0,0.7)]"
+                }`}
               >
                 {!isIslandExpanded ? (
                   <div className="w-full h-12 p-1 flex justify-center items-center whitespace-nowrap">
@@ -984,11 +890,19 @@ export const RepartidorDashboard: React.FC = () => {
                         }
                         setIsIslandExpanded(true);
                       }}
-                      className="tap w-full h-full px-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors hover:bg-slate-900 active:scale-98 text-white"
+                      className={`tap w-full h-full px-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors active:scale-98 ${
+                        currentOffer
+                          ? "hover:bg-emerald-400 text-slate-950"
+                          : "hover:bg-slate-800 text-white"
+                      }`}
                     >
                       <span
                         className={`h-2 w-2 rounded-full shrink-0 ${
-                          isAvailable ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                          currentOffer
+                            ? "bg-slate-950 animate-pulse"
+                            : isAvailable
+                            ? "bg-emerald-400 animate-pulse"
+                            : "bg-rose-400"
                         }`}
                       />
                       <span className="text-[14px] font-black tracking-wide truncate">
@@ -1084,31 +998,6 @@ export const RepartidorDashboard: React.FC = () => {
               ) : (
                 <LocateFixed className="h-5 w-5 text-emerald-500" />
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next3D = !is3DMap;
-                is3DMapRef.current = next3D;
-                setIs3DMap(next3D);
-                if (mapInstanceRef.current) {
-                  setMap3DMode(mapInstanceRef.current, next3D);
-                }
-              }}
-              className={`tap h-12 w-12 rounded-full shadow-float grid place-items-center text-xs font-extrabold tracking-wide transition-all duration-300 active:scale-90 cursor-pointer ${
-                is3DMap
-                  ? isDarkMode
-                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
-                    : "bg-emerald-600 text-white border border-emerald-500"
-                  : isDarkMode
-                  ? "bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700"
-                  : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-              }`}
-              aria-label={is3DMap ? "Cambiar mapa a 2D" : "Cambiar mapa a 3D"}
-              title={is3DMap ? "Mapa 3D" : "Mapa 2D"}
-            >
-              {is3DMap ? "3D" : "2D"}
             </button>
           </div>
         )}
@@ -1646,33 +1535,8 @@ export const RepartidorDashboard: React.FC = () => {
 
                     {activeDrawerView === "Configuración" && (
                       <div className="space-y-4">
-                        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                          <div className="flex items-center gap-2.5">
-                            {isDarkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                            <span className="text-xs font-bold">Modo Oscuro</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = !isDarkMode;
-                              setIsDarkMode(next);
-                              setSavedThemeIsDark(next, user?.id);
-                              applyAppTheme(next, user?.id);
-                            }}
-                            className={`h-7 w-12 rounded-full p-0.5 transition-colors cursor-pointer ${
-                              isDarkMode ? "bg-emerald-500" : "bg-slate-300"
-                            }`}
-                          >
-                            <span
-                              className={`block h-6 w-6 rounded-full bg-white shadow transition-transform ${
-                                isDarkMode ? "translate-x-5" : "translate-x-0"
-                              }`}
-                            />
-                          </button>
-                        </div>
-
-                        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-                          <p className="text-xs font-bold">Editar perfil</p>
+                        <div className="p-4 rounded-2xl border border-slate-800 bg-slate-900/70 space-y-3">
+                          <p className="text-xs font-bold text-white">Editar perfil</p>
                           <input
                             type="text"
                             value={profileName}

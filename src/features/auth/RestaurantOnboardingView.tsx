@@ -147,7 +147,7 @@ export const RestaurantOnboardingView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-slate-800">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-slate-100">
         <div className="animate-pulse flex flex-col items-center gap-4">
           <img src={logoImg} alt="Traigo" className="h-10 w-auto" />
           <p className="text-xs font-bold text-slate-400">Verificando enlace de registro...</p>
@@ -159,13 +159,13 @@ export const RestaurantOnboardingView: React.FC = () => {
   // Si el administrador desactivó el link
   if (!isRegistrationEnabled) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-slate-800 font-sans">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 shadow-xl text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-slate-100 font-sans">
+        <div className="max-w-md w-full bg-slate-900 rounded-3xl border border-slate-800 p-8 shadow-xl text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/30">
             <AlertCircle className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-black text-slate-900 tracking-tight">Registro Temporalmente Inactivo</h2>
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <h2 className="text-lg font-black text-white tracking-tight">Registro Temporalmente Inactivo</h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
             El enlace para vincular nuevos restaurantes ha sido pausado por la administración central de Traigo. Si eres propietario de un restaurante, por favor contacta a soporte.
           </p>
           <div className="pt-2">
@@ -173,7 +173,7 @@ export const RestaurantOnboardingView: React.FC = () => {
               onClick={() => {
                 window.location.href = window.location.origin;
               }}
-              className="w-full py-3 rounded-2xl bg-slate-900 text-white font-bold text-xs hover:bg-black transition-colors"
+              className="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition-colors"
             >
               Ir a la App Principal
             </button>
@@ -186,14 +186,14 @@ export const RestaurantOnboardingView: React.FC = () => {
   // Éxito en el registro
   if (registeredSuccess) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-slate-800 font-sans">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-emerald-200 p-8 shadow-xl text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-200">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-slate-100 font-sans">
+        <div className="max-w-md w-full bg-slate-900 rounded-3xl border border-emerald-500/30 p-8 shadow-xl text-center space-y-4">
+          <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/30">
             <Check className="w-8 h-8 stroke-[3]" />
           </div>
-          <h2 className="text-xl font-black text-slate-900 tracking-tight">¡Restaurante Registrado con Éxito!</h2>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            <strong className="text-slate-900">{name}</strong> ha sido agregado a la plataforma de Traigo con su carta inicial. Ya está activo y visible para los clientes.
+          <h2 className="text-xl font-black text-white tracking-tight">¡Restaurante Registrado con Éxito!</h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            <strong className="text-white">{name}</strong> ha sido agregado a la plataforma de Traigo con su carta inicial. Ya está activo y visible para los clientes.
           </p>
           <div className="pt-4">
             <button
@@ -212,24 +212,24 @@ export const RestaurantOnboardingView: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans py-10 px-4 sm:px-6">
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans py-10 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Cabecera */}
-        <div className="flex items-center justify-between bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs">
+        <div className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xs">
           <div className="flex items-center gap-3.5">
             <img src={logoImg} alt="Traigo" className="h-9 w-auto object-contain" />
             <div>
-              <span className="text-xs font-black uppercase text-emerald-600 tracking-wider">Afiliación Oficial</span>
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">Registra tu Restaurante en Traigo</h1>
+              <span className="text-xs font-black uppercase text-emerald-400 tracking-wider">Afiliación Oficial</span>
+              <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">Registra tu Restaurante en Traigo</h1>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+          <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-xs font-bold border border-emerald-500/30">
             Enlace Activo
           </span>
         </div>
 
         {errorMsg && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl p-4 flex items-center gap-2">
+          <div className="bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold rounded-2xl p-4 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -237,44 +237,44 @@ export const RestaurantOnboardingView: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Tarjeta 1: Información del Negocio */}
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-              <Store className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide">1. Datos del Comercio</h2>
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xs space-y-4">
+            <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
+              <Store className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-sm font-black text-white uppercase tracking-wide">1. Datos del Comercio</h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre del Restaurante *</label>
+                <label className="block text-xs font-bold text-slate-200 mb-1">Nombre del Restaurante *</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ej: Burger House Sincelejo"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Especialidad / Eslogan</label>
+                <label className="block text-xs font-bold text-slate-200 mb-1">Especialidad / Eslogan</label>
                 <input
                   type="text"
                   value={kind}
                   onChange={(e) => setKind(e.target.value)}
                   placeholder="Ej: Hamburguesas artesanales & malteadas"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Categoría</label>
+                <label className="block text-xs font-bold text-slate-200 mb-1">Categoría</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as any)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="comida_rapida">Comida Rápida</option>
                   <option value="gourmet">Gourmet & Alta Cocina</option>
@@ -286,34 +286,34 @@ export const RestaurantOnboardingView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Tiempo de Entrega</label>
+                <label className="block text-xs font-bold text-slate-200 mb-1">Tiempo de Entrega</label>
                 <input
                   type="text"
                   value={deliveryTime}
                   onChange={(e) => setDeliveryTime(e.target.value)}
                   placeholder="Ej: 20-30 min"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Costo de Envío ($ COP)</label>
+                <label className="block text-xs font-bold text-slate-200 mb-1">Costo de Envío ($ COP)</label>
                 <input
                   type="number"
                   value={deliveryFee}
                   onChange={(e) => setDeliveryFee(Number(e.target.value))}
                   placeholder="0 para Gratis"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Selector de Foto / Portada */}
             <div className="pt-2">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Foto de Portada / Fachada</label>
+              <label className="block text-xs font-bold text-slate-200 mb-1.5">Foto de Portada / Fachada</label>
               
               <div className="flex flex-col sm:flex-row items-center gap-4">
-                <div className="w-full sm:w-44 h-28 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 relative">
+                <div className="w-full sm:w-44 h-28 rounded-2xl overflow-hidden border border-slate-800 bg-slate-800 shrink-0 relative">
                   <img src={imageUrl} alt="Vista previa" className="w-full h-full object-cover" />
                   <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-bold">
                     Vista previa
@@ -327,9 +327,9 @@ export const RestaurantOnboardingView: React.FC = () => {
                       value={imageUrl}
                       onChange={(e) => setImageUrl(e.target.value)}
                       placeholder="Pega la URL de una foto en internet..."
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800"
+                      className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-slate-100"
                     />
-                    <label className="tap px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer border border-slate-200 shrink-0">
+                    <label className="tap px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer border border-slate-800 shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Subir Foto</span>
                       <input
@@ -352,7 +352,7 @@ export const RestaurantOnboardingView: React.FC = () => {
                           key={idx}
                           type="button"
                           onClick={() => setImageUrl(p.url)}
-                          className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-[10px] font-bold text-slate-600 transition-colors"
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-emerald-500/15 hover:text-emerald-300 text-[10px] font-bold text-slate-300 transition-colors"
                         >
                           {p.label}
                         </button>
@@ -365,16 +365,16 @@ export const RestaurantOnboardingView: React.FC = () => {
           </div>
 
           {/* Tarjeta 2: Carta inicial del Restaurante */}
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
-                <UtensilsCrossed className="w-4 h-4 text-emerald-600" />
-                <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide">2. Carta y Platos Iniciales</h2>
+                <UtensilsCrossed className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-sm font-black text-white uppercase tracking-wide">2. Carta y Platos Iniciales</h2>
               </div>
               <button
                 type="button"
                 onClick={handleAddDish}
-                className="tap px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                className="tap px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[3]" />
                 <span>Agregar Otro Plato</span>
@@ -383,14 +383,14 @@ export const RestaurantOnboardingView: React.FC = () => {
 
             <div className="space-y-4">
               {initialDishes.map((dish, index) => (
-                <div key={dish.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 relative space-y-3">
+                <div key={dish.id} className="p-4 rounded-2xl bg-slate-950 border border-slate-800 relative space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-slate-700">Plato #{index + 1}</span>
+                    <span className="text-xs font-black text-slate-200">Plato #{index + 1}</span>
                     {initialDishes.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveDish(dish.id)}
-                        className="text-rose-500 hover:text-rose-700 p-1"
+                        className="text-rose-500 hover:text-rose-300 p-1"
                         title="Eliminar plato"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -400,42 +400,42 @@ export const RestaurantOnboardingView: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Nombre del Plato *</label>
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">Nombre del Plato *</label>
                       <input
                         type="text"
                         value={dish.name}
                         onChange={(e) => handleUpdateDish(dish.id, { name: e.target.value })}
                         placeholder="Ej: Hamburguesa Angus Doble Carne"
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Precio ($ COP) *</label>
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">Precio ($ COP) *</label>
                       <input
                         type="number"
                         value={dish.price}
                         onChange={(e) => handleUpdateDish(dish.id, { price: Number(e.target.value) })}
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none font-bold text-emerald-600"
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none font-bold text-emerald-400"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Descripción / Ingredientes</label>
+                    <label className="block text-[11px] font-bold text-slate-300 mb-1">Descripción / Ingredientes</label>
                     <input
                       type="text"
                       value={dish.description}
                       onChange={(e) => handleUpdateDish(dish.id, { description: e.target.value })}
                       placeholder="Ej: 200g carne de res, queso cheddar fundido, tocineta y papas a la francesa"
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                     />
                   </div>
 
                   {/* Foto del plato */}
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Foto del Plato</label>
+                    <label className="block text-[11px] font-bold text-slate-300 mb-1">Foto del Plato</label>
                     <div className="flex items-center gap-3">
-                      <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-200 shrink-0 border border-slate-300">
+                      <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-800 shrink-0 border border-slate-700">
                         <img src={dish.image_url} alt="" className="w-full h-full object-cover" />
                       </div>
                       <div className="flex-1 space-y-1.5">
@@ -445,9 +445,9 @@ export const RestaurantOnboardingView: React.FC = () => {
                             value={dish.image_url}
                             onChange={(e) => handleUpdateDish(dish.id, { image_url: e.target.value })}
                             placeholder="URL de foto..."
-                            className="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 font-mono"
+                            className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                           />
-                          <label className="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs flex items-center gap-1 cursor-pointer shrink-0">
+                          <label className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-300 text-slate-200 font-bold text-xs flex items-center gap-1 cursor-pointer shrink-0">
                             <Upload className="w-3 h-3" />
                             <span>Subir</span>
                             <input
@@ -468,7 +468,7 @@ export const RestaurantOnboardingView: React.FC = () => {
                               key={dIdx}
                               type="button"
                               onClick={() => handleUpdateDish(dish.id, { image_url: dp.url })}
-                              className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-medium text-slate-600 hover:border-emerald-500"
+                              className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[9px] font-medium text-slate-300 hover:border-emerald-500"
                             >
                               {dp.label}
                             </button>
@@ -487,7 +487,7 @@ export const RestaurantOnboardingView: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-4 rounded-3xl bg-slate-900 hover:bg-black text-white font-black text-sm shadow-xl flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
+              className="w-full py-4 rounded-3xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-xl flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4 text-emerald-400" />
               <span>{isSubmitting ? "Registrando Comercio..." : "Completar Registro y Publicar en Traigo"}</span>

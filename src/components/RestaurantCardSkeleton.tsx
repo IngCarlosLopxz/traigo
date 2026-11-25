@@ -6,7 +6,7 @@ interface RestaurantCardSkeletonProps {
 }
 
 export const RestaurantCardSkeleton: React.FC<RestaurantCardSkeletonProps> = ({
-  isDarkMode = false,
+  isDarkMode = true,
   variant = 'vertical',
 }) => {
   // Variante compacta (para carrusel horizontal / Cerca de ti)
