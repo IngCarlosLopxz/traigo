@@ -76,8 +76,9 @@ export const PassengerTrackingMap: React.FC<PassengerTrackingMapProps> = ({
       center: [defaultLng, defaultLat],
       zoom: 16.5,
       pitch: 0,
-      maxPitch: 85,
+      maxPitch: 0,
       bearing: 0,
+      pitchWithRotate: false,
     });
 
     map.on('load', () => {
