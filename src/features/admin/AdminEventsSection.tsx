@@ -5,14 +5,12 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
-  Eye,
   MapPin,
   Megaphone,
   PackagePlus,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Store,
   Tag,
   Trash2,
@@ -20,11 +18,10 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import type { AppEvent, EventCategory, Product, Restaurant } from "../../types/database.types";
+import type { AppEvent, Product, Restaurant } from "../../types/database.types";
 import { adminService, type MediaFolder } from "../../lib/adminService";
 import {
   cleanEventImageUrl,
-  EVENT_CATEGORIES,
   EVENT_CATEGORY_LABELS,
   eventsService,
   FALLBACK_EVENT_IMAGE,
@@ -34,18 +31,9 @@ import {
   sortEvents,
   toDatetimeLocalValue,
 } from "../../lib/eventsService";
-import { EventPopupCard } from "../../components/EventAnnouncementModal";
 import { FullScreenModal } from "./FullScreenModal";
 
-const ACCENT_PALETTE = [
-  { label: "Esmeralda", hex: "#10B981" },
-  { label: "Esmeralda oscuro", hex: "#059669" },
-  { label: "Ámbar", hex: "#F59E0B" },
-  { label: "Rojo", hex: "#EF4444" },
-  { label: "Azul", hex: "#0EA5E9" },
-  { label: "Negro", hex: "#0F172A" },
-  { label: "Blanco", hex: "#FFFFFF" },
-];
+const MAX_EVENT_PRODUCTS_RENDER = 20;
 
 const INPUT_CLASS =
   "w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors";
@@ -124,6 +112,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [busyEventId, setBusyEventId] = useState<string | null>(null);
+  const [restaurantSearch, setRestaurantSearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [productPickerFilter, setProductPickerFilter] = useState<"all" | "promo">("all");
   const [showCreateProduct, setShowCreateProduct] = useState(false);
@@ -184,6 +173,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
   };
 
   const openNewModal = () => {
+    setRestaurantSearch("");
     setProductSearch("");
     setProductPickerFilter("all");
     setShowCreateProduct(false);
@@ -199,7 +189,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
     setDraft({
       title: "",
       subtitle: "",
-      tag: "FESTIVAL",
+      tag: "",
       description: "",
       image_url: "",
       category: "comida",
@@ -209,6 +199,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
       starts_at_local: "",
       ends_at_local: "",
       restaurant_id: null,
+      restaurant_ids: [],
       product_ids: [],
       cta_label: "Ver evento",
       accent_color: "#10B981",
@@ -221,12 +212,19 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
   };
 
   const openEditModal = (ev: AppEvent) => {
+    const initialRestaurantIds =
+      Array.isArray(ev.restaurant_ids) && ev.restaurant_ids.length > 0
+        ? ev.restaurant_ids.map(String)
+        : ev.restaurant_id
+        ? [String(ev.restaurant_id)]
+        : [];
+    setRestaurantSearch("");
     setProductSearch("");
     setProductPickerFilter("all");
     setShowCreateProduct(false);
     setNewProduct({
       name: "",
-      restaurant_id: ev.restaurant_id || restaurants[0]?.id || "",
+      restaurant_id: initialRestaurantIds[0] || restaurants[0]?.id || "",
       price: "",
       description: "",
       image_url: "",
@@ -235,12 +233,55 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
     });
     setDraft({
       ...ev,
+      restaurant_ids: initialRestaurantIds,
       product_ids: Array.isArray(ev.product_ids) ? ev.product_ids.map(String) : [],
       starts_at_local: toDatetimeLocalValue(ev.starts_at),
       ends_at_local: toDatetimeLocalValue(ev.ends_at),
     });
     setModalOpen(true);
   };
+
+  const restaurantsById = useMemo(
+    () => new Map(restaurants.map((r) => [String(r.id), r])),
+    [restaurants]
+  );
+
+  const productsById = useMemo(
+    () => new Map(products.map((p) => [String(p.id), p])),
+    [products]
+  );
+
+  const selectedRestaurantIds = useMemo(() => {
+    if (Array.isArray(draft?.restaurant_ids)) {
+      return draft.restaurant_ids.map(String);
+    }
+    return draft?.restaurant_id ? [String(draft.restaurant_id)] : [];
+  }, [draft?.restaurant_ids, draft?.restaurant_id]);
+
+  const toggleRestaurantInEvent = (restaurantId: string) => {
+    const rid = String(restaurantId);
+    setDraft((prev) => {
+      if (!prev) return null;
+      const current = Array.isArray(prev.restaurant_ids)
+        ? prev.restaurant_ids.map(String)
+        : prev.restaurant_id
+        ? [String(prev.restaurant_id)]
+        : [];
+      const exists = current.includes(rid);
+      const next = exists ? current.filter((id) => id !== rid) : [...current, rid];
+      return {
+        ...prev,
+        restaurant_ids: next,
+        restaurant_id: next[0] || null,
+      };
+    });
+  };
+
+  const filteredRestaurants = useMemo(() => {
+    const q = restaurantSearch.trim().toLowerCase();
+    if (!q) return restaurants;
+    return restaurants.filter((r) => r.name.toLowerCase().includes(q));
+  }, [restaurants, restaurantSearch]);
 
   const selectedProductIds = useMemo(
     () => (Array.isArray(draft?.product_ids) ? draft.product_ids.map(String) : []),
@@ -260,24 +301,49 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
     });
   };
 
+  const shouldLoadProducts =
+    productSearch.trim().length > 0 ||
+    productPickerFilter === "promo" ||
+    selectedRestaurantIds.length > 0;
+
   const catalogProductsFiltered = useMemo(() => {
+    if (!shouldLoadProducts) return [];
     const q = productSearch.trim().toLowerCase();
-    return products.filter((p) => {
+    const restSet = selectedRestaurantIds.length > 0 ? new Set(selectedRestaurantIds) : null;
+    const matches: Product[] = [];
+
+    for (const p of products) {
       if (productPickerFilter === "promo" && !p.is_trending && !p.is_bestseller) {
-        return false;
+        continue;
       }
-      if (!q) return true;
-      const restName =
-        p.restaurant_name ||
-        restaurants.find((r) => String(r.id) === String(p.restaurant_id))?.name ||
-        "";
-      return (
-        p.name.toLowerCase().includes(q) ||
-        restName.toLowerCase().includes(q) ||
-        (p.description || "").toLowerCase().includes(q)
-      );
-    });
-  }, [products, restaurants, productSearch, productPickerFilter]);
+      if (restSet && !q && !restSet.has(String(p.restaurant_id))) {
+        continue;
+      }
+      if (q) {
+        const restName =
+          p.restaurant_name ||
+          restaurantsById.get(String(p.restaurant_id))?.name ||
+          "";
+        if (
+          !p.name.toLowerCase().includes(q) &&
+          !restName.toLowerCase().includes(q)
+        ) {
+          continue;
+        }
+      }
+      matches.push(p);
+      if (matches.length >= MAX_EVENT_PRODUCTS_RENDER) break;
+    }
+
+    return matches;
+  }, [
+    shouldLoadProducts,
+    products,
+    restaurantsById,
+    selectedRestaurantIds,
+    productSearch,
+    productPickerFilter,
+  ]);
 
   const handleCreateProductForEvent = async () => {
     if (!newProduct.name.trim()) {
@@ -344,10 +410,6 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
       showToast("Sube una imagen para el evento");
       return;
     }
-    if (!draft.title?.trim()) {
-      showToast("Ingresa un título para el evento");
-      return;
-    }
 
     const startsIso = fromDatetimeLocalValue(draft.starts_at_local);
     const endsIso = fromDatetimeLocalValue(draft.ends_at_local);
@@ -361,6 +423,9 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
     try {
       const saved = await eventsService.saveEvent({
         ...draft,
+        title: draft.title?.trim() || draft.location?.trim() || "Evento Traigo",
+        restaurant_ids: selectedRestaurantIds,
+        restaurant_id: selectedRestaurantIds[0] || null,
         starts_at: startsIso,
         ends_at: endsIso,
       });
@@ -417,7 +482,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <Calendar className="w-4 h-4 text-emerald-400" />
             <span>Eventos y Anuncios ({stats.total})</span>
           </h2>
           <p className="text-[11px] text-slate-400 mt-0.5">
@@ -511,9 +576,17 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
             const indexInAll = events.findIndex((x) => x.id === ev.id);
             const status = getEventStatusInfo(ev);
             const dateChip = formatEventDateChip(ev.starts_at, ev.ends_at);
+            const evRestIds =
+              Array.isArray(ev.restaurant_ids) && ev.restaurant_ids.length > 0
+                ? ev.restaurant_ids.map(String)
+                : ev.restaurant_id
+                ? [String(ev.restaurant_id)]
+                : [];
+            const restNames = evRestIds
+              .map((rid) => restaurantsById.get(rid)?.name)
+              .filter(Boolean) as string[];
             const restName =
-              restaurants.find((r) => String(r.id) === String(ev.restaurant_id))?.name ||
-              ev.restaurant_name;
+              restNames.length > 0 ? restNames.join(", ") : ev.restaurant_name || "";
             const isBusy = busyEventId === ev.id;
 
             return (
@@ -729,7 +802,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
         </div>
       )}
 
-      {/* MODAL FULL-SCREEN: CREAR / EDITAR EVENTO CON VISTA PREVIA EN VIVO */}
+      {/* MODAL FULL-SCREEN: CREAR / EDITAR EVENTO LIGERO Y RÁPIDO */}
       <FullScreenModal
         open={Boolean(modalOpen && draft)}
         onClose={() => !isSaving && setModalOpen(false)}
@@ -757,67 +830,9 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
       >
         {draft && (
           <>
-            {/* VISTA PREVIA RÁPIDA DEL ANUNCIO EMERGENTE (FORMATO 9:16) */}
+            {/* FOTO DEL EVENTO (VISTA PREVIA LIGERA + CARGA) */}
             <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                  <Eye className="w-4 h-4 text-emerald-400" />
-                  <span>Vista previa del anuncio (9:16)</span>
-                </div>
-              </div>
-
-              <div className="flex justify-center">
-                {draft.image_url?.trim() ? (
-                  <EventPopupCard
-                    event={draft}
-                    previewMode
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    disabled={uploadingFolder === "events"}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="tap w-[230px] aspect-[9/16] rounded-[26px] border-2 border-dashed border-slate-700 hover:border-emerald-500/60 bg-slate-950/70 flex flex-col items-center justify-center gap-2.5 p-5 text-center text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
-                  >
-                    <Upload className="w-7 h-7 text-emerald-400" />
-                    <span className="text-xs font-bold">
-                      {uploadingFolder === "events"
-                        ? "Optimizando y subiendo..."
-                        : "Toca aquí para cargar el afiche 9:16"}
-                    </span>
-                    <span className="text-[10px] text-slate-500">
-                      Formato vertical pantalla larga (9:16)
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold">
-                <span
-                  className={`px-2 py-0.5 rounded-full border ${
-                    draft.is_active !== false
-                      ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                      : "bg-slate-800 border-slate-700 text-slate-400"
-                  }`}
-                >
-                  {draft.is_active !== false ? "Visible en Eventos" : "Pausado"}
-                </span>
-                {draft.show_as_popup && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300">
-                    Anuncio emergente al entrar
-                  </span>
-                )}
-                {draft.show_in_food && (
-                  <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300">
-                    Destacado en Comida
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* IMAGEN (SOLO CARGA DESDE DISPOSITIVO, SIN URL MANUAL) */}
-            <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-2.5">
-              <label className={LABEL_CLASS}>Imagen del evento *</label>
+              <label className={LABEL_CLASS}>Foto del evento *</label>
               <input
                 type="file"
                 ref={fileInputRef}
@@ -829,6 +844,34 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
                   )
                 }
               />
+
+              <div className="flex justify-center">
+                {draft.image_url?.trim() ? (
+                  <div className="relative w-[190px] aspect-[9/16] rounded-2xl overflow-hidden border border-slate-700 bg-black">
+                    <img
+                      src={cleanEventImageUrl(draft.image_url)}
+                      alt="Foto del evento"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={uploadingFolder === "events"}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="tap w-[190px] aspect-[9/16] rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 bg-slate-950/70 flex flex-col items-center justify-center gap-2 p-4 text-center text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-6 h-6 text-emerald-400" />
+                    <span className="text-xs font-bold">
+                      {uploadingFolder === "events"
+                        ? "Subiendo foto..."
+                        : "Toca para cargar foto 9:16"}
+                    </span>
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
                 disabled={uploadingFolder === "events"}
@@ -840,102 +883,14 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
                   {uploadingFolder === "events"
                     ? "Optimizando y subiendo..."
                     : draft.image_url?.trim()
-                    ? "Cambiar imagen"
-                    : "Seleccionar imagen"}
+                    ? "Cambiar foto"
+                    : "Seleccionar foto"}
                 </span>
               </button>
-              <p className="text-[11px] text-slate-400">
-                Recomendado vertical 9:16 (1080×1920) · Máx. 8 MB · Carpeta events (traigo-media)
-              </p>
             </div>
 
-            {/* INFORMACIÓN PRINCIPAL */}
+            {/* FECHAS */}
             <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3.5">
-              <div>
-                <label className={LABEL_CLASS}>Título *</label>
-                <input
-                  type="text"
-                  value={draft.title || ""}
-                  onChange={(e) =>
-                    setDraft((prev) => (prev ? { ...prev, title: e.target.value } : null))
-                  }
-                  placeholder="Ej: Festival de Hamburguesas de La Jagua"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Subtítulo breve</label>
-                <input
-                  type="text"
-                  value={draft.subtitle || ""}
-                  onChange={(e) =>
-                    setDraft((prev) => (prev ? { ...prev, subtitle: e.target.value } : null))
-                  }
-                  placeholder="Ej: 2x1 en combos participantes todo el fin de semana"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL_CLASS}>Categoría</label>
-                  <select
-                    value={draft.category || "comida"}
-                    onChange={(e) => {
-                      const nextCat = e.target.value as EventCategory;
-                      setDraft((prev) => (prev ? { ...prev, category: nextCat } : null));
-                    }}
-                    className={INPUT_CLASS}
-                  >
-                    {EVENT_CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className={LABEL_CLASS}>Etiqueta / Badge</label>
-                  <input
-                    type="text"
-                    value={draft.tag ?? ""}
-                    onChange={(e) =>
-                      setDraft((prev) => (prev ? { ...prev, tag: e.target.value } : null))
-                    }
-                    placeholder="Ej: FESTIVAL, PROMO"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Descripción completa</label>
-                <textarea
-                  rows={4}
-                  value={draft.description || ""}
-                  onChange={(e) =>
-                    setDraft((prev) => (prev ? { ...prev, description: e.target.value } : null))
-                  }
-                  placeholder="Cuenta todos los detalles del evento, platos destacados, condiciones o actividades..."
-                  className={`${INPUT_CLASS} resize-y min-h-[96px]`}
-                />
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Ubicación / Lugar</label>
-                <input
-                  type="text"
-                  value={draft.location || ""}
-                  onChange={(e) =>
-                    setDraft((prev) => (prev ? { ...prev, location: e.target.value } : null))
-                  }
-                  placeholder="Ej: Parque Central de La Jagua de Ibirico"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={LABEL_CLASS}>Fecha y hora de inicio</label>
@@ -964,372 +919,376 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
                   />
                 </div>
               </div>
+            </div>
 
-              <div>
-                <label className={LABEL_CLASS}>Restaurante asociado (opcional)</label>
-                <select
-                  value={draft.restaurant_id || ""}
-                  onChange={(e) =>
-                    setDraft((prev) =>
-                      prev ? { ...prev, restaurant_id: e.target.value || null } : null
-                    )
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="">Ninguno (evento general)</option>
-                  {restaurants.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Opcional: referencia del comercio principal del evento.
-                </p>
-              </div>
-
-              {/* PRODUCTOS DEL EVENTO (ELEGIR EXISTENTES / EN PROMOCIÓN O CREAR NUEVO) */}
-              <div className="pt-2 border-t border-slate-800 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div>
-                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <UtensilsCrossed className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Productos del evento ({selectedProductIds.length})</span>
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      Si agregas productos aquí, el cliente los verá al abrir el evento. Si lo dejas vacío, no aparecerá ninguno.
-                    </p>
-                  </div>
+            {/* RESTAURANTES ASOCIADOS (SELECCIÓN MÚLTIPLE) */}
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Store className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Restaurantes asociados ({selectedRestaurantIds.length})</span>
+                </label>
+                {selectedRestaurantIds.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setShowCreateProduct((v) => !v)}
-                    className="tap px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <PackagePlus className="w-3.5 h-3.5" />
-                    <span>{showCreateProduct ? "Cerrar creación" : "Crear producto nuevo"}</span>
-                  </button>
-                </div>
-
-                {/* Mini-formulario para crear producto directamente para este evento */}
-                {showCreateProduct && (
-                  <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-3">
-                    <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
-                      Nuevo producto para este evento
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className={LABEL_CLASS}>Nombre *</label>
-                        <input
-                          type="text"
-                          value={newProduct.name}
-                          onChange={(e) =>
-                            setNewProduct((p) => ({ ...p, name: e.target.value }))
-                          }
-                          placeholder="Ej: Combo Festival 2x1"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                      <div>
-                        <label className={LABEL_CLASS}>Precio (COP) *</label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={newProduct.price}
-                          onChange={(e) =>
-                            setNewProduct((p) => ({ ...p, price: e.target.value }))
-                          }
-                          placeholder="25000"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className={LABEL_CLASS}>Restaurante *</label>
-                        <select
-                          value={newProduct.restaurant_id}
-                          onChange={(e) =>
-                            setNewProduct((p) => ({ ...p, restaurant_id: e.target.value }))
-                          }
-                          className={INPUT_CLASS}
-                        >
-                          <option value="">Selecciona restaurante...</option>
-                          {restaurants.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className={LABEL_CLASS}>Imagen del producto</label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            ref={newProductFileRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) =>
-                              void onUploadImage(e, "products", (url) =>
-                                setNewProduct((p) => ({ ...p, image_url: url }))
-                              )
-                            }
-                          />
-                          <button
-                            type="button"
-                            onClick={() => newProductFileRef.current?.click()}
-                            disabled={uploadingFolder === "products"}
-                            className="tap px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          >
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>
-                              {uploadingFolder === "products"
-                                ? "Subiendo..."
-                                : newProduct.image_url
-                                ? "Cambiar foto"
-                                : "Subir foto"}
-                            </span>
-                          </button>
-                          {newProduct.image_url && (
-                            <img
-                              src={newProduct.image_url}
-                              alt="Preview"
-                              className="h-8 w-8 rounded-lg object-cover border border-slate-700"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className={LABEL_CLASS}>Descripción corta</label>
-                      <input
-                        type="text"
-                        value={newProduct.description}
-                        onChange={(e) =>
-                          setNewProduct((p) => ({ ...p, description: e.target.value }))
-                        }
-                        placeholder="Ej: Incluye 2 hamburguesas + gaseosa"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={newProduct.is_trending}
-                          onChange={(e) =>
-                            setNewProduct((p) => ({ ...p, is_trending: e.target.checked }))
-                          }
-                          className="accent-emerald-500"
-                        />
-                        <span>Marcar como promoción / destacado</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => void handleCreateProductForEvent()}
-                        disabled={isCreatingProduct}
-                        className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer disabled:opacity-50"
-                      >
-                        {isCreatingProduct ? "Guardando..." : "Guardar y agregar"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Chips de productos seleccionados actualmente */}
-                {selectedProductIds.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedProductIds.map((pid) => {
-                      const prod = products.find((p) => String(p.id) === pid);
-                      if (!prod) return null;
-                      return (
-                        <span
-                          key={pid}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold"
-                        >
-                          <span className="truncate max-w-[160px]">{prod.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleProductInEvent(pid)}
-                            className="hover:text-white cursor-pointer"
-                            aria-label={`Quitar ${prod.name}`}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Buscador y filtro (Todos vs En promoción / Destacados) */}
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={productSearch}
-                      onChange={(e) => setProductSearch(e.target.value)}
-                      placeholder="Buscar producto o restaurante..."
-                      className={`${INPUT_CLASS} pl-8`}
-                    />
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setProductPickerFilter("all")}
-                      className={`tap px-3 py-2 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                        productPickerFilter === "all"
-                          ? "bg-emerald-500 text-slate-950 border-emerald-400"
-                          : "bg-slate-950/80 text-slate-300 border-slate-700"
-                      }`}
-                    >
-                      Todos ({products.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setProductPickerFilter("promo")}
-                      className={`tap px-3 py-2 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
-                        productPickerFilter === "promo"
-                          ? "bg-amber-500 text-slate-950 border-amber-400"
-                          : "bg-slate-950/80 text-slate-300 border-slate-700"
-                      }`}
-                    >
-                      <Tag className="w-3 h-3" />
-                      <span>En promoción</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Lista seleccionable de productos */}
-                <div className="max-h-56 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/60 divide-y divide-slate-800/80">
-                  {catalogProductsFiltered.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-400">
-                      {products.length === 0
-                        ? "No hay productos en el catálogo todavía. Crea uno nuevo arriba."
-                        : "No hay productos que coincidan con el filtro."}
-                    </div>
-                  ) : (
-                    catalogProductsFiltered.map((prod) => {
-                      const isSelected = selectedProductIds.includes(String(prod.id));
-                      const restName =
-                        prod.restaurant_name ||
-                        restaurants.find((r) => String(r.id) === String(prod.restaurant_id))?.name ||
-                        "Comercio";
-                      return (
-                        <button
-                          key={prod.id}
-                          type="button"
-                          onClick={() => toggleProductInEvent(prod.id)}
-                          className={`w-full px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
-                            isSelected ? "bg-emerald-500/10" : "hover:bg-slate-900/80"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <img
-                              src={prod.image_url || FALLBACK_EVENT_IMAGE}
-                              alt={prod.name}
-                              className="h-9 w-9 rounded-xl object-cover shrink-0 border border-slate-800"
-                            />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <p className="text-xs font-bold text-white truncate">
-                                  {prod.name}
-                                </p>
-                                {(prod.is_trending || prod.is_bestseller) && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9px] font-black uppercase shrink-0">
-                                    Promo
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[10px] text-slate-400 truncate">
-                                {restName} · ${Number(prod.price || 0).toLocaleString("es-CO")}
-                              </p>
-                            </div>
-                          </div>
-                          <span
-                            className={`h-5 w-5 rounded-md border grid place-items-center shrink-0 ${
-                              isSelected
-                                ? "bg-emerald-500 border-emerald-400 text-slate-950"
-                                : "bg-slate-900 border-slate-700 text-transparent"
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={LABEL_CLASS}>Texto del botón</label>
-                  <input
-                    type="text"
-                    value={draft.cta_label || ""}
-                    onChange={(e) =>
-                      setDraft((prev) => (prev ? { ...prev, cta_label: e.target.value } : null))
-                    }
-                    placeholder="Ver evento"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Prioridad / Orden</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={draft.sort_order ?? events.length + 1}
-                    onChange={(e) =>
+                    onClick={() =>
                       setDraft((prev) =>
-                        prev ? { ...prev, sort_order: Number(e.target.value) || 1 } : null
+                        prev ? { ...prev, restaurant_ids: [], restaurant_id: null } : null
                       )
                     }
-                    className={INPUT_CLASS}
-                  />
-                </div>
+                    className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Limpiar
+                  </button>
+                )}
               </div>
 
-              {/* Color de acento */}
-              <div>
-                <label className={LABEL_CLASS}>Color de acento</label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {ACCENT_PALETTE.map((c) => {
-                    const active =
-                      (draft.accent_color || "#10B981").toLowerCase() === c.hex.toLowerCase();
+              {selectedRestaurantIds.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedRestaurantIds.map((rid) => {
+                    const rest = restaurantsById.get(rid);
+                    if (!rest) return null;
                     return (
-                      <button
-                        key={c.hex}
-                        type="button"
-                        title={c.label}
-                        onClick={() =>
-                          setDraft((prev) => (prev ? { ...prev, accent_color: c.hex } : null))
-                        }
-                        className={`h-7 w-7 rounded-full border-2 cursor-pointer transition-transform ${
-                          active ? "scale-110 border-white ring-2 ring-emerald-400/60" : "border-slate-700"
-                        }`}
-                        style={{ backgroundColor: c.hex }}
-                      />
+                      <span
+                        key={rid}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold"
+                      >
+                        <span className="truncate max-w-[160px]">{rest.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleRestaurantInEvent(rid)}
+                          className="hover:text-white cursor-pointer"
+                          aria-label={`Quitar ${rest.name}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
                     );
                   })}
                 </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={restaurantSearch}
+                  onChange={(e) => setRestaurantSearch(e.target.value)}
+                  placeholder="Buscar restaurante para asociar..."
+                  className={`${INPUT_CLASS} pl-8`}
+                />
+              </div>
+
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60 divide-y divide-slate-800/70">
+                {filteredRestaurants.length === 0 ? (
+                  <div className="p-3 text-center text-xs text-slate-400">
+                    No hay restaurantes que coincidan.
+                  </div>
+                ) : (
+                  filteredRestaurants.map((r) => {
+                    const isSelected = selectedRestaurantIds.includes(String(r.id));
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => toggleRestaurantInEvent(r.id)}
+                        className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                          isSelected ? "bg-emerald-500/10" : "hover:bg-slate-900/80"
+                        }`}
+                      >
+                        <span className="text-xs font-semibold text-white truncate">
+                          {r.name}
+                        </span>
+                        <span
+                          className={`h-4 w-4 rounded border grid place-items-center shrink-0 ${
+                            isSelected
+                              ? "bg-emerald-500 border-emerald-400 text-slate-950"
+                              : "bg-slate-900 border-slate-700 text-transparent"
+                          }`}
+                        >
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
             </div>
 
-            {/* INTERRUPTORES DE VISIBILIDAD INDEPENDIENTES */}
+            {/* PRODUCTOS DEL EVENTO (CARGA BAJO DEMANDA PARA EVITAR LAG) */}
             <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3">
-              <p className="text-xs font-bold text-white">Visibilidad y ubicación</p>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <UtensilsCrossed className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Productos del evento ({selectedProductIds.length})</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Busca por nombre o filtra por restaurante (máx. {MAX_EVENT_PRODUCTS_RENDER} resultados a la vez).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateProduct((v) => !v)}
+                  className="tap px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <PackagePlus className="w-3.5 h-3.5" />
+                  <span>{showCreateProduct ? "Cerrar creación" : "Crear producto nuevo"}</span>
+                </button>
+              </div>
+
+              {showCreateProduct && (
+                <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-3">
+                  <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
+                    Nuevo producto para este evento
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className={LABEL_CLASS}>Nombre *</label>
+                      <input
+                        type="text"
+                        value={newProduct.name}
+                        onChange={(e) =>
+                          setNewProduct((p) => ({ ...p, name: e.target.value }))
+                        }
+                        placeholder="Ej: Combo Festival 2x1"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Precio (COP) *</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newProduct.price}
+                        onChange={(e) =>
+                          setNewProduct((p) => ({ ...p, price: e.target.value }))
+                        }
+                        placeholder="25000"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className={LABEL_CLASS}>Restaurante *</label>
+                      <select
+                        value={newProduct.restaurant_id}
+                        onChange={(e) =>
+                          setNewProduct((p) => ({ ...p, restaurant_id: e.target.value }))
+                        }
+                        className={INPUT_CLASS}
+                      >
+                        <option value="">Selecciona restaurante...</option>
+                        {restaurants.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Imagen del producto</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={newProductFileRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            void onUploadImage(e, "products", (url) =>
+                              setNewProduct((p) => ({ ...p, image_url: url }))
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => newProductFileRef.current?.click()}
+                          disabled={uploadingFolder === "products"}
+                          className="tap px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>
+                            {uploadingFolder === "products"
+                              ? "Subiendo..."
+                              : newProduct.image_url
+                              ? "Cambiar foto"
+                              : "Subir foto"}
+                          </span>
+                        </button>
+                        {newProduct.image_url && (
+                          <img
+                            src={newProduct.image_url}
+                            alt="Preview"
+                            className="h-8 w-8 rounded-lg object-cover border border-slate-700"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newProduct.is_trending}
+                        onChange={(e) =>
+                          setNewProduct((p) => ({ ...p, is_trending: e.target.checked }))
+                        }
+                        className="accent-emerald-500"
+                      />
+                      <span>Marcar como promoción</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateProductForEvent()}
+                      disabled={isCreatingProduct}
+                      className="tap px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer disabled:opacity-50"
+                    >
+                      {isCreatingProduct ? "Guardando..." : "Guardar y agregar"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {selectedProductIds.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedProductIds.map((pid) => {
+                    const prod = productsById.get(pid);
+                    if (!prod) return null;
+                    return (
+                      <span
+                        key={pid}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold"
+                      >
+                        <span className="truncate max-w-[160px]">{prod.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleProductInEvent(pid)}
+                          className="hover:text-white cursor-pointer"
+                          aria-label={`Quitar ${prod.name}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Buscar producto o restaurante..."
+                    className={`${INPUT_CLASS} pl-8`}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setProductPickerFilter("all")}
+                    className={`tap px-3 py-2 rounded-xl text-[11px] font-bold border cursor-pointer ${
+                      productPickerFilter === "all"
+                        ? "bg-emerald-500 text-slate-950 border-emerald-400"
+                        : "bg-slate-950/80 text-slate-300 border-slate-700"
+                    }`}
+                  >
+                    Todos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProductPickerFilter("promo")}
+                    className={`tap px-3 py-2 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
+                      productPickerFilter === "promo"
+                        ? "bg-amber-500 text-slate-950 border-amber-400"
+                        : "bg-slate-950/80 text-slate-300 border-slate-700"
+                    }`}
+                  >
+                    <Tag className="w-3 h-3" />
+                    <span>En promoción</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-52 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/60 divide-y divide-slate-800/80">
+                {!shouldLoadProducts ? (
+                  <div className="p-4 text-center text-xs text-slate-400">
+                    Escribe el nombre de un producto, selecciona un restaurante arriba o pulsa «En promoción» para buscar sin sobrecargar la vista.
+                  </div>
+                ) : catalogProductsFiltered.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-slate-400">
+                    No hay productos que coincidan con tu búsqueda.
+                  </div>
+                ) : (
+                  catalogProductsFiltered.map((prod) => {
+                    const isSelected = selectedProductIds.includes(String(prod.id));
+                    const restName =
+                      prod.restaurant_name ||
+                      restaurantsById.get(String(prod.restaurant_id))?.name ||
+                      "Comercio";
+                    return (
+                      <button
+                        key={prod.id}
+                        type="button"
+                        onClick={() => toggleProductInEvent(prod.id)}
+                        className={`w-full px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                          isSelected ? "bg-emerald-500/10" : "hover:bg-slate-900/80"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={prod.image_url || FALLBACK_EVENT_IMAGE}
+                            alt={prod.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-8 w-8 rounded-lg object-cover shrink-0 border border-slate-800"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-xs font-bold text-white truncate">
+                                {prod.name}
+                              </p>
+                              {(prod.is_trending || prod.is_bestseller) && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9px] font-black uppercase shrink-0">
+                                  Promo
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              {restName} · ${Number(prod.price || 0).toLocaleString("es-CO")}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`h-5 w-5 rounded-md border grid place-items-center shrink-0 ${
+                            isSelected
+                              ? "bg-emerald-500 border-emerald-400 text-slate-950"
+                              : "bg-slate-900 border-slate-700 text-transparent"
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* INTERRUPTORES DE VISIBILIDAD */}
+            <div className="bg-slate-900 rounded-2xl border border-slate-800 p-4 space-y-3">
+              <p className="text-xs font-bold text-white">Visibilidad</p>
 
               <div className="flex items-center justify-between gap-3 py-1">
                 <div>
                   <p className="text-xs font-semibold text-slate-100">Evento activo</p>
                   <p className="text-[11px] text-slate-400">
-                    Si se desactiva, se oculta por completo para los clientes.
+                    Si se desactiva, se oculta para los clientes.
                   </p>
                 </div>
                 <MiniSwitch
@@ -1345,10 +1304,10 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
                 <div>
                   <p className="text-xs font-semibold text-slate-100 flex items-center gap-1.5">
                     <Megaphone className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Mostrar como anuncio emergente al entrar a la app</span>
+                    <span>Anuncio emergente al entrar</span>
                   </p>
                   <p className="text-[11px] text-slate-400">
-                    Aparece al abrir la pantalla principal del cliente (el de mayor prioridad).
+                    Se muestra al abrir la pantalla principal del cliente.
                   </p>
                 </div>
                 <MiniSwitch
@@ -1367,7 +1326,7 @@ export const AdminEventsSection: React.FC<AdminEventsSectionProps> = ({
                     <span>Mostrar dentro de la vista de Comida</span>
                   </p>
                   <p className="text-[11px] text-slate-400">
-                    Aparece en el carrusel de Eventos gastronómicos dentro de Comida.
+                    Aparece en Eventos gastronómicos dentro de Comida.
                   </p>
                 </div>
                 <MiniSwitch

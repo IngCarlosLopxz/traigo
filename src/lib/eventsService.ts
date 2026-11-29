@@ -26,7 +26,7 @@ export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
 };
 
 const EVENT_SELECT_COLUMNS =
-  "id,title,subtitle,tag,description,image_url,category,location,starts_at,ends_at,restaurant_id,product_ids,cta_label,accent_color,sort_order,is_active,show_as_popup,show_in_food,created_at,updated_at,restaurants(name)";
+  "id,title,subtitle,tag,description,image_url,category,location,starts_at,ends_at,restaurant_id,restaurant_ids,product_ids,cta_label,accent_color,sort_order,is_active,show_as_popup,show_in_food,created_at,updated_at,restaurants(name)";
 
 const ACTIVE_CACHE_KEY = "traigo_events_active_cache_v1";
 const EVENTS_VERSION_KEY = "traigo_events_version_v1";
@@ -81,6 +81,12 @@ function mapEventRow(row: any): AppEvent {
     starts_at: row.starts_at || null,
     ends_at: row.ends_at || null,
     restaurant_id: row.restaurant_id ? String(row.restaurant_id) : null,
+    restaurant_ids:
+      Array.isArray(row.restaurant_ids) && row.restaurant_ids.length > 0
+        ? Array.from(new Set(row.restaurant_ids.map((id: unknown) => String(id).trim()).filter(Boolean)))
+        : row.restaurant_id
+        ? [String(row.restaurant_id)]
+        : [],
     restaurant_name:
       typeof joinedRestaurant?.name === "string"
         ? joinedRestaurant.name
@@ -452,9 +458,15 @@ export const eventsService = {
     const nowIso = new Date().toISOString();
     const isEdit = Boolean(input.id);
 
+    const normalizedRestaurantIds = Array.isArray(input.restaurant_ids)
+      ? Array.from(new Set(input.restaurant_ids.map((id) => String(id).trim()).filter(Boolean)))
+      : input.restaurant_id
+      ? [String(input.restaurant_id).trim()].filter(Boolean)
+      : [];
+
     const payload = {
       ...(isEdit ? { id: input.id } : {}),
-      title: (input.title || "").trim() || "Nuevo evento",
+      title: (input.title || "").trim() || (input.location || "").trim() || "Evento Traigo",
       subtitle: (input.subtitle || "").trim(),
       tag: (input.tag ?? "").trim(),
       description: (input.description || "").trim(),
@@ -463,7 +475,8 @@ export const eventsService = {
       location: (input.location || "").trim(),
       starts_at: input.starts_at || null,
       ends_at: input.ends_at || null,
-      restaurant_id: input.restaurant_id ? String(input.restaurant_id) : null,
+      restaurant_id: normalizedRestaurantIds[0] || null,
+      restaurant_ids: normalizedRestaurantIds,
       product_ids: Array.isArray(input.product_ids)
         ? Array.from(new Set(input.product_ids.map((id) => String(id).trim()).filter(Boolean)))
         : [],

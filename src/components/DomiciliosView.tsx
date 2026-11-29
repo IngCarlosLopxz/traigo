@@ -6,7 +6,7 @@ import {
   Plus,
   Store,
   Heart,
-  Sparkles,
+  CalendarDays,
   ShoppingCart,
   Flame,
   Clock,
@@ -1694,7 +1694,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                       : 'bg-emerald-50 border-emerald-200 text-emerald-600'
                   }`}
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <CalendarDays className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-sm sm:text-base font-black tracking-tight truncate">

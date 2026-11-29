@@ -200,6 +200,7 @@ export interface AppEvent {
   starts_at?: string | null;
   ends_at?: string | null;
   restaurant_id?: string | null;
+  restaurant_ids?: string[];
   restaurant_name?: string | null;
   product_ids?: string[];
   cta_label?: string;

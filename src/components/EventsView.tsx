@@ -6,7 +6,7 @@ import {
   Plus,
   RefreshCw,
   ShoppingBag,
-  Sparkles,
+  CalendarDays,
   Star,
 } from "lucide-react";
 import type { AppEvent } from "../types/database.types";
@@ -186,7 +186,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
                         : "bg-emerald-50 border-emerald-200 text-emerald-600"
                     }`}
                   >
-                    <Sparkles className="w-8 h-8" />
+                    <CalendarDays className="w-8 h-8" />
                   </div>
                   <div className="space-y-1.5 max-w-sm mx-auto">
                     <h2 className="text-base sm:text-lg font-black">

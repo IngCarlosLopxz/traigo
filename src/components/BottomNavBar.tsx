@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { CarTaxiFront, Utensils, Car, Package, Sparkles } from 'lucide-react';
+import { CarTaxiFront, Utensils, Car, Package, CalendarDays } from 'lucide-react';
 
 export type NavTab = 'motos' | 'domicilios' | 'comida' | 'carros' | 'entregas' | 'servicios';
 
@@ -270,9 +270,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                           }`}
                           aria-label="Eventos activos en Comida"
                         >
-                          <span className="animate-ping absolute inline-flex h-3.5 w-3.5 rounded-full bg-amber-300/80 opacity-85" />
-                          <span className="relative inline-flex items-center justify-center h-[15px] w-[15px] rounded-full bg-gradient-to-tr from-amber-400 via-yellow-300 to-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.95),0_0_16px_rgba(16,185,129,0.6)] ring-[1.5px] ring-slate-900">
-                            <Sparkles className="w-2.5 h-2.5 stroke-[2.8]" />
+                          <span className="relative inline-flex items-center justify-center h-[16px] w-[16px] rounded-full bg-emerald-500 text-slate-950 shadow-xs ring-[1.5px] ring-slate-900">
+                            <CalendarDays className="w-2.5 h-2.5 stroke-[2.5]" />
                           </span>
                         </span>
                       )}
@@ -347,8 +346,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                             item.hasDot ? '-top-1 -left-3' : '-top-1 -right-2.5'
                           }`}
                         >
-                          <span className="relative inline-flex items-center justify-center h-[15px] w-[15px] rounded-full bg-gradient-to-tr from-amber-400 via-yellow-300 to-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.9)] ring-[1.5px] ring-white">
-                            <Sparkles className="w-2.5 h-2.5 stroke-[2.8]" />
+                          <span className="relative inline-flex items-center justify-center h-[16px] w-[16px] rounded-full bg-emerald-500 text-slate-950 shadow-xs ring-[1.5px] ring-white">
+                            <CalendarDays className="w-2.5 h-2.5 stroke-[2.5]" />
                           </span>
                         </span>
                       )}
