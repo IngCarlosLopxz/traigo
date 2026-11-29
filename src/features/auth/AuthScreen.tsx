@@ -2,6 +2,22 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Capacitor } from "@capacitor/core";
 import { useAuth } from "../../context/AuthContext";
 import { TermsAndConditionsModal } from "../../components/TermsAndConditionsModal";
+import { ColombiaPhonePrefix } from "../../components/ColombiaPhonePrefix";
+import {
+  CURRENT_TERMS_VERSION,
+  MAX_FULL_NAME_LENGTH,
+  MAX_EMAIL_LENGTH,
+  sanitizeFullNameInput,
+  validateFullName,
+  sanitizeColombianPhoneInput,
+  formatColombianPhone,
+  validateColombianPhone,
+  sanitizeColombianIdInput,
+  formatColombianId,
+  validateColombianId,
+  sanitizeEmailInput,
+  validateEmail,
+} from "../../lib/authValidation";
 import type { UserRole } from "../../types/database.types";
 import logoImg from "../../assets/traigo-logo-transparent.png";
 import {
@@ -24,8 +40,16 @@ import {
 } from "lucide-react";
 
 export const AuthScreen: React.FC = () => {
-  const { signIn, signUp, validateRegistration, signInWithGoogle, signInWithApple } = useAuth();
+  const {
+    signIn,
+    signUp,
+    resetPassword,
+    validateRegistration,
+    signInWithGoogle,
+    signInWithApple,
+  } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [registerStep, setRegisterStep] = useState<1 | 2>(1);
 
   // Mostrar inicio de sesión con Apple únicamente en dispositivos iOS / iPhone / iPad
@@ -68,6 +92,30 @@ export const AuthScreen: React.FC = () => {
   const [isOAuthSubmitting, setIsOAuthSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Avisos instantáneos de entrada (ej. intentar iniciar celular sin 3 o cédula con 0)
+  const [phoneStartHint, setPhoneStartHint] = useState<string | null>(null);
+  const [idZeroHint, setIdZeroHint] = useState<string | null>(null);
+  const [touchedFields, setTouchedFields] = useState<{
+    fullName: boolean;
+    phone: boolean;
+    idNumber: boolean;
+    email: boolean;
+  }>({
+    fullName: false,
+    phone: false,
+    idNumber: false,
+    email: false,
+  });
+
+  // Validaciones en tiempo real para la vista de Crear cuenta
+  const fullNameValidation = useMemo(() => validateFullName(fullName), [fullName]);
+  const phoneValidation = useMemo(() => validateColombianPhone(phone), [phone]);
+  const idValidation = useMemo(() => validateColombianId(idNumber), [idNumber]);
+  const emailValidation = useMemo(() => validateEmail(email), [email]);
+
+  const formattedPhone = useMemo(() => formatColombianPhone(phone), [phone]);
+  const formattedIdNumber = useMemo(() => formatColombianId(idNumber), [idNumber]);
 
   // Criterios de contraseña segura
   const passwordCriteria = {
@@ -139,14 +187,18 @@ export const AuthScreen: React.FC = () => {
         return;
       }
 
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(cleanEmail)) {
-        setErrorMessage("Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).");
+      const emailCheck = validateEmail(cleanEmail);
+      if (!emailCheck.valid) {
+        setErrorMessage(
+          emailCheck.suggestion
+            ? `${emailCheck.error} ¿Quisiste decir ${emailCheck.suggestion}?`
+            : emailCheck.error || "Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com)."
+        );
         setIsSubmitting(false);
         return;
       }
 
-      const { error } = await signIn(email, password);
+      const { error } = await signIn(cleanEmail, password);
       if (error) {
         setErrorMessage(error);
       }
@@ -160,36 +212,51 @@ export const AuthScreen: React.FC = () => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
+    setTouchedFields({ fullName: true, phone: true, idNumber: true, email: true });
 
-    const cleanName = fullName.trim();
-    const cleanPhone = phone.trim();
+    const cleanName = fullName.trim().replace(/\s{2,}/g, " ");
+    const cleanPhone = phone.replace(/\D/g, "");
     const cleanEmail = email.trim().toLowerCase();
+    const cleanIdNumber = idNumber.replace(/\D/g, "");
 
-    if (!cleanName || !cleanPhone || !cleanEmail || !password) {
+    if (!cleanName || !cleanPhone || !cleanIdNumber || !cleanEmail || !password) {
       setErrorMessage("Por favor completa todos los campos del formulario.");
       return;
     }
 
-    // Validación de nombre: solo letras (incluyendo acentos y ñ) y espacios, sin números ni caracteres especiales
-    const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
-    if (!nameRegex.test(cleanName) || cleanName.length < 3) {
-      setErrorMessage("El nombre completo solo debe contener letras y espacios, sin números ni caracteres especiales.");
+    // 1. Validación estricta de nombre (límite de caracteres y solo letras)
+    const nameCheck = validateFullName(cleanName);
+    if (!nameCheck.valid) {
+      setErrorMessage(nameCheck.error || "Ingresa un nombre completo válido.");
       return;
     }
 
-    // Validación estricta de correo electrónico: formato tipo correo
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!emailRegex.test(cleanEmail)) {
-      setErrorMessage("Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).");
+    // 2. Validación de celular colombiano (+57, inicia en 3, 10 dígitos)
+    const phoneCheck = validateColombianPhone(cleanPhone);
+    if (!phoneCheck.valid) {
+      setErrorMessage(phoneCheck.error || "Ingresa un número celular colombiano válido.");
       return;
     }
 
-    const phoneDigits = cleanPhone.replace(/\D/g, "");
-    if (phoneDigits.length < 7) {
-      setErrorMessage("Por favor ingresa un número de teléfono válido (mínimo 7 dígitos).");
+    // 3. Validación de cédula de ciudadanía colombiana
+    const idCheck = validateColombianId(cleanIdNumber);
+    if (!idCheck.valid) {
+      setErrorMessage(idCheck.error || "Ingresa un número de cédula colombiana válido.");
       return;
     }
 
+    // 4. Validación exhaustiva de correo electrónico
+    const emailCheck = validateEmail(cleanEmail);
+    if (!emailCheck.valid) {
+      setErrorMessage(
+        emailCheck.suggestion
+          ? `${emailCheck.error} ¿Quisiste decir ${emailCheck.suggestion}?`
+          : emailCheck.error || "Por favor ingresa un correo electrónico válido."
+      );
+      return;
+    }
+
+    // 5. Validación de contraseña segura
     if (!isPasswordSecure) {
       setErrorMessage(
         "Para proteger tu cuenta, la contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números."
@@ -197,12 +264,7 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    const cleanIdNumber = idNumber.trim().replace(/\D/g, "");
-    if (!cleanIdNumber || cleanIdNumber.length < 5) {
-      setErrorMessage("Por favor ingresa un número de cédula o documento de identidad válido (mínimo 5 dígitos).");
-      return;
-    }
-
+    // 6. Aceptación de Términos y Política de Datos (Ley 1581 de 2012)
     if (!acceptedTerms) {
       setErrorMessage("Debes leer y aceptar los Términos y Condiciones y la Política de Privacidad para continuar.");
       return;
@@ -210,7 +272,7 @@ export const AuthScreen: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const validation = await validateRegistration(cleanEmail, cleanPhone);
+      const validation = await validateRegistration(cleanEmail, cleanPhone, cleanIdNumber);
       if (!validation.isValid) {
         setErrorMessage(validation.error);
         return;
@@ -218,6 +280,38 @@ export const AuthScreen: React.FC = () => {
 
       // Si las credenciales están disponibles, avanza a la selección de rol
       setRegisterStep(2);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Envío de recuperación de contraseña
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    const emailCheck = validateEmail(cleanEmail);
+    if (!emailCheck.valid) {
+      setErrorMessage(
+        emailCheck.suggestion
+          ? `${emailCheck.error} ¿Quisiste decir ${emailCheck.suggestion}?`
+          : emailCheck.error || "Por favor ingresa un correo electrónico válido."
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await resetPassword(cleanEmail);
+      if (error) {
+        setErrorMessage(error);
+      } else {
+        setSuccessMessage(
+          "Si el correo está registrado en Traigo, recibirás un enlace para restablecer tu contraseña. Revisa tu bandeja de entrada o spam."
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -231,12 +325,14 @@ export const AuthScreen: React.FC = () => {
 
     try {
       const { error } = await signUp({
-        email,
+        email: email.trim().toLowerCase(),
         password,
-        fullName,
-        phone,
+        fullName: fullName.trim().replace(/\s{2,}/g, " "),
+        phone: phone.replace(/\D/g, ""),
         role,
-        idNumber,
+        idNumber: idNumber.replace(/\D/g, ""),
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: CURRENT_TERMS_VERSION,
       });
 
       if (error) {
@@ -289,6 +385,7 @@ export const AuthScreen: React.FC = () => {
               role="tab"
               onClick={() => {
                 setIsLogin(true);
+                setIsForgotPassword(false);
                 setRegisterStep(1);
                 setErrorMessage(null);
                 setSuccessMessage(null);
@@ -306,6 +403,7 @@ export const AuthScreen: React.FC = () => {
               role="tab"
               onClick={() => {
                 setIsLogin(false);
+                setIsForgotPassword(false);
                 setErrorMessage(null);
                 setSuccessMessage(null);
               }}
@@ -332,8 +430,75 @@ export const AuthScreen: React.FC = () => {
             </div>
           )}
 
+          {/* VISTA 1A: Recuperar Contraseña */}
+          {isLogin && isForgotPassword && (
+            <form onSubmit={handleForgotPasswordSubmit} noValidate className="space-y-3.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsForgotPassword(false);
+                  setErrorMessage(null);
+                  setSuccessMessage(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Volver a iniciar sesión</span>
+              </button>
+
+              <div>
+                <h3 className="text-sm font-extrabold text-white mb-1">
+                  Recuperar contraseña
+                </h3>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Ingresa el correo asociado a tu cuenta y te enviaremos un enlace seguro para restablecer tu contraseña.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
+                  Correo electrónico
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    maxLength={MAX_EMAIL_LENGTH}
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(sanitizeEmailInput(e.target.value));
+                      setErrorMessage(null);
+                    }}
+                    placeholder="usuario@correo.com"
+                    className="w-full pl-10 pr-4 py-3 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="tap w-full mt-2 py-3.5 px-4 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-black text-xs rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Enviando enlace...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Enviar enlace de recuperación</span>
+                    <ArrowRight className="w-4 h-4 text-slate-950" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
           {/* VISTA 1: Iniciar Sesión */}
-          {isLogin && (
+          {isLogin && !isForgotPassword && (
             <form onSubmit={handleLoginSubmit} className="space-y-3.5 shrink-0">
               {/* Correo Electrónico */}
               <div>
@@ -344,6 +509,8 @@ export const AuthScreen: React.FC = () => {
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="email"
+                    autoComplete="email"
+                    maxLength={MAX_EMAIL_LENGTH}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value.replace(/\s/g, ""))}
@@ -355,13 +522,27 @@ export const AuthScreen: React.FC = () => {
 
               {/* Contraseña */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1.5">
-                  Contraseña
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[11px] font-bold text-slate-300">
+                    Contraseña
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsForgotPassword(true);
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                    }}
+                    className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -468,85 +649,201 @@ export const AuthScreen: React.FC = () => {
 
           {/* VISTA 2 - PASO 1: Crear Cuenta (Solo Datos Personales) */}
           {!isLogin && registerStep === 1 && (
-            <form onSubmit={handleStep1Proceed} className="space-y-3 shrink-0">
+            <form onSubmit={handleStep1Proceed} noValidate className="space-y-3 shrink-0">
               {/* Nombre completo */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                  Nombre completo
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-slate-300">
+                    Nombre completo
+                  </label>
+                  <span
+                    className={`text-[10px] font-bold tabular-nums ${
+                      fullName.length >= MAX_FULL_NAME_LENGTH
+                        ? "text-amber-400"
+                        : fullName.length > 0 && fullNameValidation.valid
+                        ? "text-emerald-400"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    {fullName.length}/{MAX_FULL_NAME_LENGTH}
+                  </span>
+                </div>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     required
+                    maxLength={MAX_FULL_NAME_LENGTH}
+                    autoComplete="name"
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, ""))}
+                    onChange={(e) => {
+                      setFullName(sanitizeFullNameInput(e.target.value));
+                      setErrorMessage(null);
+                    }}
+                    onBlur={() => setTouchedFields((prev) => ({ ...prev, fullName: true }))}
                     placeholder="Ej. Carlos Mendoza"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                    className={`w-full pl-10 pr-9 py-2.5 bg-slate-900 sm:bg-slate-950/90 border rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:ring-2 transition-all ${
+                      touchedFields.fullName && !fullNameValidation.valid
+                        ? "border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20"
+                        : fullName.length > 0 && fullNameValidation.valid
+                        ? "border-emerald-500/50 focus:border-emerald-500 focus:ring-emerald-500/20"
+                        : "border-slate-800 focus:border-emerald-500 focus:ring-emerald-500/20"
+                    }`}
                   />
+                  {fullName.length > 0 && fullNameValidation.valid && (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  )}
                 </div>
+                {touchedFields.fullName && !fullNameValidation.valid && (
+                  <p className="mt-1 pl-1 text-[10px] font-semibold text-rose-400">
+                    {fullNameValidation.error}
+                  </p>
+                )}
               </div>
 
-              {/* Teléfono de contacto */}
+              {/* Teléfono de contacto en formato colombiano (+57 en div separado, inicia en 3) */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Teléfono de contacto (WhatsApp)
                 </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={10}
-                    required
-                    value={phone}
-                    onChange={(e) => {
-                      const onlyNumbers = e.target.value.replace(/\D/g, "").slice(0, 10);
-                      setPhone(onlyNumbers);
-                    }}
-                    onKeyDown={(e) => {
-                      if (
-                        ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
-                        (e.ctrlKey || e.metaKey)
-                      ) {
-                        return;
-                      }
-                      if (!/^[0-9]$/.test(e.key)) {
-                        e.preventDefault();
-                      }
-                    }}
-                    placeholder="Ej. 312 456 7890"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
-                  />
+                <div className="flex items-stretch gap-2">
+                  {/* Div independiente con la bandera de Colombia y +57 */}
+                  <ColombiaPhonePrefix />
+
+                  {/* Div independiente con el campo de número celular */}
+                  <div className="relative flex-1 min-w-0">
+                    <Phone className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={12}
+                      required
+                      value={formattedPhone}
+                      onChange={(e) => {
+                        const { digits, rejectedStart } = sanitizeColombianPhoneInput(e.target.value);
+                        if (rejectedStart) {
+                          setPhoneStartHint(
+                            "El celular colombiano debe comenzar con 3 (ej. 300 123 4567)."
+                          );
+                          return;
+                        }
+                        setPhoneStartHint(null);
+                        setPhone(digits);
+                        setErrorMessage(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (
+                          ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                          e.ctrlKey ||
+                          e.metaKey
+                        ) {
+                          return;
+                        }
+                        if (!/^[0-9]$/.test(e.key)) {
+                          e.preventDefault();
+                          return;
+                        }
+                        // Si el campo está vacío, solo permite iniciar con el dígito 3
+                        if (phone.length === 0 && e.key !== "3") {
+                          e.preventDefault();
+                          setPhoneStartHint(
+                            "El celular colombiano debe comenzar con 3 (ej. 300 123 4567)."
+                          );
+                        }
+                      }}
+                      onBlur={() => setTouchedFields((prev) => ({ ...prev, phone: true }))}
+                      placeholder="300 123 4567"
+                      className={`w-full pl-10 pr-9 py-2.5 bg-slate-900 sm:bg-slate-950/90 border rounded-2xl text-xs text-white font-medium tracking-wide placeholder:text-slate-500 placeholder:font-normal placeholder:tracking-normal focus:bg-slate-900 focus:outline-none focus:ring-2 transition-all ${
+                        phoneStartHint || (touchedFields.phone && !phoneValidation.valid)
+                          ? "border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20"
+                          : phone.length > 0 && phoneValidation.valid
+                          ? "border-emerald-500/50 focus:border-emerald-500 focus:ring-emerald-500/20"
+                          : "border-slate-800 focus:border-emerald-500 focus:ring-emerald-500/20"
+                      }`}
+                    />
+                    {phone.length > 0 && phoneValidation.valid && (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    )}
+                  </div>
                 </div>
+                {phoneStartHint ? (
+                  <p className="mt-1 pl-1 text-[10px] font-semibold text-amber-400">
+                    {phoneStartHint}
+                  </p>
+                ) : (touchedFields.phone || phone.length > 0) && !phoneValidation.valid ? (
+                  <p className="mt-1 pl-1 text-[10px] font-semibold text-rose-400">
+                    {phoneValidation.error}
+                  </p>
+                ) : null}
               </div>
 
-              {/* Número de Cédula / Documento de Identidad */}
+              {/* Número de Cédula de Ciudadanía Colombiana (con puntos automáticos) */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                  Cédula o documento de identidad
+                  Cédula de ciudadanía (Colombia)
                 </label>
                 <div className="relative">
                   <CreditCard className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="tel"
                     inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={12}
+                    maxLength={13}
                     required
-                    value={idNumber}
+                    value={formattedIdNumber}
                     onChange={(e) => {
-                      const onlyNums = e.target.value.replace(/\D/g, "").slice(0, 12);
-                      setIdNumber(onlyNums);
+                      const { digits, rejectedLeadingZero } = sanitizeColombianIdInput(e.target.value);
+                      if (rejectedLeadingZero) {
+                        setIdZeroHint("La cédula colombiana no puede comenzar con 0.");
+                      } else {
+                        setIdZeroHint(null);
+                      }
+                      setIdNumber(digits);
+                      setErrorMessage(null);
                     }}
-                    placeholder="Ej. 1102849201"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                    onKeyDown={(e) => {
+                      if (
+                        ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                        e.ctrlKey ||
+                        e.metaKey
+                      ) {
+                        return;
+                      }
+                      if (!/^[0-9]$/.test(e.key)) {
+                        e.preventDefault();
+                        return;
+                      }
+                      if (idNumber.length === 0 && e.key === "0") {
+                        e.preventDefault();
+                        setIdZeroHint("La cédula colombiana no puede comenzar con 0.");
+                      }
+                    }}
+                    onBlur={() => setTouchedFields((prev) => ({ ...prev, idNumber: true }))}
+                    placeholder="Ej. 1.065.812.345"
+                    className={`w-full pl-10 pr-9 py-2.5 bg-slate-900 sm:bg-slate-950/90 border rounded-2xl text-xs text-white font-medium tracking-wide placeholder:text-slate-500 placeholder:font-normal placeholder:tracking-normal focus:bg-slate-900 focus:outline-none focus:ring-2 transition-all ${
+                      idZeroHint || (touchedFields.idNumber && !idValidation.valid)
+                        ? "border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20"
+                        : idNumber.length > 0 && idValidation.valid
+                        ? "border-emerald-500/50 focus:border-emerald-500 focus:ring-emerald-500/20"
+                        : "border-slate-800 focus:border-emerald-500 focus:ring-emerald-500/20"
+                    }`}
                   />
+                  {idNumber.length > 0 && idValidation.valid && (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  )}
                 </div>
+                {idZeroHint ? (
+                  <p className="mt-1 pl-1 text-[10px] font-semibold text-amber-400">
+                    {idZeroHint}
+                  </p>
+                ) : (touchedFields.idNumber || idNumber.length >= 6) && !idValidation.valid ? (
+                  <p className="mt-1 pl-1 text-[10px] font-semibold text-rose-400">
+                    {idValidation.error}
+                  </p>
+                ) : null}
               </div>
 
-              {/* Correo Electrónico */}
+              {/* Correo Electrónico con validación exhaustiva y sugerencia de typos */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-300 mb-1">
                   Correo electrónico
@@ -555,13 +852,54 @@ export const AuthScreen: React.FC = () => {
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="email"
+                    autoComplete="email"
+                    maxLength={MAX_EMAIL_LENGTH}
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value.replace(/\s/g, ""))}
+                    onChange={(e) => {
+                      setEmail(sanitizeEmailInput(e.target.value));
+                      setErrorMessage(null);
+                    }}
+                    onBlur={() => setTouchedFields((prev) => ({ ...prev, email: true }))}
                     placeholder="usuario@correo.com"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-900 sm:bg-slate-950/90 border border-slate-800 rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                    className={`w-full pl-10 pr-9 py-2.5 bg-slate-900 sm:bg-slate-950/90 border rounded-2xl text-xs text-white placeholder:text-slate-500 focus:bg-slate-900 focus:outline-none focus:ring-2 transition-all ${
+                      touchedFields.email && !emailValidation.valid
+                        ? "border-rose-500/70 focus:border-rose-500 focus:ring-rose-500/20"
+                        : email.length > 0 && emailValidation.valid
+                        ? "border-emerald-500/50 focus:border-emerald-500 focus:ring-emerald-500/20"
+                        : "border-slate-800 focus:border-emerald-500 focus:ring-emerald-500/20"
+                    }`}
                   />
+                  {email.length > 0 && emailValidation.valid && (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  )}
                 </div>
+                {(touchedFields.email || Boolean(emailValidation.suggestion)) &&
+                  email.length > 0 &&
+                  !emailValidation.valid && (
+                    <div className="mt-1 pl-1 space-y-1">
+                      <p className="text-[10px] font-semibold text-rose-400">
+                        {emailValidation.error}
+                      </p>
+                      {emailValidation.suggestion && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmail(emailValidation.suggestion!);
+                            setErrorMessage(null);
+                          }}
+                          className="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 underline underline-offset-2 cursor-pointer"
+                        >
+                          ¿Quisiste decir {emailValidation.suggestion}? Toca para corregir
+                        </button>
+                      )}
+                    </div>
+                  )}
+                {touchedFields.email && email.length === 0 && (
+                  <p className="mt-1 pl-1 text-[10px] font-semibold text-rose-400">
+                    {emailValidation.error}
+                  </p>
+                )}
               </div>
 
               {/* Contraseña */}
@@ -573,6 +911,7 @@ export const AuthScreen: React.FC = () => {
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

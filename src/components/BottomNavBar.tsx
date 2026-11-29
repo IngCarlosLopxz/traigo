@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { CarTaxiFront, Utensils, Car, Package } from 'lucide-react';
+import { CarTaxiFront, Utensils, Car, Package, Sparkles } from 'lucide-react';
 
 export type NavTab = 'motos' | 'domicilios' | 'comida' | 'carros' | 'entregas' | 'servicios';
 
@@ -11,6 +11,8 @@ export interface BottomNavBarProps {
   hasActiveRide?: boolean;
   hasActiveDelivery?: boolean;
   hasActivePackageDelivery?: boolean;
+  hasFoodEvents?: boolean;
+  foodEventsCount?: number;
   ridesBadge?: number;
   deliveryBadge?: number;
   carsBadge?: number;
@@ -28,6 +30,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
   hasActiveRide = false,
   hasActiveDelivery = false,
   hasActivePackageDelivery = false,
+  hasFoodEvents = false,
+  foodEventsCount = 0,
   ridesBadge,
   deliveryBadge,
   carsBadge,
@@ -68,6 +72,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
   const carrosBadgeCount = carsBadge !== undefined ? carsBadge : 0;
   const entregasBadgeCount = packageBadge !== undefined ? packageBadge : (hasActivePackageDelivery ? 1 : 0);
 
+  const showFoodEventGlow = hasFoodEvents || foodEventsCount > 0;
+
   const navItems = useMemo(
     () => {
       const items = [];
@@ -79,6 +85,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
           isActive: isMotosActive,
           badgeCount: motosBadgeCount,
           hasDot: motosBadgeCount > 0 || hasActiveRide,
+          hasEventGlow: false,
           dotLabel: 'Viaje activo',
         });
       }
@@ -90,6 +97,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
           isActive: isComidaActive,
           badgeCount: comidaBadgeCount,
           hasDot: comidaBadgeCount > 0 || hasActiveDelivery,
+          hasEventGlow: showFoodEventGlow,
           dotLabel: 'Pedido activo',
         });
       }
@@ -101,6 +109,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
           isActive: isCarrosActive,
           badgeCount: carrosBadgeCount,
           hasDot: carrosBadgeCount > 0,
+          hasEventGlow: false,
           dotLabel: 'Viajes programados',
         });
       }
@@ -112,6 +121,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
           isActive: isEntregasActive,
           badgeCount: entregasBadgeCount,
           hasDot: entregasBadgeCount > 0 || hasActivePackageDelivery,
+          hasEventGlow: false,
           dotLabel: 'Envío activo',
         });
       }
@@ -133,6 +143,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
       hasActiveRide,
       hasActiveDelivery,
       hasActivePackageDelivery,
+      showFoodEventGlow,
     ]
   );
 
@@ -215,29 +226,55 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                       isDark ? 'text-slate-400 hover:text-white' : 'text-gray-500 hover:text-black'
                     }`}
                   >
-                    <div className="relative flex items-center justify-center flex-shrink-0 shrink-0 pointer-events-none mb-0.5">
+                    <div className="relative flex items-center justify-center flex-shrink-0 shrink-0 pointer-events-none mt-0.5 mb-0.5">
+                      {item.hasEventGlow && !item.isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -inset-2 rounded-full bg-gradient-to-tr from-amber-400/25 via-emerald-400/25 to-yellow-300/25 blur-md animate-pulse"
+                        />
+                      )}
                       <Icon
-                        className="w-5 h-5 flex-shrink-0 shrink-0 stroke-[1.8]"
+                        className={`w-5 h-5 flex-shrink-0 shrink-0 stroke-[1.8] relative z-10 ${
+                          item.hasEventGlow && !item.isActive ? 'text-emerald-300' : ''
+                        }`}
                         aria-hidden="true"
                       />
 
                       {item.hasDot && (
                         showNumericBadge ? (
                           <span
-                            className="absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-xs"
+                            className={`absolute -top-1 z-30 min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none text-white bg-emerald-500 shadow-xs ring-[1.5px] ring-slate-900 ${
+                              item.hasEventGlow ? '-right-3' : '-right-2.5'
+                            }`}
                             aria-label={`${item.label}: ${displayBadgeValue}`}
                           >
                             {displayBadgeValue}
                           </span>
                         ) : (
                           <span
-                            className="absolute -top-1 -right-1.5 z-20 flex h-2 w-2"
+                            className={`absolute -top-0.5 z-30 flex h-2 w-2 ${
+                              item.hasEventGlow ? '-right-2.5' : '-right-1.5'
+                            }`}
                             aria-label={item.dotLabel}
                           >
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                           </span>
                         )
+                      )}
+
+                      {item.hasEventGlow && (
+                        <span
+                          className={`absolute z-20 flex items-center justify-center ${
+                            item.hasDot ? '-top-1 -left-3' : '-top-1 -right-2.5'
+                          }`}
+                          aria-label="Eventos activos en Comida"
+                        >
+                          <span className="animate-ping absolute inline-flex h-3.5 w-3.5 rounded-full bg-amber-300/80 opacity-85" />
+                          <span className="relative inline-flex items-center justify-center h-[15px] w-[15px] rounded-full bg-gradient-to-tr from-amber-400 via-yellow-300 to-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.95),0_0_16px_rgba(16,185,129,0.6)] ring-[1.5px] ring-slate-900">
+                            <Sparkles className="w-2.5 h-2.5 stroke-[2.8]" />
+                          </span>
+                        </span>
                       )}
                     </div>
 
@@ -278,7 +315,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                     key={`active-overlay-${item.id}`}
                     className="h-[52px] min-w-0 flex flex-col items-center justify-center"
                   >
-                    <div className="relative flex items-center justify-center flex-shrink-0 shrink-0 mb-0.5">
+                    <div className="relative flex items-center justify-center flex-shrink-0 shrink-0 mt-0.5 mb-0.5">
                       <Icon
                         className="w-5 h-5 flex-shrink-0 shrink-0 stroke-[2.2]"
                         aria-hidden="true"
@@ -287,15 +324,33 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
                       {item.hasDot && (
                         showNumericBadge ? (
                           <span
-                            className="absolute -top-1.5 -right-2.5 z-20 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-black font-mono flex items-center justify-center leading-none text-white bg-emerald-500 shadow-xs"
+                            className={`absolute -top-1 z-30 min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none text-white bg-emerald-500 shadow-xs ring-[1.5px] ring-white ${
+                              item.hasEventGlow ? '-right-3' : '-right-2.5'
+                            }`}
                           >
                             {displayBadgeValue}
                           </span>
                         ) : (
-                          <span className="absolute -top-1 -right-1.5 z-20 flex h-2 w-2">
+                          <span
+                            className={`absolute -top-0.5 z-30 flex h-2 w-2 ${
+                              item.hasEventGlow ? '-right-2.5' : '-right-1.5'
+                            }`}
+                          >
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                           </span>
                         )
+                      )}
+
+                      {item.hasEventGlow && (
+                        <span
+                          className={`absolute z-20 flex items-center justify-center ${
+                            item.hasDot ? '-top-1 -left-3' : '-top-1 -right-2.5'
+                          }`}
+                        >
+                          <span className="relative inline-flex items-center justify-center h-[15px] w-[15px] rounded-full bg-gradient-to-tr from-amber-400 via-yellow-300 to-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.9)] ring-[1.5px] ring-white">
+                            <Sparkles className="w-2.5 h-2.5 stroke-[2.8]" />
+                          </span>
+                        </span>
                       )}
                     </div>
 

@@ -38,6 +38,9 @@ export interface Profile {
   current_lat?: number;
   current_lng?: number;
   active_session_id?: string;
+  terms_accepted_at?: string | null;
+  terms_version?: string | null;
+  verification_status?: "pending_verification" | "verified" | "rejected" | "suspended" | null;
   is_available: boolean;
   created_at?: string;
   updated_at?: string;
@@ -181,6 +184,32 @@ export interface Banner {
   is_active: boolean;
   sort_order: number;
   created_at?: string;
+}
+
+export type EventCategory = "comida" | "festival" | "promocion" | "comunidad" | "otro";
+
+export interface AppEvent {
+  id: string;
+  title: string;
+  subtitle?: string;
+  tag: string;
+  description: string;
+  image_url: string;
+  category: EventCategory;
+  location?: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  restaurant_id?: string | null;
+  restaurant_name?: string | null;
+  product_ids?: string[];
+  cta_label?: string;
+  accent_color: string;
+  sort_order: number;
+  is_active: boolean;
+  show_as_popup: boolean;
+  show_in_food: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 

@@ -16,11 +16,18 @@ import {
   ChevronRight,
   ChevronLeft,
   Utensils,
+  Calendar,
+  MapPin,
 } from 'lucide-react';
 import type { Dish, Merchant, ActiveFoodOrder } from '../App';
-import type { Order, Banner } from '../types/database.types';
+import type { Order, Banner, AppEvent } from '../types/database.types';
 import { supabase } from '../lib/supabase';
 import { DEFAULT_BANNERS } from '../lib/adminService';
+import {
+  cleanEventImageUrl,
+  EVENT_CATEGORY_LABELS,
+  formatEventDateChip,
+} from '../lib/eventsService';
 import { RestaurantCardSkeleton } from './RestaurantCardSkeleton';
 
 // ==========================================
@@ -807,10 +814,13 @@ export interface DomiciliosViewProps {
   onOpenCart?: () => void;
   activeFoodOrder?: ActiveFoodOrder | null;
   onViewOrderTracking?: () => void;
-  onViewOrderDetails?: (order: ActiveFoodOrder) => void;
+  onViewOrderDetails?: (order: ActiveFoodOrder | Order) => void;
   userOrders?: Order[];
   isLoading?: boolean;
   onMerchantActiveChange?: (isActive: boolean) => void;
+  foodEvents?: AppEvent[];
+  onOpenEvent?: (event: AppEvent) => void;
+  onOpenAllEvents?: () => void;
 }
 
 export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
@@ -838,6 +848,9 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
   isLoading,
   onMerchantActiveChange,
   onSwitchToRide,
+  foodEvents = [],
+  onOpenEvent,
+  onOpenAllEvents,
 }) => {
   // Estado de carga para pintar la vista instantáneamente con skeletons antes de renderizar tarjetas e imágenes
   const [internalLoading, setInternalLoading] = useState<boolean>(true);
@@ -888,9 +901,26 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
 
   useEffect(() => {
     let isMounted = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const BANNERS_TTL_MS = 5 * 60 * 1000; // 5 minutos
+    const BANNERS_TS_KEY = "traigo_banners_cache_ts";
 
-    const fetchBannersFromDb = async () => {
+    const isBannerCacheFresh = () => {
+      try {
+        const rawTs = sessionStorage.getItem(BANNERS_TS_KEY);
+        const hasCached = Boolean(localStorage.getItem("traigo_banners_cache"));
+        if (rawTs && hasCached) {
+          return Date.now() - Number(rawTs) < BANNERS_TTL_MS;
+        }
+      } catch {}
+      return false;
+    };
+
+    const fetchBannersFromDb = async (force = false) => {
+      if (!force && isBannerCacheFresh()) {
+        if (isMounted) setBannersLoading(false);
+        return;
+      }
+
       try {
         const { data, error } = await supabase
           .from("banners")
@@ -902,6 +932,7 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
           setPromoBanners(data);
           try {
             localStorage.setItem("traigo_banners_cache", JSON.stringify(data));
+            sessionStorage.setItem(BANNERS_TS_KEY, String(Date.now()));
           } catch {}
         }
       } catch (err) {
@@ -911,27 +942,23 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
       }
     };
 
-    // Diferir consulta y suscripción para que el cambio a la pestaña Comida sea 100% instantáneo
+    // Diferir consulta para que el cambio a la pestaña Comida sea 100% instantáneo (sin canal Realtime)
     const initTimer = setTimeout(() => {
       if (!isMounted) return;
-      fetchBannersFromDb();
-
-      channel = supabase
-        .channel("realtime-client-banners-sync")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "banners" },
-          () => {
-            fetchBannersFromDb();
-          }
-        )
-        .subscribe();
+      void fetchBannersFromDb(false);
     }, 180);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void fetchBannersFromDb(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       isMounted = false;
       clearTimeout(initTimer);
-      if (channel) supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 
@@ -1654,6 +1681,145 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
         )}
 
         {/* ======================================================== */}
+        {/* 2.5. EVENTOS DE COMIDA DESTACADOS (OCULTOS SI NO HAY ACTIVOS) */}
+        {/* ======================================================== */}
+        {!foodSearch.trim() && selectedCategory === 'todas' && foodEvents.length > 0 && (
+          <section className="space-y-3" aria-label="Eventos gastronómicos">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className={`h-8 w-8 rounded-xl grid place-items-center border shrink-0 ${
+                    isDarkMode
+                      ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-400'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-black tracking-tight truncate">
+                    Eventos gastronómicos
+                  </h2>
+                  <p
+                    className={`text-[11px] font-medium truncate ${
+                      isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                    }`}
+                  >
+                    Festivales y planes especiales activos ahora
+                  </p>
+                </div>
+              </div>
+
+              {onOpenAllEvents && (
+                <button
+                  type="button"
+                  onClick={onOpenAllEvents}
+                  className="tap shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-emerald-400 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                >
+                  <span>Ver todos</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1">
+              {foodEvents.map((ev) => {
+                const dateChip = formatEventDateChip(ev.starts_at, ev.ends_at);
+                const accent = ev.accent_color || '#10B981';
+                const tagLabel = ev.tag?.trim() || EVENT_CATEGORY_LABELS[ev.category] || 'EVENTO';
+                const linkedRestName =
+                  merchants.find((m) => String(m.id) === String(ev.restaurant_id))?.name ||
+                  ev.restaurant_name;
+
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => onOpenEvent?.(ev)}
+                    className={`tap snap-start shrink-0 w-[82%] sm:w-[300px] text-left rounded-3xl overflow-hidden border transition-all group cursor-pointer flex flex-col shadow-md ${
+                      isDarkMode
+                        ? 'bg-slate-900 border-slate-800 hover:border-emerald-500/50'
+                        : 'bg-white border-slate-200 hover:border-emerald-400'
+                    }`}
+                  >
+                    <div className="relative h-32 w-full overflow-hidden bg-slate-950">
+                      <DeferredFoodImage
+                        src={cleanEventImageUrl(ev.image_url)}
+                        alt={ev.title}
+                        isDarkMode={isDarkMode}
+                        containerClassName="w-full h-full"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent pointer-events-none" />
+
+                      <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm"
+                          style={{
+                            backgroundColor: accent,
+                            color:
+                              accent.toLowerCase() === '#0f172a' ||
+                              accent.toLowerCase() === '#ef4444' ||
+                              accent.toLowerCase() === '#059669'
+                                ? '#ffffff'
+                                : '#0f172a',
+                          }}
+                        >
+                          {tagLabel}
+                        </span>
+                        {dateChip && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/15 backdrop-blur-xs text-[10px] font-bold text-slate-100">
+                            <Calendar className="w-3 h-3 text-emerald-400 shrink-0" />
+                            <span className="truncate max-w-[125px]">{dateChip}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="absolute bottom-2.5 left-3 right-3">
+                        <h3 className="text-sm font-black text-white leading-snug line-clamp-1 drop-shadow-sm">
+                          {ev.title}
+                        </h3>
+                        {ev.subtitle?.trim() && (
+                          <p className="text-[11px] text-slate-200 font-medium line-clamp-1">
+                            {ev.subtitle}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+                      <span
+                        className={`inline-flex items-center gap-1 truncate min-w-0 font-semibold ${
+                          isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                        }`}
+                      >
+                        {ev.location?.trim() ? (
+                          <>
+                            <MapPin className="w-3 h-3 text-emerald-400 shrink-0" />
+                            <span className="truncate">{ev.location}</span>
+                          </>
+                        ) : linkedRestName ? (
+                          <>
+                            <Store className="w-3 h-3 text-emerald-400 shrink-0" />
+                            <span className="truncate">{linkedRestName}</span>
+                          </>
+                        ) : (
+                          <span>Toca para ver detalles</span>
+                        )}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-black text-emerald-400 shrink-0">
+                        <span>{ev.cta_label?.trim() || 'Ver'}</span>
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* ======================================================== */}
         {/* 3. CATEGORÍAS CON CARRUSEL INFINITO 360° (OCULTAS EN FAVORITOS) */}
         {/* ======================================================== */}
         {!foodSearch.trim() && selectedCategory !== 'guardadas' && (
@@ -1771,8 +1937,11 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
               {previousOrders.map((order) => (
                 <div
                   key={`reorder-${order.id}`}
-                  className={`tap shrink-0 w-[210px] lg:w-auto p-3 rounded-2xl border shadow-xs transition-all ${
-                    isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                  onClick={() => onViewOrderDetails?.(order)}
+                  className={`tap shrink-0 w-[210px] lg:w-auto p-3 rounded-2xl border shadow-xs transition-all cursor-pointer ${
+                    isDarkMode
+                      ? 'bg-slate-900 border-slate-800 hover:border-emerald-500/40'
+                      : 'bg-white border-slate-200 hover:border-emerald-400'
                   }`}
                 >
                   <div className="flex items-center gap-2 mb-2">
@@ -1799,11 +1968,12 @@ export const DomiciliosView: React.FC<DomiciliosViewProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         const m = merchants.find((x) => x.name === order.pickup_address) || merchants[0];
                         if (m) onSelectMerchant(m);
                       }}
-                      className="tap h-7 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-[10px] flex items-center gap-1 shadow-xs"
+                      className="tap h-7 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-[10px] flex items-center gap-1 shadow-xs cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" /> Repetir
                     </button>

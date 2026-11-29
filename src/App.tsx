@@ -51,11 +51,45 @@ export default function App() {
     }
   }, [maintenanceDeniedNotice]);
 
-  // Escuchar configuración del sistema en tiempo real (cero consumo de datos / sin polling)
+  // Cargar configuración del sistema por HTTP (con caché de 5 min en sessionStorage)
+  // sin abrir ningún canal Realtime mientras el usuario no esté autenticado (pantalla de Login).
   useEffect(() => {
-    adminService.getSettings().then((s) => {
-      if (s) setSystemSettings(s);
-    });
+    let isMounted = true;
+    const applySettings = (s: SystemSettings | null) => {
+      if (!isMounted || !s) return;
+      setSystemSettings(s);
+      if (s.app_active === false) {
+        setAdminWantsDashboard(false);
+      }
+    };
+
+    adminService.getSettings().then(applySettings);
+
+    const handleCustomSettings = (e: Event) => {
+      const detail = (e as CustomEvent<SystemSettings>).detail;
+      if (detail) applySettings(detail);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        adminService.getSettings().then(applySettings);
+      }
+    };
+
+    window.addEventListener("traigo_settings_updated", handleCustomSettings);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener("traigo_settings_updated", handleCustomSettings);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  // Suscribirse a Realtime de system_settings únicamente cuando existe sesión autenticada
+  useEffect(() => {
+    if (!user?.id) return;
+
     const unsubscribe = adminService.subscribeToSettings((s) => {
       if (s) {
         setSystemSettings(s);
@@ -68,7 +102,7 @@ export default function App() {
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [user?.id]);
 
   // Gestión global de permisos nativos (Ubicación y Notificaciones con canal de alta prioridad)
   useAppPermissions();

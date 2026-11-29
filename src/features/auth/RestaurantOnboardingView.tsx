@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { adminService } from "../../lib/adminService";
+import { baseUrl } from "../../lib/appConfig";
 import logoImg from "../../assets/traigo-logo-transparent.png";
 
 const RESTAURANT_PHOTO_PRESETS = [
@@ -171,7 +172,7 @@ export const RestaurantOnboardingView: React.FC = () => {
           <div className="pt-2">
             <button
               onClick={() => {
-                window.location.href = window.location.origin;
+                window.location.href = baseUrl();
               }}
               className="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition-colors"
             >
@@ -198,7 +199,7 @@ export const RestaurantOnboardingView: React.FC = () => {
           <div className="pt-4">
             <button
               onClick={() => {
-                window.location.href = window.location.origin;
+                window.location.href = baseUrl();
               }}
               className="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
             >

@@ -516,7 +516,7 @@ export const RepartidorDashboard: React.FC = () => {
       pitchWithRotate: false,
     });
 
-    map.on("load", () => {
+    map.on("style.load", () => {
       setupMapLayers(map);
     });
 

@@ -5,6 +5,18 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { supabase } from "../lib/supabase";
+import { APP_BASE_URL, baseUrl } from "../lib/appConfig";
+import {
+  CURRENT_TERMS_VERSION,
+  validateFullName,
+  validateColombianPhone,
+  validateColombianId,
+  validateEmail,
+  extractColombianPhoneDigits,
+  extractColombianIdDigits,
+  getInitialVerificationStatus,
+  type DriverVerificationStatus,
+} from "../lib/authValidation";
 import type { Profile, UserRole } from "../types/database.types";
 import { applyAppTheme } from "../lib/theme";
 import { setNativeOAuthActive } from "../hooks/useAppPermissions";
@@ -74,6 +86,8 @@ interface SignUpData {
   phone: string;
   role: UserRole;
   idNumber?: string;
+  termsAcceptedAt?: string;
+  termsVersion?: string;
 }
 
 interface AuthContextType {
@@ -84,7 +98,12 @@ interface AuthContextType {
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (data: SignUpData) => Promise<{ error: string | null }>;
-  validateRegistration: (email: string, phone: string) => Promise<{ isValid: boolean; error: string | null }>;
+  resetPassword: (email: string) => Promise<{ error: string | null }>;
+  validateRegistration: (
+    email: string,
+    phone: string,
+    idNumber?: string
+  ) => Promise<{ isValid: boolean; error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   signInWithApple: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -105,6 +124,9 @@ interface AuthContextType {
     soat_doc_url?: string;
     driver_rating?: number;
     total_rides_count?: number;
+    terms_accepted_at?: string;
+    terms_version?: string;
+    verification_status?: DriverVerificationStatus | null;
     is_available?: boolean;
     current_lat?: number;
     current_lng?: number;
@@ -119,6 +141,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null }),
+  resetPassword: async () => ({ error: null }),
   validateRegistration: async () => ({ isValid: true, error: null }),
   signInWithGoogle: async () => ({ error: null }),
   signInWithApple: async () => ({ error: null }),
@@ -138,10 +161,100 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     typeof window !== "undefined" ? localStorage.getItem(SESSION_TOKEN_KEY) : null
   );
   const isKickedRef = useRef<boolean>(false);
+  const isEstablishingSessionRef = useRef<boolean>(false);
+  const sessionGuardChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastSessionCheckRef = useRef<number>(0);
+
+  const removeSessionGuardChannel = () => {
+    if (sessionGuardChannelRef.current) {
+      const ch = sessionGuardChannelRef.current;
+      sessionGuardChannelRef.current = null;
+      try {
+        supabase.removeChannel(ch);
+      } catch {}
+    }
+  };
+
+  const establishSingleSession = async (userId: string): Promise<string> => {
+    const newSessionToken = generateSessionToken();
+    try {
+      localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
+    } catch {}
+    currentSessionTokenRef.current = newSessionToken;
+    isKickedRef.current = false;
+    setShowSessionKickedModal(false);
+    lastSessionCheckRef.current = Date.now();
+
+    // 1. Única fuente de escritura para active_session_id en profiles
+    const { error: dbErr } = await supabase
+      .from("profiles")
+      .update({ active_session_id: newSessionToken })
+      .eq("id", userId);
+
+    if (dbErr) {
+      console.warn("[Auth] Aviso actualizando active_session_id:", dbErr.message);
+    }
+
+    // 2. Emitir Realtime Broadcast `session_replaced` para expulsar al instante a otro dispositivo
+    const guardTopic = `session_guard:${userId}`;
+    const existingChannel = sessionGuardChannelRef.current;
+
+    if (existingChannel && existingChannel.topic === `realtime:${guardTopic}`) {
+      try {
+        await existingChannel.send({
+          type: "broadcast",
+          event: "session_replaced",
+          payload: { token: newSessionToken },
+        });
+      } catch {}
+    } else {
+      await new Promise<void>((resolve) => {
+        const ch = supabase.channel(guardTopic, {
+          config: { broadcast: { self: false } },
+        });
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeoutId);
+          try {
+            supabase.removeChannel(ch);
+          } catch {}
+          resolve();
+        };
+        const timeoutId = setTimeout(finish, 1800);
+
+        ch.subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            ch.send({
+              type: "broadcast",
+              event: "session_replaced",
+              payload: { token: newSessionToken },
+            })
+              .catch(() => {})
+              .finally(finish);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            finish();
+          }
+        });
+      });
+    }
+
+    // 3. Invalidar otras sesiones en Supabase Auth sin bloquear si falla
+    try {
+      await supabase.auth.signOut({ scope: "others" });
+    } catch (e) {
+      console.warn("[Auth] Aviso en signOut(others):", e);
+    }
+
+    return newSessionToken;
+  };
 
   const triggerSessionKicked = async () => {
-    if (isKickedRef.current) return;
+    if (isKickedRef.current || isEstablishingSessionRef.current) return;
     isKickedRef.current = true;
+
+    removeSessionGuardChannel();
 
     try {
       await supabase.auth.signOut({ scope: "local" });
@@ -194,26 +307,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         data?.role === "administrador";
 
       if (data) {
-        // Control de sesión única (estilo Roblox)
+        // Control de sesión única (solo lectura: nunca genera tokens ni hace UPDATE aquí)
         const dbSessionId = (data as any)?.active_session_id;
-        let localToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+        const localToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
 
-        if (!dbSessionId) {
-          if (!localToken) {
-            localToken = generateSessionToken();
-            localStorage.setItem(SESSION_TOKEN_KEY, localToken);
-          }
-          currentSessionTokenRef.current = localToken;
-          supabase.from("profiles").update({ active_session_id: localToken }).eq("id", userId).then();
-        } else {
-          if (localToken && localToken !== dbSessionId) {
-            console.warn("[Auth] Sesión activa en otro dispositivo detectada al sincronizar perfil.");
-            triggerSessionKicked();
-            return;
-          } else if (!localToken) {
-            localStorage.setItem(SESSION_TOKEN_KEY, dbSessionId);
-            currentSessionTokenRef.current = dbSessionId;
-          }
+        if (!isEstablishingSessionRef.current && dbSessionId && localToken && localToken !== dbSessionId) {
+          console.warn("[Auth] Sesión activa en otro dispositivo detectada al sincronizar perfil.");
+          await triggerSessionKicked();
+          return;
         }
 
         const resolvedRole: UserRole =
@@ -249,32 +350,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const applyOAuthTokens = async (access_token: string, refresh_token: string): Promise<{ error: string | null }> => {
-    const { data: sbData, error: sbError } = await supabase.auth.setSession({
-      access_token,
-      refresh_token,
-    });
+    isEstablishingSessionRef.current = true;
+    try {
+      const { data: sbData, error: sbError } = await supabase.auth.setSession({
+        access_token,
+        refresh_token,
+      });
 
-    if (sbError) return { error: sbError.message };
+      if (sbError) return { error: sbError.message };
 
-    if (sbData?.user) {
-      const newSessionToken = generateSessionToken();
-      localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
-      currentSessionTokenRef.current = newSessionToken;
-      isKickedRef.current = false;
-      setShowSessionKickedModal(false);
+      if (sbData?.user) {
+        applyAppTheme(undefined, sbData.user.id);
+        await establishSingleSession(sbData.user.id);
+        await fetchProfile(sbData.user.id, sbData.user.user_metadata);
+        setSession(sbData.session);
+        setUser(sbData.user);
+        setIsLoading(false);
+      }
 
-      applyAppTheme(undefined, sbData.user.id);
-      await supabase
-        .from("profiles")
-        .update({ active_session_id: newSessionToken })
-        .eq("id", sbData.user.id);
-
-      await fetchProfile(sbData.user.id, sbData.user.user_metadata);
-      setSession(sbData.session);
-      setUser(sbData.user);
+      return { error: null };
+    } finally {
+      isEstablishingSessionRef.current = false;
     }
-
-    return { error: null };
   };
 
   const refreshProfile = async () => {
@@ -284,8 +381,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    let isMounted = true;
+
     // Si estamos dentro de una Chrome Custom Tab en Android tras completar OAuth,
     // transmitir los tokens inmediatamente a la app nativa y disparar el deep link de retorno.
+    let cleanupBridgeChannel: (() => void) | null = null;
     if (
       typeof window !== "undefined" &&
       !Capacitor.isNativePlatform() &&
@@ -295,15 +395,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const tokens = extractTokensFromUrl(window.location.href);
       if (tokens) {
         const ch = supabase.channel(OAUTH_BRIDGE_CHANNEL);
+        let bridgeCleaned = false;
+        const removeBridge = () => {
+          if (bridgeCleaned) return;
+          bridgeCleaned = true;
+          clearTimeout(bridgeTimeout);
+          try {
+            supabase.removeChannel(ch);
+          } catch {}
+        };
+        const bridgeTimeout = setTimeout(removeBridge, 3000);
+        cleanupBridgeChannel = removeBridge;
+
         ch.subscribe((status) => {
           if (status === "SUBSCRIBED") {
             ch.send({
               type: "broadcast",
               event: "oauth_tokens",
               payload: tokens,
-            }).finally(() => {
-              supabase.removeChannel(ch);
-            });
+            })
+              .catch(() => {})
+              .finally(removeBridge);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            removeBridge();
           }
         });
         setTimeout(() => {
@@ -319,90 +433,174 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (event?.url) {
           const tokens = extractTokensFromUrl(event.url);
           if (tokens) {
-            applyOAuthTokens(tokens.access_token, tokens.refresh_token);
+            void applyOAuthTokens(tokens.access_token, tokens.refresh_token);
           }
         }
       });
     }
 
-    // 1. Obtener sesión inicial del cliente local sin demoras
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      if (currentUser) {
-        applyAppTheme(undefined, currentUser.id);
-        fetchProfile(currentUser.id, currentUser.user_metadata).finally(() => {
-          setIsLoading(false);
-        });
-      } else {
-        applyAppTheme(true);
-        setIsLoading(false);
-      }
-    });
-
-    // 2. Escuchar cambios de autenticación locales sin invalidar otros dispositivos
+    // Única fuente de arranque y sincronización de sesión: `onAuthStateChange` emite `INITIAL_SESSION`
+    // inmediatamente al suscribirse (elimina la llamada redundante a `getSession()` y doble `fetchProfile()`).
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+    } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // Si un flujo explícito (signIn, signUp, signInWithGoogle, applyOAuthTokens) está estableciendo
+      // la sesión única, ignorar el evento para evitar condiciones de carrera.
+      if (isEstablishingSessionRef.current) return;
+
       const currentUser = newSession?.user ?? null;
 
-      if (currentUser) {
-        applyAppTheme(undefined, currentUser.id);
-        await fetchProfile(currentUser.id, currentUser.user_metadata);
-        setSession(newSession);
-        setUser(currentUser);
-      } else {
+      if (!currentUser) {
+        if (!isMounted) return;
         applyAppTheme(true);
         setProfile(null);
         setSession(null);
         setUser(null);
+        setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
+
+      // Renovación silenciosa de JWT: actualizar sesión sin re-consultar profiles ni rotar token
+      if (event === "TOKEN_REFRESHED") {
+        if (!isMounted) return;
+        setSession(newSession);
+        setUser(currentUser);
+        setIsLoading(false);
+        return;
+      }
+
+      // Diferir consultas async fuera del callback sincrónico de Auth para evitar deadlocks en SDK v2
+      setTimeout(async () => {
+        if (!isMounted || isEstablishingSessionRef.current) return;
+
+        applyAppTheme(undefined, currentUser.id);
+
+        const localToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+
+        // Caso OAuth Web (redirección) o sesión sin token local todavía: establecer sesión única una sola vez
+        if (!localToken && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+          isEstablishingSessionRef.current = true;
+          try {
+            await establishSingleSession(currentUser.id);
+            await fetchProfile(currentUser.id, currentUser.user_metadata);
+            if (isMounted && !isKickedRef.current) {
+              setSession(newSession);
+              setUser(currentUser);
+            }
+          } finally {
+            isEstablishingSessionRef.current = false;
+            if (isMounted) setIsLoading(false);
+          }
+          return;
+        }
+
+        await fetchProfile(currentUser.id, currentUser.user_metadata);
+        if (isMounted && !isKickedRef.current) {
+          setSession(newSession);
+          setUser(currentUser);
+        }
+        if (isMounted) setIsLoading(false);
+      }, 0);
     });
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
+      if (cleanupBridgeChannel) {
+        cleanupBridgeChannel();
+      }
       if (urlListenerPromise) {
         urlListenerPromise.then((h) => h.remove()).catch(() => {});
       }
     };
   }, []);
 
-  // 3. Listener Realtime de Concurrencia de Sesión única (estilo Roblox)
+  // 3. Guardián de Sesión Única vía Realtime Broadcast + verificación ligera al volver a primer plano
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      removeSessionGuardChannel();
+      return;
+    }
 
+    const activeUserId = user.id;
     const channel = supabase
-      .channel(`active_session_guard_${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "profiles",
-          filter: `id=eq.${user.id}`,
-        },
-        (payload) => {
-          const newActiveSessionId = (payload.new as any)?.active_session_id;
-          const currentToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+      .channel(`session_guard:${activeUserId}`, {
+        config: { broadcast: { self: false } },
+      })
+      .on("broadcast", { event: "session_replaced" }, ({ payload }) => {
+        if (isEstablishingSessionRef.current || isKickedRef.current) return;
+        const incomingToken = (payload as any)?.token;
+        const currentToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
 
-          if (newActiveSessionId && currentToken && newActiveSessionId !== currentToken) {
-            console.warn("[Auth] Sesión tomada por otro dispositivo. Cerrando sesión local (estilo Roblox)...");
-            triggerSessionKicked();
-          }
+        if (incomingToken && currentToken && incomingToken !== currentToken) {
+          console.warn("[Auth] Sesión tomada por otro dispositivo (Broadcast). Cerrando sesión local...");
+          void triggerSessionKicked();
         }
-      )
+      })
       .subscribe();
 
+    sessionGuardChannelRef.current = channel;
+
+    const SESSION_RESUME_COOLDOWN_MS = 30_000;
+    const verifySessionOnForeground = async () => {
+      if (isEstablishingSessionRef.current || isKickedRef.current) return;
+      const now = Date.now();
+      if (now - lastSessionCheckRef.current < SESSION_RESUME_COOLDOWN_MS) return;
+      lastSessionCheckRef.current = now;
+
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("active_session_id")
+          .eq("id", activeUserId)
+          .maybeSingle();
+
+        if (error || !data) return;
+        const dbSessionId = (data as any)?.active_session_id;
+        const currentToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+
+        if (!isEstablishingSessionRef.current && dbSessionId && currentToken && dbSessionId !== currentToken) {
+          console.warn("[Auth] Sesión reemplazada mientras la app estuvo en segundo plano.");
+          void triggerSessionKicked();
+        }
+      } catch {}
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void verifySessionOnForeground();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    let appStateListenerPromise: Promise<{ remove: () => Promise<void> }> | null = null;
+    if (Capacitor.isNativePlatform()) {
+      appStateListenerPromise = App.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) {
+          void verifySessionOnForeground();
+        }
+      });
+    }
+
     return () => {
-      supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (appStateListenerPromise) {
+        appStateListenerPromise.then((h) => h.remove()).catch(() => {});
+      }
+      if (sessionGuardChannelRef.current === channel) {
+        sessionGuardChannelRef.current = null;
+      }
+      try {
+        supabase.removeChannel(channel);
+      } catch {}
     };
   }, [user?.id]);
 
   const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
     const cleanEmail = email.trim().toLowerCase();
 
+    isEstablishingSessionRef.current = true;
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
@@ -426,53 +624,98 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (data.user) {
-        // Generar y registrar nuevo ID de sesión único
-        const newSessionToken = generateSessionToken();
-        localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
-        currentSessionTokenRef.current = newSessionToken;
-        isKickedRef.current = false;
-        setShowSessionKickedModal(false);
-
         applyAppTheme(undefined, data.user.id);
-
-        await supabase
-          .from("profiles")
-          .update({ active_session_id: newSessionToken })
-          .eq("id", data.user.id);
-
+        await establishSingleSession(data.user.id);
         await fetchProfile(data.user.id, data.user.user_metadata);
+        setSession(data.session);
+        setUser(data.user);
+        setIsLoading(false);
       }
       return { error: null };
     } catch (err: any) {
       return { error: err.message || "Error al iniciar sesión" };
+    } finally {
+      isEstablishingSessionRef.current = false;
+    }
+  };
+
+  const resetPassword = async (email: string): Promise<{ error: string | null }> => {
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const emailCheck = validateEmail(cleanEmail);
+      if (!emailCheck.valid) {
+        return {
+          error: emailCheck.error || "Por favor ingresa un correo electrónico válido.",
+        };
+      }
+
+      const redirectTo = APP_BASE_URL;
+
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        cleanEmail,
+        redirectTo ? { redirectTo } : undefined
+      );
+
+      if (error) {
+        const lower = (error.message || "").toLowerCase();
+        if (lower.includes("rate limit") || lower.includes("too many")) {
+          return {
+            error: "Has enviado varias solicitudes recientes. Espera unos minutos antes de intentarlo de nuevo.",
+          };
+        }
+        return { error: error.message || "No se pudo enviar el correo de recuperación." };
+      }
+
+      return { error: null };
+    } catch (err: any) {
+      return { error: err?.message || "No se pudo procesar la recuperación de contraseña." };
     }
   };
 
   const validateRegistration = async (
     email: string,
-    phone: string
+    phone: string,
+    idNumber?: string
   ): Promise<{ isValid: boolean; error: string | null }> => {
     const cleanEmail = email.trim().toLowerCase();
-    const cleanPhone = phone.trim();
+    const cleanPhone = extractColombianPhoneDigits(phone);
+    const cleanIdNumber = extractColombianIdDigits(idNumber || "");
 
     if (!cleanEmail || !cleanPhone) {
       return { isValid: false, error: "Por favor completa el correo y teléfono de contacto." };
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) {
-      return { isValid: false, error: "Por favor ingresa un correo electrónico válido." };
+    const emailCheck = validateEmail(cleanEmail);
+    if (!emailCheck.valid) {
+      return {
+        isValid: false,
+        error: emailCheck.error || "Por favor ingresa un correo electrónico válido.",
+      };
     }
 
-    const phoneDigits = cleanPhone.replace(/\D/g, "");
-    if (phoneDigits.length < 7) {
-      return { isValid: false, error: "Por favor ingresa un número de teléfono válido (mínimo 7 dígitos)." };
+    const phoneCheck = validateColombianPhone(cleanPhone);
+    if (!phoneCheck.valid) {
+      return {
+        isValid: false,
+        error: phoneCheck.error || "Por favor ingresa un número celular colombiano válido.",
+      };
+    }
+
+    if (cleanIdNumber) {
+      const idCheck = validateColombianId(cleanIdNumber);
+      if (!idCheck.valid) {
+        return {
+          isValid: false,
+          error: idCheck.error || "Por favor ingresa un número de cédula colombiana válido.",
+        };
+      }
     }
 
     try {
       const { data, error } = await supabase.rpc("check_registration_credentials", {
         target_email: cleanEmail,
         target_phone: cleanPhone,
+        target_id_number: cleanIdNumber || null,
       });
 
       if (error) {
@@ -499,6 +742,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             error: "El número de teléfono ya se encuentra registrado. Por favor usa otro o inicia sesión.",
           };
         }
+        if (data.id_number_exists) {
+          return {
+            isValid: false,
+            error: "Este número de cédula ya se encuentra registrado en otra cuenta.",
+          };
+        }
       }
 
       return { isValid: true, error: null };
@@ -515,26 +764,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     phone,
     role,
     idNumber,
+    termsAcceptedAt,
+    termsVersion,
   }: SignUpData): Promise<{ error: string | null }> => {
     try {
       const cleanEmail = email.trim().toLowerCase();
-      const cleanPhone = phone.trim();
-      const cleanFullName = fullName.trim();
-      const cleanIdNumber = (idNumber || "").trim();
+      const cleanPhone = extractColombianPhoneDigits(phone);
+      const cleanFullName = fullName.trim().replace(/\s{2,}/g, " ");
+      const cleanIdNumber = extractColombianIdDigits(idNumber || "");
+      const acceptedAt = termsAcceptedAt || new Date().toISOString();
+      const acceptedVersion = termsVersion || CURRENT_TERMS_VERSION;
+      const initialVerificationStatus = getInitialVerificationStatus(role || "cliente");
 
-      // Validación de nombre: solo letras y espacios
-      const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/;
-      if (!nameRegex.test(cleanFullName) || cleanFullName.length < 3) {
+      // Validación de nombre completo (letras, espacios y límite de caracteres)
+      const nameCheck = validateFullName(cleanFullName);
+      if (!nameCheck.valid) {
         return {
-          error: "El nombre solo debe contener letras y espacios, sin números ni caracteres especiales.",
+          error: nameCheck.error || "El nombre solo debe contener letras y espacios.",
         };
       }
 
-      // Validación de correo electrónico
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(cleanEmail)) {
+      // Validación de celular colombiano
+      const phoneCheck = validateColombianPhone(cleanPhone);
+      if (!phoneCheck.valid) {
         return {
-          error: "Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).",
+          error: phoneCheck.error || "Por favor ingresa un número celular colombiano válido.",
+        };
+      }
+
+      // Validación de cédula colombiana (si se suministra)
+      if (cleanIdNumber) {
+        const idCheck = validateColombianId(cleanIdNumber);
+        if (!idCheck.valid) {
+          return {
+            error: idCheck.error || "Por favor ingresa una cédula colombiana válida.",
+          };
+        }
+      }
+
+      // Validación estricta de correo electrónico
+      const emailCheck = validateEmail(cleanEmail);
+      if (!emailCheck.valid) {
+        return {
+          error: emailCheck.error || "Por favor ingresa un correo electrónico válido (ejemplo: usuario@correo.com).",
         };
       }
 
@@ -551,102 +823,137 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
-      // 2. Registro directo en Supabase (evita bloqueos de límite de correos SMTP y errores 429)
-      const { data, error } = await supabase.rpc("register_user_direct", {
-        p_email: cleanEmail,
-        p_password: password,
-        p_full_name: cleanFullName,
-        p_phone: cleanPhone,
-        p_role: role || "cliente",
-      });
+      // Bloquear eventos onAuthStateChange durante registro + auto-login (incluye fallback supabase.auth.signUp)
+      isEstablishingSessionRef.current = true;
+      try {
+        // 2. Registro directo en Supabase (evita bloqueos de límite de correos SMTP y errores 429)
+        const { data, error } = await supabase.rpc("register_user_direct", {
+          p_email: cleanEmail,
+          p_password: password,
+          p_full_name: cleanFullName,
+          p_phone: cleanPhone,
+          p_role: role || "cliente",
+          p_id_number: cleanIdNumber || null,
+          p_terms_accepted_at: acceptedAt,
+          p_terms_version: acceptedVersion,
+        });
 
-      if (error) {
-        console.warn("Aviso en register_user_direct RPC:", error);
-        // Si hay algún problema con la RPC, fallback a validación previa
-        const validation = await validateRegistration(cleanEmail, cleanPhone);
-        if (!validation.isValid) {
-          return { error: validation.error };
+        if (error) {
+          console.warn("Aviso en register_user_direct RPC:", error);
+          // Si hay algún problema con la RPC, fallback a validación previa
+          const validation = await validateRegistration(cleanEmail, cleanPhone, cleanIdNumber);
+          if (!validation.isValid) {
+            return { error: validation.error };
+          }
+
+          const { error: nativeError } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password,
+            options: {
+              data: {
+                full_name: cleanFullName,
+                phone: cleanPhone,
+                role,
+                id_number: cleanIdNumber || null,
+                terms_accepted_at: acceptedAt,
+                terms_version: acceptedVersion,
+                verification_status: initialVerificationStatus,
+              },
+            },
+          });
+
+          if (nativeError) {
+            const lower = (nativeError.message || "").toLowerCase();
+            if (
+              lower.includes("already registered") ||
+              lower.includes("already exists") ||
+              lower.includes("database error") ||
+              lower.includes("duplicate") ||
+              lower.includes("unique") ||
+              lower.includes("violates")
+            ) {
+              return {
+                error: "No se puede crear la cuenta: las credenciales, cédula o teléfono ya existen en el sistema.",
+              };
+            }
+            return { error: "No fue posible crear la cuenta. Por favor verifica tus datos." };
+          }
+        } else if (data) {
+          if (!data.success) {
+            return { error: data.error || "No fue posible crear la cuenta. Por favor verifica tus datos." };
+          }
         }
 
-        const { error: nativeError } = await supabase.auth.signUp({
+        // 3. Iniciar sesión automáticamente de inmediato con la cuenta recién creada
+        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password,
-          options: {
-            data: {
-              full_name: cleanFullName,
-              phone: cleanPhone,
-              role,
-            },
-          },
         });
 
-        if (nativeError) {
-          const lower = (nativeError.message || "").toLowerCase();
-          if (
-            lower.includes("already registered") ||
-            lower.includes("already exists") ||
-            lower.includes("database error") ||
-            lower.includes("duplicate") ||
-            lower.includes("unique") ||
-            lower.includes("violates")
-          ) {
-            return {
-              error: "No se puede crear la cuenta: las credenciales o el teléfono ya existen en el sistema.",
-            };
+        if (authError) {
+          console.warn("Aviso al auto-iniciar sesión:", authError.message);
+          return { error: authError.message };
+        }
+
+        if (authData.user) {
+          applyAppTheme(true);
+          await establishSingleSession(authData.user.id);
+
+          const legalProfileUpdate: Record<string, any> = {
+            ...(cleanIdNumber ? { id_number: cleanIdNumber } : {}),
+            terms_accepted_at: acceptedAt,
+            terms_version: acceptedVersion,
+            ...(initialVerificationStatus ? { verification_status: initialVerificationStatus } : {}),
+          };
+
+          const { error: legalUpdateErr } = await supabase
+            .from("profiles")
+            .update(legalProfileUpdate)
+            .eq("id", authData.user.id);
+
+          // Fallback si el entorno remoto aún no tiene las nuevas columnas migradas
+          if (legalUpdateErr && cleanIdNumber) {
+            console.warn("Aviso guardando respaldo legal en profiles:", legalUpdateErr.message);
+            await supabase
+              .from("profiles")
+              .update({
+                id_number: cleanIdNumber,
+              })
+              .eq("id", authData.user.id);
           }
-          return { error: "No fue posible crear la cuenta. Por favor verifica tus datos." };
+
+          // Marcar que el usuario ya seleccionó su rol y completó sus datos
+          try {
+            localStorage.setItem(`traigo_role_selected_${authData.user.id}`, "true");
+            localStorage.setItem(
+              `traigo_profile_${authData.user.id}`,
+              JSON.stringify({
+                full_name: cleanFullName,
+                phone: cleanPhone,
+                id_number: cleanIdNumber,
+                role: role || "cliente",
+                terms_accepted_at: acceptedAt,
+                terms_version: acceptedVersion,
+                verification_status: initialVerificationStatus,
+              })
+            );
+          } catch {}
+
+          await fetchProfile(authData.user.id, {
+            full_name: cleanFullName,
+            phone: cleanPhone,
+            id_number: cleanIdNumber,
+            role: role || "cliente",
+            terms_accepted_at: acceptedAt,
+            terms_version: acceptedVersion,
+            verification_status: initialVerificationStatus,
+          });
+          setSession(authData.session);
+          setUser(authData.user);
+          setIsLoading(false);
         }
-      } else if (data) {
-        if (!data.success) {
-          return { error: data.error || "No fue posible crear la cuenta. Por favor verifica tus datos." };
-        }
-      }
-
-      // 3. Iniciar sesión automáticamente de inmediato con la cuenta recién creada
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
-
-      if (authError) {
-        console.warn("Aviso al auto-iniciar sesión:", authError.message);
-        return { error: authError.message };
-      }
-
-      if (authData.user) {
-        const newSessionToken = generateSessionToken();
-        localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
-        currentSessionTokenRef.current = newSessionToken;
-        isKickedRef.current = false;
-        setShowSessionKickedModal(false);
-
-        applyAppTheme(true);
-
-        await supabase
-          .from("profiles")
-          .update({ active_session_id: newSessionToken, ...(cleanIdNumber ? { id_number: cleanIdNumber } : {}) })
-          .eq("id", authData.user.id);
-
-        // Marcar que el usuario ya seleccionó su rol y completó sus datos
-        try {
-          localStorage.setItem(`traigo_role_selected_${authData.user.id}`, "true");
-          localStorage.setItem(
-            `traigo_profile_${authData.user.id}`,
-            JSON.stringify({
-              full_name: cleanFullName,
-              phone: cleanPhone,
-              role: role || "cliente",
-            })
-          );
-        } catch {}
-
-        setUser(authData.user);
-        setSession(authData.session);
-        await fetchProfile(authData.user.id, {
-          full_name: cleanFullName,
-          phone: cleanPhone,
-          role: role || "cliente",
-        });
+      } finally {
+        isEstablishingSessionRef.current = false;
       }
 
       return { error: null };
@@ -660,7 +967,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { data: oauthData, error: oauthErr } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/?native_oauth=1`,
+        redirectTo: baseUrl("/?native_oauth=1"),
         skipBrowserRedirect: true,
         queryParams: {
           prompt: "select_account",
@@ -756,29 +1063,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return { error: null };
           }
 
-          const { data: sbData, error: sbError } = await supabase.auth.signInWithIdToken({
-            provider: "google",
-            token: idToken,
-          });
+          isEstablishingSessionRef.current = true;
+          try {
+            const { data: sbData, error: sbError } = await supabase.auth.signInWithIdToken({
+              provider: "google",
+              token: idToken,
+            });
 
-          if (sbError) return { error: sbError.message };
+            if (sbError) return { error: sbError.message };
 
-          if (sbData?.user) {
-            const newSessionToken = generateSessionToken();
-            localStorage.setItem(SESSION_TOKEN_KEY, newSessionToken);
-            currentSessionTokenRef.current = newSessionToken;
-            isKickedRef.current = false;
-            setShowSessionKickedModal(false);
-
-            applyAppTheme(undefined, sbData.user.id);
-            await supabase
-              .from("profiles")
-              .update({ active_session_id: newSessionToken })
-              .eq("id", sbData.user.id);
-
-            await fetchProfile(sbData.user.id, sbData.user.user_metadata);
-            setSession(sbData.session);
-            setUser(sbData.user);
+            if (sbData?.user) {
+              applyAppTheme(undefined, sbData.user.id);
+              await establishSingleSession(sbData.user.id);
+              await fetchProfile(sbData.user.id, sbData.user.user_metadata);
+              setSession(sbData.session);
+              setUser(sbData.user);
+              setIsLoading(false);
+            }
+          } finally {
+            isEstablishingSessionRef.current = false;
           }
 
           return { error: null };
@@ -793,7 +1096,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: APP_BASE_URL,
           queryParams: {
             prompt: "select_account",
             access_type: "offline",
@@ -846,7 +1149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "apple",
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: APP_BASE_URL,
         },
       });
       if (error) return { error: error.message };
@@ -857,12 +1160,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    // 1. Remover canal de sesión ANTES de limpiar BD/sesión local
+    removeSessionGuardChannel();
+
     try {
       if (user?.id) {
-        await supabase
+        const currentToken = currentSessionTokenRef.current || localStorage.getItem(SESSION_TOKEN_KEY);
+        const query = supabase
           .from("profiles")
           .update({ active_session_id: null })
           .eq("id", user.id);
+
+        await (currentToken ? query.eq("active_session_id", currentToken) : query);
       }
       await supabase.auth.signOut({ scope: "local" });
     } catch (e) {
@@ -906,6 +1215,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     soat_doc_url?: string;
     driver_rating?: number;
     total_rides_count?: number;
+    terms_accepted_at?: string;
+    terms_version?: string;
+    verification_status?: DriverVerificationStatus | null;
     is_available?: boolean;
     current_lat?: number;
     current_lng?: number;
@@ -927,6 +1239,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...(updates.vehicle_model !== undefined ? { vehicle_model: updates.vehicle_model } : {}),
           ...(updates.vehicle_color !== undefined ? { vehicle_color: updates.vehicle_color } : {}),
           ...(updates.vehicle_photo_url !== undefined ? { vehicle_photo_url: updates.vehicle_photo_url } : {}),
+          ...(updates.terms_accepted_at !== undefined ? { terms_accepted_at: updates.terms_accepted_at } : {}),
+          ...(updates.terms_version !== undefined ? { terms_version: updates.terms_version } : {}),
+          ...(updates.verification_status !== undefined ? { verification_status: updates.verification_status } : {}),
         },
       });
       if (authError) console.warn("Aviso auth updateUser:", authError.message);
@@ -947,6 +1262,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           vehicle_photo_url: updates.vehicle_photo_url ?? profile?.vehicle_photo_url ?? "",
           driver_rating: updates.driver_rating ?? profile?.driver_rating ?? 5.0,
           total_rides_count: updates.total_rides_count ?? profile?.total_rides_count ?? 0,
+          terms_accepted_at: updates.terms_accepted_at ?? profile?.terms_accepted_at ?? null,
+          terms_version: updates.terms_version ?? profile?.terms_version ?? null,
+          verification_status: updates.verification_status ?? profile?.verification_status ?? null,
         }));
       } catch {}
 
@@ -969,6 +1287,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           soat_doc_url: updates.soat_doc_url ?? profile?.soat_doc_url,
           driver_rating: updates.driver_rating ?? profile?.driver_rating ?? 5.0,
           total_rides_count: updates.total_rides_count ?? profile?.total_rides_count ?? 0,
+          ...(updates.terms_accepted_at !== undefined
+            ? { terms_accepted_at: updates.terms_accepted_at }
+            : {}),
+          ...(updates.terms_version !== undefined
+            ? { terms_version: updates.terms_version }
+            : {}),
+          ...(updates.verification_status !== undefined
+            ? { verification_status: updates.verification_status }
+            : {}),
           is_available: updates.is_available ?? profile?.is_available ?? true,
           current_lat: updates.current_lat ?? profile?.current_lat,
           current_lng: updates.current_lng ?? profile?.current_lng,
@@ -982,6 +1309,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // Si falla por columnas adicionales no migradas aún en Supabase, reintentar con campos estándar
       if (dbError) {
+        const msg = (dbError.message || "").toLowerCase();
+        if (msg.includes("duplicate") || msg.includes("unique") || dbError.code === "23505") {
+          if (msg.includes("id_number")) {
+            return { error: "Este número de cédula ya se encuentra registrado en otra cuenta." };
+          }
+          if (msg.includes("phone")) {
+            return { error: "Este número de teléfono ya se encuentra registrado en otra cuenta." };
+          }
+          return { error: "El teléfono o cédula ingresado ya existe en otra cuenta." };
+        }
         console.warn("Aviso profiles update completo:", dbError.message, "- Reintentando con campos esenciales...");
         const basePayload: any = {
           full_name: updates.full_name ?? profile?.full_name ?? "Usuario",
@@ -1009,6 +1346,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         vehicle_plate: updates.vehicle_plate ?? prev?.vehicle_plate ?? "",
         vehicle_type: updates.vehicle_type ?? prev?.vehicle_type,
         guild_code: updates.guild_code ?? prev?.guild_code ?? "",
+        terms_accepted_at: updates.terms_accepted_at ?? prev?.terms_accepted_at ?? null,
+        terms_version: updates.terms_version ?? prev?.terms_version ?? null,
+        verification_status: updates.verification_status ?? prev?.verification_status ?? null,
         is_available: prev?.is_available ?? true,
         updated_at: new Date().toISOString(),
       }));
@@ -1039,6 +1379,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         signIn,
         signUp,
+        resetPassword,
         validateRegistration,
         signInWithGoogle,
         signInWithApple,

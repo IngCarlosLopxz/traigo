@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, Map } from "maplibre-gl";
+import { Popup, type ExpressionSpecification, type Map } from "maplibre-gl";
 
 export const LA_JAGUA_CENTER: [number, number] = [-73.3375, 9.5612];
 export const LA_JAGUA_PITCH = 0;
@@ -6,7 +6,10 @@ export const LA_JAGUA_BEARING = 0;
 export const LA_JAGUA_STYLE_DARK =
   "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 
-const OPENFREEMAP_PLANET_URL = "https://tiles.openfreemap.org/planet";
+const LOCAL_LA_JAGUA_PLACES_URL = "/map/la_jagua_places.geojson";
+const LOCAL_LA_JAGUA_GREEN_ZONES_URL = "/map/la_jagua_green_zones.geojson";
+
+const interactiveMapsBound = new WeakSet<Map>();
 
 export const BUILDING_HEIGHT_EXPR: ExpressionSpecification = [
   "coalesce",
@@ -31,7 +34,7 @@ export function setMap3DMode(map: Map, _is3D?: boolean): void {
 
 /**
  * Oculta todas las capas de edificios / casas del mapa base
- * para mantener un mapa limpio, 2D y enfocado en vías y lugares.
+ * para mantener un mapa limpio, 2D y enfocado en vías, zonas verdes y lugares.
  */
 function hideBasemapBuildingLayers(map: Map): void {
   try {
@@ -57,18 +60,41 @@ function hideBasemapBuildingLayers(map: Map): void {
 }
 
 /**
- * Aplica una paleta oscura gris mate (sin tinte azul) y ensancha todas las vías
- * para máxima claridad y legibilidad en conducción y ubicación.
+ * Encuentra la primera capa de vías del mapa base para insertar debajo
+ * todas las zonas verdes, parques y huella urbana (sin tapar ninguna calle).
+ */
+function findFirstRoadLayerId(map: Map): string | undefined {
+  try {
+    const layers = map.getStyle()?.layers || [];
+    for (const layer of layers) {
+      const id = layer.id.toLowerCase();
+      if (
+        id.startsWith("road_") ||
+        id.startsWith("tunnel_") ||
+        id.startsWith("bridge_") ||
+        id.includes("road_service") ||
+        id.includes("road_minor")
+      ) {
+        return layer.id;
+      }
+    }
+  } catch {}
+  return undefined;
+}
+
+/**
+ * Aplica paleta oscura mate con zonas verdes naturales estilo Google Maps Dark Mode
+ * y ensancha todas las vías para máxima legibilidad.
  */
 function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
-  // 1. Fondo y áreas base en gris mate neutro (cero azulado)
+  // 1. Fondo y áreas base en gris mate neutro (cero verde fuera de La Jagua)
   const fillOverrides: Array<[string, "background-color" | "fill-color", string]> = [
     ["background", "background-color", "#111113"],
-    ["landcover", "fill-color", "#151a17"],
-    ["park_national_park", "fill-color", "#152019"],
-    ["park_nature_reserve", "fill-color", "#152019"],
+    ["landcover", "fill-color", "#141615"],
+    ["park_national_park", "fill-color", "#141615"],
+    ["park_nature_reserve", "fill-color", "#141615"],
     ["landuse_residential", "fill-color", "#141417"],
-    ["landuse", "fill-color", "#18181b"],
+    ["landuse", "fill-color", "#16161a"],
     ["water", "fill-color", "#1a1e22"],
     ["water_shadow", "fill-color", "#14171a"],
   ];
@@ -80,7 +106,7 @@ function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
     } catch {}
   }
 
-  // 2. Calles y avenidas más anchas en gris asfalto mate (reemplazando el tono azulado original)
+  // 2. Calles y avenidas más anchas en gris asfalto mate
   const roadStyles: Record<
     string,
     { color: string; width: ExpressionSpecification }
@@ -90,7 +116,7 @@ function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
       width: ["interpolate", ["linear"], ["zoom"], 14, 2.5, 15, 4.5, 16, 7.5, 17, 11, 18, 15],
     },
     road_service_fill: {
-      color: "#27272b",
+      color: "#29292f",
       width: ["interpolate", ["linear"], ["zoom"], 14, 1.8, 15, 3.2, 16, 5.5, 17, 8.5, 18, 12],
     },
     road_minor_case: {
@@ -98,7 +124,7 @@ function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
       width: ["interpolate", ["linear"], ["zoom"], 12, 1.2, 14, 4.2, 15, 6.8, 16, 10.2, 17, 15.5, 18, 21],
     },
     road_minor_fill: {
-      color: "#2b2b30",
+      color: "#2d2d33",
       width: ["interpolate", ["linear"], ["zoom"], 12, 0.8, 14, 3.2, 15, 5.4, 16, 8.4, 17, 13, 18, 18],
     },
     road_sec_case_noramp: {
@@ -106,7 +132,7 @@ function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
       width: ["interpolate", ["linear"], ["zoom"], 11, 1.8, 13, 5, 14, 8, 15, 10.8, 16, 14, 17, 19.5, 18, 26],
     },
     road_sec_fill_noramp: {
-      color: "#36363c",
+      color: "#383840",
       width: ["interpolate", ["linear"], ["zoom"], 11, 1.2, 13, 3.8, 14, 6.2, 15, 8.8, 16, 11.8, 17, 16.8, 18, 22.5],
     },
     road_pri_case_noramp: {
@@ -114,40 +140,24 @@ function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
       width: ["interpolate", ["linear"], ["zoom"], 10, 1.8, 13, 6.5, 14, 9.5, 15, 12.8, 16, 16.5, 17, 22, 18, 29],
     },
     road_pri_fill_noramp: {
-      color: "#43434b",
+      color: "#45454e",
       width: ["interpolate", ["linear"], ["zoom"], 10, 1.2, 13, 5, 14, 7.6, 15, 10.5, 16, 14, 17, 19, 18, 25],
     },
     road_trunk_case_noramp: {
-      color: "#1d1d21",
-      width: ["interpolate", ["linear"], ["zoom"], 10, 2, 13, 7, 14, 10.5, 15, 14, 16, 18, 17, 24, 18, 31],
+      color: "#1c1c20",
+      width: ["interpolate", ["linear"], ["zoom"], 9, 2.2, 13, 7.5, 14, 10.5, 15, 14, 16, 18, 17, 23.5, 18, 31],
     },
     road_trunk_fill_noramp: {
-      color: "#4d4d56",
-      width: ["interpolate", ["linear"], ["zoom"], 10, 1.4, 13, 5.4, 14, 8.4, 15, 11.5, 16, 15, 17, 20.5, 18, 27],
+      color: "#52525c",
+      width: ["interpolate", ["linear"], ["zoom"], 9, 1.5, 13, 5.8, 14, 8.5, 15, 11.5, 16, 15, 17, 20, 18, 26.5],
     },
     road_mot_case_noramp: {
-      color: "#1d1d21",
-      width: ["interpolate", ["linear"], ["zoom"], 10, 2.2, 13, 7.5, 14, 11, 15, 15, 16, 19, 17, 25, 18, 32],
+      color: "#1c1c20",
+      width: ["interpolate", ["linear"], ["zoom"], 8, 2.2, 13, 8, 15, 14.5, 17, 24],
     },
     road_mot_fill_noramp: {
-      color: "#55555f",
-      width: ["interpolate", ["linear"], ["zoom"], 10, 1.5, 13, 5.8, 14, 8.8, 15, 12.2, 16, 16, 17, 21.5, 18, 28],
-    },
-    bridge_minor_fill: {
-      color: "#2b2b30",
-      width: ["interpolate", ["linear"], ["zoom"], 14, 3.2, 15, 5.4, 16, 8.4, 17, 13, 18, 18],
-    },
-    bridge_sec_fill: {
-      color: "#36363c",
-      width: ["interpolate", ["linear"], ["zoom"], 13, 3.8, 14, 6.2, 15, 8.8, 16, 11.8, 17, 16.8, 18, 22.5],
-    },
-    bridge_pri_fill: {
-      color: "#43434b",
-      width: ["interpolate", ["linear"], ["zoom"], 13, 5, 14, 7.6, 15, 10.5, 16, 14, 17, 19, 18, 25],
-    },
-    bridge_trunk_fill: {
-      color: "#4d4d56",
-      width: ["interpolate", ["linear"], ["zoom"], 13, 5.4, 14, 8.4, 15, 11.5, 16, 15, 17, 20.5, 18, 27],
+      color: "#575763",
+      width: ["interpolate", ["linear"], ["zoom"], 8, 1.5, 13, 6, 15, 12, 17, 20],
     },
   };
 
@@ -160,211 +170,580 @@ function styleMatteDarkBasemapAndWiderRoads(map: Map): void {
   }
 }
 
-function addOpenFreeMapPoiLayers(map: Map): void {
+/**
+ * Dibuja únicamente los polígonos catastrales exactos de parques y escenarios deportivos
+ * dentro del casco urbano de La Jagua de Ibirico (debajo de las calles, sin salirse de sus perímetros).
+ */
+function addLaJaguaGreenZonesLayers(map: Map): void {
   try {
-    if (!map.getSource("openfreemap-pois")) {
-      map.addSource("openfreemap-pois", {
-        type: "vector",
-        url: OPENFREEMAP_PLANET_URL,
+    if (!map.getSource("traigo-green-zones")) {
+      map.addSource("traigo-green-zones", {
+        type: "geojson",
+        data: LOCAL_LA_JAGUA_GREEN_ZONES_URL,
       });
     }
   } catch {
     return;
   }
 
-  const nameField: ExpressionSpecification = [
-    "coalesce",
-    ["get", "name:es"],
-    ["get", "name"],
-    ["get", "name:latin"],
-  ];
+  const beforeRoadId = findFirstRoadLayerId(map);
 
-  const publicClasses = [
-    "school",
-    "college",
-    "university",
-    "hospital",
-    "clinic",
-    "pharmacy",
-    "doctors",
-    "dentist",
-    "place_of_worship",
-    "town_hall",
-    "police",
-    "fire_station",
-    "post",
-    "library",
-    "stadium",
-    "park",
-    "pitch",
-    "playground",
-    "bank",
-    "atm",
-    "bus",
-    "railway",
-    "museum",
-    "theatre",
-    "cinema",
-    "attraction",
-    "monument",
-    "zoo",
-    "swimming_pool",
-    "amusement_ride",
-    "aquarium",
-    "art_gallery",
-  ];
-
-  const hotelClasses = ["lodging", "campsite"];
-
-  const publicFilter: any = [
-    "all",
-    ["has", "name"],
-    ["in", ["get", "class"], ["literal", publicClasses]],
-  ];
-
-  const hotelFilter: any = [
-    "all",
-    ["has", "name"],
-    ["in", ["get", "class"], ["literal", hotelClasses]],
-  ];
-
-  const commerceFilter: any = [
-    "all",
-    ["has", "name"],
-    [
-      "!",
-      [
-        "in",
-        ["get", "class"],
-        ["literal", [...publicClasses, ...hotelClasses, "cemetery", "water"]],
-      ],
-    ],
-  ];
-
-  // Puntos discretos de ubicación
-  const dotConfigs: Array<{ id: string; filter: any; color: string; minzoom: number }> = [
-    { id: "ofm-commerce-dots", filter: commerceFilter, color: "#fbbf24", minzoom: 13.5 },
-    { id: "ofm-hotel-dots", filter: hotelFilter, color: "#a78bfa", minzoom: 13.0 },
-    { id: "ofm-public-dots", filter: publicFilter, color: "#38bdf8", minzoom: 12.8 },
-  ];
-
-  for (const cfg of dotConfigs) {
-    if (map.getLayer(cfg.id)) continue;
+  // Parques, zonas verdes urbanas, plazas y canchas en verde pastel suave
+  if (!map.getLayer("traigo-green-parks-fill")) {
     try {
-      map.addLayer({
-        id: cfg.id,
-        type: "circle",
-        source: "openfreemap-pois",
-        "source-layer": "poi",
-        minzoom: cfg.minzoom,
-        filter: cfg.filter,
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 17, 4.2],
-          "circle-color": cfg.color,
-          "circle-stroke-color": "#0c0c0e",
-          "circle-stroke-width": 1.3,
-          "circle-opacity": 0.95,
+      map.addLayer(
+        {
+          id: "traigo-green-parks-fill",
+          type: "fill",
+          source: "traigo-green-zones",
+          filter: ["==", ["get", "layer"], "park"],
+          paint: {
+            "fill-color": "#6ba882",
+            "fill-opacity": 0.22,
+          },
         },
-      });
+        beforeRoadId
+      );
     } catch {}
   }
 
-  // Etiquetas de lugares públicos
-  if (!map.getLayer("ofm-public-labels")) {
+  if (!map.getLayer("traigo-green-parks-outline")) {
     try {
-      map.addLayer({
-        id: "ofm-public-labels",
-        type: "symbol",
-        source: "openfreemap-pois",
-        "source-layer": "poi",
-        minzoom: 12.2,
-        filter: publicFilter,
-        layout: {
-          "text-field": nameField,
-          "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 12.2, 9.5, 15, 11, 17.5, 12.5],
-          "text-anchor": "top",
-          "text-offset": [0, 0.55],
-          "text-max-width": 9,
-          "text-padding": 3,
-          "symbol-sort-key": 1,
+      map.addLayer(
+        {
+          id: "traigo-green-parks-outline",
+          type: "line",
+          source: "traigo-green-zones",
+          filter: ["==", ["get", "layer"], "park"],
+          paint: {
+            "line-color": "#8ac4a0",
+            "line-width": 0.8,
+            "line-opacity": 0.24,
+          },
         },
-        paint: {
-          "text-color": "#7dd3fc",
-          "text-halo-color": "#0c0c0e",
-          "text-halo-width": 2,
-        },
-      });
-    } catch {}
-  }
-
-  // Etiquetas de hoteles y hospedajes
-  if (!map.getLayer("ofm-hotel-labels")) {
-    try {
-      map.addLayer({
-        id: "ofm-hotel-labels",
-        type: "symbol",
-        source: "openfreemap-pois",
-        "source-layer": "poi",
-        minzoom: 12.5,
-        filter: hotelFilter,
-        layout: {
-          "text-field": nameField,
-          "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 9.5, 15.5, 11, 17.5, 12.5],
-          "text-anchor": "top",
-          "text-offset": [0, 0.55],
-          "text-max-width": 9,
-          "text-padding": 3,
-          "symbol-sort-key": 2,
-        },
-        paint: {
-          "text-color": "#c4b5fd",
-          "text-halo-color": "#0c0c0e",
-          "text-halo-width": 2,
-        },
-      });
-    } catch {}
-  }
-
-  // Etiquetas de tiendas, supermercados, restaurantes, droguerías y comercios
-  if (!map.getLayer("ofm-commerce-labels")) {
-    try {
-      map.addLayer({
-        id: "ofm-commerce-labels",
-        type: "symbol",
-        source: "openfreemap-pois",
-        "source-layer": "poi",
-        minzoom: 12.8,
-        filter: commerceFilter,
-        layout: {
-          "text-field": nameField,
-          "text-font": ["Montserrat Medium", "Open Sans Regular", "Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 12.8, 9.5, 15.5, 11, 17.5, 12],
-          "text-anchor": "top",
-          "text-offset": [0, 0.55],
-          "text-max-width": 9,
-          "text-padding": 3,
-          "symbol-sort-key": 3,
-        },
-        paint: {
-          "text-color": "#fcd34d",
-          "text-halo-color": "#0c0c0e",
-          "text-halo-width": 2,
-        },
-      });
+        beforeRoadId
+      );
     } catch {}
   }
 }
 
-function enhanceBasemapLabelsAndPlaces(map: Map): void {
+/**
+ * Genera un pin tipo gota (teardrop) estilo Google Maps en canvas (retina @2x)
+ * con borde blanco suave, punta inferior de anclaje y símbolo blanco nítido.
+ */
+function createGooglePoiPinImage(
+  bgColor: string,
+  drawGlyph: (ctx: CanvasRenderingContext2D) => void
+): ImageData | null {
+  if (typeof document === "undefined") return null;
+  const width = 48; // 24px @ 2x
+  const height = 56; // 28px @ 2x (incluye la punta del pin)
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const cx = width / 2;
+  const cy = 22;
+  const r = 17.5;
+
+  // Sombra sutil bajo la punta
+  ctx.beginPath();
+  ctx.ellipse(cx, 50.5, 6.5, 2.4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+  ctx.fill();
+
+  // Forma de pin (gota) con contorno blanco
+  const tracePinPath = (radius: number, tipY: number) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, Math.PI * 0.78, Math.PI * 2.22, false);
+    ctx.quadraticCurveTo(cx + radius * 0.45, tipY - 8, cx, tipY);
+    ctx.quadraticCurveTo(cx - radius * 0.45, tipY - 8, cx - radius * Math.cos(Math.PI * 0.22), cy + radius * Math.sin(Math.PI * 0.22));
+    ctx.closePath();
+  };
+
+  // Borde exterior blanco suave
+  tracePinPath(r + 2.2, 50);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.fill();
+
+  // Cuerpo interior con el color de categoría
+  tracePinPath(r, 46.5);
+  ctx.fillStyle = bgColor;
+  ctx.fill();
+
+  // Símbolo interior blanco centrado en (24, 22)
+  ctx.save();
+  ctx.translate(0, -2);
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  drawGlyph(ctx);
+  ctx.restore();
+
+  return ctx.getImageData(0, 0, width, height);
+}
+
+function registerGoogleStylePoiIcons(map: Map): void {
+  const iconSpecs: Array<{
+    id: string;
+    color: string;
+    draw: (ctx: CanvasRenderingContext2D) => void;
+  }> = [
+    {
+      // Parques y zonas verdes: Árbol de pino blanco sobre verde pastel suave
+      id: "traigo-poi-park",
+      color: "#529e6d",
+      draw: (ctx) => {
+        ctx.beginPath();
+        ctx.moveTo(24, 13);
+        ctx.lineTo(16, 23.5);
+        ctx.lineTo(20, 23.5);
+        ctx.lineTo(15, 29.8);
+        ctx.lineTo(33, 29.8);
+        ctx.lineTo(28, 23.5);
+        ctx.lineTo(32, 23.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(22.4, 29.8, 3.2, 4.2);
+      },
+    },
+    {
+      // Escenarios deportivos y canchas: Aro blanco sobre verde pastel suave
+      id: "traigo-poi-sport",
+      color: "#4b8f66",
+      draw: (ctx) => {
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(24, 24, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+      },
+    },
+    {
+      // Hospitales, clínicas, droguerías: Cruz médica blanca
+      id: "traigo-poi-health",
+      color: "#dc2626",
+      draw: (ctx) => {
+        ctx.fillRect(21.6, 15, 4.8, 18);
+        ctx.fillRect(15, 21.6, 18, 4.8);
+      },
+    },
+    {
+      // Restaurantes, cafés, comidas rápidas: Tenedor y cuchillo
+      id: "traigo-poi-food",
+      color: "#ea580c",
+      draw: (ctx) => {
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(18.5, 15);
+        ctx.lineTo(18.5, 21.5);
+        ctx.moveTo(16, 15);
+        ctx.lineTo(16, 20);
+        ctx.moveTo(21, 15);
+        ctx.lineTo(21, 20);
+        ctx.moveTo(16, 20);
+        ctx.lineTo(21, 20);
+        ctx.moveTo(18.5, 21.5);
+        ctx.lineTo(18.5, 33);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(29, 15);
+        ctx.lineTo(29, 33);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(28, 19, 2.5, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      },
+    },
+    {
+      // Tiendas, supermercados, centros comerciales: Bolsa de compras
+      id: "traigo-poi-shop",
+      color: "#2563eb",
+      draw: (ctx) => {
+        ctx.beginPath();
+        ctx.roundRect(16, 20, 16, 13, 2.5);
+        ctx.fill();
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.arc(24, 20, 4, Math.PI, 0);
+        ctx.stroke();
+      },
+    },
+    {
+      // Hoteles y hospedajes: Cama
+      id: "traigo-poi-hotel",
+      color: "#db2777",
+      draw: (ctx) => {
+        ctx.fillRect(14.5, 19, 2.6, 13.5);
+        ctx.fillRect(30.9, 22.5, 2.6, 10);
+        ctx.fillRect(14.5, 27, 19, 2.8);
+        ctx.beginPath();
+        ctx.arc(19.5, 23.5, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(23, 22, 9.5, 4);
+      },
+    },
+    {
+      // Colegios, escuelas, institutos, SENA: Birrete
+      id: "traigo-poi-education",
+      color: "#475569",
+      draw: (ctx) => {
+        ctx.beginPath();
+        ctx.moveTo(24, 15.5);
+        ctx.lineTo(13.5, 21.5);
+        ctx.lineTo(24, 27);
+        ctx.lineTo(34.5, 21.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(18.5, 25, 11, 5);
+      },
+    },
+    {
+      // Entidades públicas, notarías, alcaldía, terminales: Edificio cívico
+      id: "traigo-poi-public",
+      color: "#0284c7",
+      draw: (ctx) => {
+        ctx.beginPath();
+        ctx.moveTo(24, 14);
+        ctx.lineTo(14.5, 20);
+        ctx.lineTo(33.5, 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(16.2, 21.5, 2.6, 8.5);
+        ctx.fillRect(22.7, 21.5, 2.6, 8.5);
+        ctx.fillRect(29.2, 21.5, 2.6, 8.5);
+        ctx.fillRect(14.5, 30.5, 19, 2.6);
+      },
+    },
+    {
+      // Iglesias y templos: Cruz
+      id: "traigo-poi-worship",
+      color: "#6366f1",
+      draw: (ctx) => {
+        ctx.fillRect(22.2, 14.5, 3.6, 19);
+        ctx.fillRect(16.8, 20, 14.4, 3.6);
+      },
+    },
+    {
+      // Bancos, cajeros, giros: Símbolo $
+      id: "traigo-poi-finance",
+      color: "#0d9488",
+      draw: (ctx) => {
+        ctx.font = "bold 18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("$", 24, 24.5);
+      },
+    },
+    {
+      // Otros comercios y servicios: Punto blanco
+      id: "traigo-poi-other",
+      color: "#52525b",
+      draw: (ctx) => {
+        ctx.beginPath();
+        ctx.arc(24, 24, 5, 0, Math.PI * 2);
+        ctx.fill();
+      },
+    },
+  ];
+
+  for (const spec of iconSpecs) {
+    if (map.hasImage(spec.id)) continue;
+    const imgData = createGooglePoiPinImage(spec.color, spec.draw);
+    if (imgData) {
+      try {
+        map.addImage(spec.id, imgData, { pixelRatio: 2 });
+      } catch {}
+    }
+  }
+}
+
+const GROUP_LABELS_ES: Record<string, { label: string; badgeBg: string; badgeText: string }> = {
+  park: { label: "Parque y zona verde", badgeBg: "rgba(22,163,74,0.2)", badgeText: "#86efac" },
+  sport: { label: "Escenario deportivo", badgeBg: "rgba(21,128,61,0.22)", badgeText: "#86efac" },
+  health: { label: "Salud y droguería", badgeBg: "rgba(220,38,38,0.2)", badgeText: "#fca5a5" },
+  food: { label: "Restaurante y comida", badgeBg: "rgba(234,88,12,0.2)", badgeText: "#fdba74" },
+  shop: { label: "Tienda y comercio", badgeBg: "rgba(37,99,235,0.2)", badgeText: "#93c5fd" },
+  hotel: { label: "Hotel y hospedaje", badgeBg: "rgba(219,39,119,0.2)", badgeText: "#f9a8d4" },
+  education: { label: "Educación", badgeBg: "rgba(71,85,105,0.3)", badgeText: "#cbd5e1" },
+  public: { label: "Lugar público", badgeBg: "rgba(2,132,199,0.2)", badgeText: "#7dd3fc" },
+  worship: { label: "Iglesia / Templo", badgeBg: "rgba(99,102,241,0.2)", badgeText: "#c4b5fd" },
+  finance: { label: "Banco / Giros", badgeBg: "rgba(13,148,136,0.2)", badgeText: "#5eead4" },
+  other: { label: "Servicio local", badgeBg: "rgba(82,82,91,0.3)", badgeText: "#e4e4e7" },
+};
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Interactividad estilo Google Maps al tocar cualquier parque o etiqueta del mapa:
+ * muestra una tarjeta oscura flotante con nombre, categoría y acercamiento suave.
+ */
+function attachPoiInteractions(map: Map): void {
+  if (interactiveMapsBound.has(map)) return;
+  interactiveMapsBound.add(map);
+
+  const interactiveLayers = ["traigo-parks-pois", "traigo-places-pois"];
+  let activePopup: Popup | null = null;
+
+  for (const layerId of interactiveLayers) {
+    map.on("mouseenter", layerId, () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", layerId, () => {
+      map.getCanvas().style.cursor = "";
+    });
+    map.on("click", layerId, (e) => {
+      const feature = e.features?.[0];
+      if (!feature || feature.geometry.type !== "Point") return;
+      const coords = feature.geometry.coordinates as [number, number];
+      const name = String(feature.properties?.name || "Lugar");
+      const group = String(feature.properties?.group || "other");
+      const meta = GROUP_LABELS_ES[group] || GROUP_LABELS_ES.other;
+
+      if (activePopup) {
+        activePopup.remove();
+        activePopup = null;
+      }
+
+      const html = `
+        <div style="background:#141418;color:#f8fafc;border:1px solid #27272a;border-radius:14px;padding:10px 12px;min-width:170px;max-width:230px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;box-shadow:0 12px 28px rgba(0,0,0,0.55);">
+          <div style="display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:${meta.badgeBg};color:${meta.badgeText};margin-bottom:6px;">
+            ${escapeHtml(meta.label)}
+          </div>
+          <div style="font-size:12.5px;font-weight:800;color:#ffffff;line-height:1.3;">
+            ${escapeHtml(name)}
+          </div>
+        </div>
+      `;
+
+      activePopup = new Popup({
+        closeButton: false,
+        closeOnClick: true,
+        offset: [0, -26],
+        className: "traigo-poi-popup",
+      })
+        .setLngLat(coords)
+        .setHTML(html)
+        .addTo(map);
+
+      // Asegurar fondo transparente en el contenedor por defecto de MapLibre Popup
+      const popupEl = activePopup.getElement();
+      if (popupEl) {
+        const contentEl = popupEl.querySelector(".maplibregl-popup-content") as HTMLElement | null;
+        if (contentEl) {
+          contentEl.style.background = "transparent";
+          contentEl.style.padding = "0";
+          contentEl.style.boxShadow = "none";
+        }
+        const tipEl = popupEl.querySelector(".maplibregl-popup-tip") as HTMLElement | null;
+        if (tipEl) {
+          tipEl.style.borderTopColor = "#141418";
+        }
+      }
+
+      if (map.getZoom() < 15.8) {
+        map.easeTo({ center: coords, zoom: 16, duration: 450 });
+      } else {
+        map.easeTo({ center: coords, duration: 350 });
+      }
+    });
+  }
+}
+
+/**
+ * Capas de lugares estilo Google Maps sin duplicados:
+ * 1) Parques y escenarios deportivos: siempre visibles con pin verde (text-optional: true).
+ * 2) Comercios, salud, educación, hoteles y lugares públicos: opacidad suave y text-optional.
+ */
+function addTraigoGoogleStylePlacesLayer(map: Map, beforeId?: string): void {
+  registerGoogleStylePoiIcons(map);
+
+  try {
+    if (!map.getSource("traigo-local-places")) {
+      map.addSource("traigo-local-places", {
+        type: "geojson",
+        data: LOCAL_LA_JAGUA_PLACES_URL,
+      });
+    }
+  } catch {
+    return;
+  }
+
+  const resolvedBefore = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+
+  // 1. Capa prioritaria para TODOS los parques, zonas verdes y canchas (siempre visibles)
+  if (!map.getLayer("traigo-parks-pois")) {
+    try {
+      map.addLayer(
+        {
+          id: "traigo-parks-pois",
+          type: "symbol",
+          source: "traigo-local-places",
+          minzoom: 11.2,
+          filter: ["in", ["get", "group"], ["literal", ["park", "sport"]]],
+          layout: {
+            "icon-image": [
+              "match",
+              ["get", "group"],
+              "sport",
+              "traigo-poi-sport",
+              "traigo-poi-park",
+            ] as ExpressionSpecification,
+            "icon-anchor": "bottom",
+            "icon-size": ["interpolate", ["linear"], ["zoom"], 11.5, 0.72, 14.5, 0.88, 17.5, 1.02],
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": false,
+            "icon-padding": 1,
+            "text-field": ["get", "name"],
+            "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 11.5, 9.5, 14.5, 11, 17.5, 12.5],
+            "text-variable-anchor": ["left", "right", "top", "bottom"],
+            "text-radial-offset": 1.15,
+            "text-justify": "auto",
+            "text-max-width": 10,
+            "text-padding": 2,
+            "text-optional": true,
+            "symbol-sort-key": 1,
+          },
+          paint: {
+            "icon-opacity": 0.72,
+            "text-color": "#b7dec4",
+            "text-opacity": 0.74,
+            "text-halo-color": "#0c0c0e",
+            "text-halo-width": 2.0,
+          },
+        },
+        resolvedBefore
+      );
+    } catch {}
+  }
+
+  // 2. Resto de lugares (tiendas, restaurantes, hospitales, colegios, hoteles, entidades públicas)
+  const textColorExpr: ExpressionSpecification = [
+    "match",
+    ["get", "group"],
+    "health",
+    "#e5a9a9",
+    "food",
+    "#e6b89c",
+    "shop",
+    "#a3c2e8",
+    "hotel",
+    "#dfb0cb",
+    "public",
+    "#9ccbe3",
+    "education",
+    "#cbd5e1",
+    "worship",
+    "#bdb4e8",
+    "finance",
+    "#99d5cf",
+    "#d4d4d8",
+  ];
+
+  const sortKeyExpr: ExpressionSpecification = [
+    "match",
+    ["get", "group"],
+    "health",
+    2,
+    "public",
+    2,
+    "education",
+    3,
+    "hotel",
+    4,
+    "food",
+    5,
+    "shop",
+    6,
+    "worship",
+    7,
+    "finance",
+    7,
+    8,
+  ];
+
+  if (!map.getLayer("traigo-places-pois")) {
+    try {
+      map.addLayer(
+        {
+          id: "traigo-places-pois",
+          type: "symbol",
+          source: "traigo-local-places",
+          minzoom: 12.6,
+          filter: ["!", ["in", ["get", "group"], ["literal", ["park", "sport"]]]],
+          layout: {
+            "icon-image": [
+              "match",
+              ["get", "group"],
+              "health",
+              "traigo-poi-health",
+              "food",
+              "traigo-poi-food",
+              "shop",
+              "traigo-poi-shop",
+              "hotel",
+              "traigo-poi-hotel",
+              "education",
+              "traigo-poi-education",
+              "public",
+              "traigo-poi-public",
+              "worship",
+              "traigo-poi-worship",
+              "finance",
+              "traigo-poi-finance",
+              "traigo-poi-other",
+            ] as ExpressionSpecification,
+            "icon-anchor": "bottom",
+            "icon-size": ["interpolate", ["linear"], ["zoom"], 12.6, 0.68, 15.5, 0.84, 18, 0.98],
+            "icon-allow-overlap": false,
+            "icon-padding": 2,
+            "text-field": ["get", "name"],
+            "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 12.6, 9.2, 15.5, 10.8, 18, 12],
+            "text-variable-anchor": ["left", "right", "top", "bottom"],
+            "text-radial-offset": 1.1,
+            "text-justify": "auto",
+            "text-max-width": 9.5,
+            "text-padding": 2,
+            "text-optional": true,
+            "symbol-sort-key": sortKeyExpr,
+          },
+          paint: {
+            "icon-opacity": 0.68,
+            "text-color": textColorExpr,
+            "text-opacity": 0.72,
+            "text-halo-color": "#0c0c0e",
+            "text-halo-width": 2.0,
+          },
+        },
+        resolvedBefore
+      );
+    } catch {}
+  }
+
+  attachPoiInteractions(map);
+}
+
+function enhanceBasemapLabelsAndPlaces(map: Map, beforeId?: string): void {
   // 1. Ocultar cualquier vector de casas / edificios del estilo base
   hideBasemapBuildingLayers(map);
 
-  // 2. Aplicar tonos gris mate y ensanchar vías
+  // 2. Aplicar paleta mate oscura con zonas verdes naturales y vías anchas
   styleMatteDarkBasemapAndWiderRoads(map);
 
-  // 3. Nombres de calles y carreras nítidos en gris mate oscuro
+  // 3. Zonas verdes rurales, huella urbana y parques urbanos (debajo de las calles)
+  addLaJaguaGreenZonesLayers(map);
+
+  // 4. Nombres de calles y carreras nítidos en gris mate oscuro
   const roadZoomConfig: Record<string, number> = {
     roadname_minor: 14.0,
     roadname_sec: 13.0,
@@ -409,7 +788,7 @@ function enhanceBasemapLabelsAndPlaces(map: Map): void {
     } catch {}
   }
 
-  // 4. Realzar nombres de barrios, sectores y localidades
+  // 5. Realzar nombres de barrios, sectores y localidades
   const placeLayers = [
     "place_suburbs",
     "place_suburb",
@@ -428,163 +807,16 @@ function enhanceBasemapLabelsAndPlaces(map: Map): void {
     } catch {}
   }
 
-  // 5. Mejorar visibilidad de parques y estadios existentes
+  // 6. Ocultar etiquetas redundantes de poi_park / poi_stadium del mapa base para evitar duplicados con traigo-parks-pois
   for (const poiId of ["poi_park", "poi_stadium"]) {
     if (!map.getLayer(poiId)) continue;
     try {
-      map.setLayerZoomRange(poiId, 12.2, 24);
-      map.setLayoutProperty(poiId, "text-size", [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        12.5,
-        10,
-        15.5,
-        12,
-      ]);
-      map.setPaintProperty(
-        poiId,
-        "text-color",
-        poiId === "poi_park" ? "#4ade80" : "#e4e4e7"
-      );
-      map.setPaintProperty(poiId, "text-halo-color", "#0c0c0e");
-      map.setPaintProperty(poiId, "text-halo-width", 2);
+      map.setLayoutProperty(poiId, "visibility", "none");
     } catch {}
   }
 
-  // 6. Capa global de POIs (tiendas, hoteles, restaurantes, colegios, hospitales, bancos, iglesias) vía OpenFreeMap (OSM)
-  addOpenFreeMapPoiLayers(map);
-
-  // 7. Fallback complementario desde protomaps (Carto)
-  if (!map.getSource("protomaps")) return;
-
-  const publicKinds = [
-    "school",
-    "college",
-    "university",
-    "kindergarten",
-    "hospital",
-    "clinic",
-    "pharmacy",
-    "doctors",
-    "dentist",
-    "place_of_worship",
-    "church",
-    "townhall",
-    "police",
-    "fire_station",
-    "post_office",
-    "library",
-    "community_centre",
-    "playground",
-    "sports_centre",
-    "pitch",
-    "marketplace",
-    "bank",
-    "atm",
-    "bus_station",
-    "museum",
-    "theatre",
-    "cinema",
-    "government",
-    "courthouse",
-  ];
-
-  const hotelKinds = [
-    "hotel",
-    "motel",
-    "guest_house",
-    "hostel",
-    "lodging",
-    "camp_site",
-    "resort",
-  ];
-
-  if (!map.getLayer("public-places-pois")) {
-    try {
-      map.addLayer({
-        id: "public-places-pois",
-        type: "symbol",
-        source: "protomaps",
-        "source-layer": "pois",
-        minzoom: 12.5,
-        filter: ["all", ["has", "name"], ["in", ["get", "kind"], ["literal", publicKinds]]],
-        layout: {
-          "text-field": ["get", "name"],
-          "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 9.5, 16, 11.5],
-          "text-max-width": 9,
-          "text-padding": 3,
-        },
-        paint: {
-          "text-color": "#7dd3fc",
-          "text-halo-color": "#0c0c0e",
-          "text-halo-width": 2,
-        },
-      });
-    } catch {}
-  }
-
-  if (!map.getLayer("hotel-places-pois")) {
-    try {
-      map.addLayer({
-        id: "hotel-places-pois",
-        type: "symbol",
-        source: "protomaps",
-        "source-layer": "pois",
-        minzoom: 12.8,
-        filter: ["all", ["has", "name"], ["in", ["get", "kind"], ["literal", hotelKinds]]],
-        layout: {
-          "text-field": ["get", "name"],
-          "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 12.8, 9.5, 16, 11.5],
-          "text-max-width": 9,
-          "text-padding": 3,
-        },
-        paint: {
-          "text-color": "#c4b5fd",
-          "text-halo-color": "#0c0c0e",
-          "text-halo-width": 2,
-        },
-      });
-    } catch {}
-  }
-
-  if (!map.getLayer("commerce-places-pois")) {
-    try {
-      map.addLayer({
-        id: "commerce-places-pois",
-        type: "symbol",
-        source: "protomaps",
-        "source-layer": "pois",
-        minzoom: 13.0,
-        filter: [
-          "all",
-          ["has", "name"],
-          [
-            "!",
-            [
-              "in",
-              ["get", "kind"],
-              ["literal", [...publicKinds, ...hotelKinds, "water", "park", "stadium", "cemetery"]],
-            ],
-          ],
-        ],
-        layout: {
-          "text-field": ["get", "name"],
-          "text-font": ["Montserrat Medium", "Open Sans Regular", "Noto Sans Regular"],
-          "text-size": ["interpolate", ["linear"], ["zoom"], 13.0, 9.5, 16, 11.5],
-          "text-max-width": 9,
-          "text-padding": 3,
-        },
-        paint: {
-          "text-color": "#fcd34d",
-          "text-halo-color": "#0c0c0e",
-          "text-halo-width": 2,
-        },
-      });
-    } catch {}
-  }
+  // 7. Parques + lugares interactivos estilo Google Maps (pins tipo gota, text-optional, popup al tocar)
+  addTraigoGoogleStylePlacesLayer(map, beforeId);
 }
 
 export interface LaJaguaLayerOptions {
@@ -595,13 +827,13 @@ export interface LaJaguaLayerOptions {
 
 /**
  * Configura el mapa oscuro mate 2D de Traigo:
- * - Cero vectores de casas / edificios
- * - Calles más anchas en gris asfalto mate (sin tinte azul)
- * - Etiquetas de tiendas, hoteles, restaurantes y lugares públicos (OpenFreeMap + Protomaps)
+ * - Zonas verdes naturales, huella urbana y parques urbanos en verde estilo Google Maps
+ * - Calles anchas en gris asfalto mate (sin vectores de edificios)
+ * - Pines tipo gota estilo Google Maps con todos los parques visibles e interactivos al tocar
  */
 export function addLaJagua3DLayers(
   map: Map,
-  _options: LaJaguaLayerOptions = {}
+  options: LaJaguaLayerOptions = {}
 ): void {
-  enhanceBasemapLabelsAndPlaces(map);
+  enhanceBasemapLabelsAndPlaces(map, options.beforeId);
 }

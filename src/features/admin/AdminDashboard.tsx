@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
+import { baseUrl } from "../../lib/appConfig";
 import {
   adminService,
   DEFAULT_SETTINGS,
@@ -15,11 +16,14 @@ import type {
   DeliveryFeeCategory,
   Guild,
   Banner,
+  AppEvent,
   Restaurant,
   Product,
   Promotion,
   Profile,
 } from "../../types/database.types";
+import { eventsService } from "../../lib/eventsService";
+import { AdminEventsSection } from "./AdminEventsSection";
 import { FullScreenModal } from "./FullScreenModal";
 import logoImg from "../../assets/traigo-logo-transparent.png";
 import {
@@ -65,6 +69,7 @@ import {
   ChevronRight,
   Mail,
   X,
+  Sparkles,
 } from "lucide-react";
 
 type AdminTab =
@@ -74,6 +79,7 @@ type AdminTab =
   | "guilds"
   | "restaurants"
   | "banners"
+  | "events"
   | "promos_points"
   | "users_messages"
   | "database"
@@ -159,6 +165,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [events, setEvents] = useState<AppEvent[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -258,10 +265,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const loadAllData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [s, g, b, r, p, pr, u, m, cats, health, reports] = await Promise.all([
+      const [s, g, b, ev, r, p, pr, u, m, cats, health, reports] = await Promise.all([
         adminService.getSettings(),
         adminService.getGuilds(),
         adminService.getBanners(),
+        eventsService.getAllEventsAdmin({ force: true }),
         adminService.getRestaurants(),
         adminService.getProducts(),
         adminService.getPromotions(),
@@ -275,6 +283,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setSettings(s);
       setGuilds(g);
       setBanners([...b].sort((a, x) => (a.sort_order || 0) - (x.sort_order || 0)));
+      setEvents(ev);
       setRestaurants(r);
       setProducts(p);
       setPromotions(pr);
@@ -343,7 +352,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           scheduleMetricsAndHealth();
           break;
         case "system_settings":
-          adminService.getSettings().then(setSettings);
+          adminService.getSettings(true).then(setSettings);
           adminService.getCategories().then((cats) => {
             if (cats) setCategories(cats);
           });
@@ -457,8 +466,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )
     : [];
 
-  const registrationUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/?registro_comercio=1` : "";
+  const registrationUrl = baseUrl("/?registro_comercio=1");
   const isRegActive = settings.restaurant_registration_enabled !== false;
   const healthyTables = dbHealth.filter((t) => t.isFunctional).length;
 
@@ -894,7 +902,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
                   {
                     label: "Restaurantes",
@@ -911,6 +919,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       setFoodSubTab("banners");
                       setActiveTab("restaurants");
                     },
+                  },
+                  {
+                    label: "Eventos",
+                    icon: Sparkles,
+                    onClick: () => setActiveTab("events"),
                   },
                   {
                     label: "Gremios",
@@ -1674,6 +1687,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* ============================================================ */}
+        {/* VISTA 2.5: EVENTOS Y ANUNCIOS                                */}
+        {/* ============================================================ */}
+        {activeTab === "events" && (
+          <AdminEventsSection
+            events={events}
+            setEvents={setEvents}
+            restaurants={restaurants}
+            products={products}
+            setProducts={setProducts}
+            showSkeleton={showSkeleton}
+            uploadingFolder={uploadingFolder}
+            onUploadImage={handleUploadImage}
+            showToast={showToast}
+            onRequestConfirm={setConfirmDialog}
+          />
         )}
 
         {/* ============================================================ */}
@@ -4152,6 +4183,8 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
             ? "settings_hub"
             : isFoodArea
             ? "restaurants"
+            : activeTab === "events"
+            ? "events"
             : activeTab === "guilds"
             ? "guilds"
             : "overview"
@@ -4163,17 +4196,18 @@ ALTER TABLE public.profiles ALTER COLUMN phone DROP NOT NULL;`;
 };
 
 interface AdminBottomNavBarProps {
-  activeKey: "overview" | "restaurants" | "guilds" | "settings_hub";
+  activeKey: "overview" | "restaurants" | "events" | "guilds" | "settings_hub";
   onNavigate: (tab: AdminTab) => void;
 }
 
 const ADMIN_NAV_ITEMS: Array<{
-  id: "overview" | "restaurants" | "guilds" | "settings_hub";
+  id: "overview" | "restaurants" | "events" | "guilds" | "settings_hub";
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "overview", label: "Inicio", icon: LayoutDashboard },
   { id: "restaurants", label: "Comidas", icon: UtensilsCrossed },
+  { id: "events", label: "Eventos", icon: Sparkles },
   { id: "guilds", label: "Gremios", icon: Award },
   { id: "settings_hub", label: "Config", icon: SettingsIcon },
 ];
@@ -4185,7 +4219,7 @@ const AdminBottomNavBar: React.FC<AdminBottomNavBarProps> = React.memo(({ active
     setOptimisticKey(activeKey);
   }, [activeKey]);
 
-  const handleSelect = (id: "overview" | "restaurants" | "guilds" | "settings_hub") => {
+  const handleSelect = (id: "overview" | "restaurants" | "events" | "guilds" | "settings_hub") => {
     setOptimisticKey(id);
     React.startTransition(() => {
       onNavigate(id);
@@ -4214,7 +4248,7 @@ const AdminBottomNavBar: React.FC<AdminBottomNavBarProps> = React.memo(({ active
       }}
       className="fixed bottom-6 left-1/2 z-50 select-none pointer-events-auto"
     >
-      <div className="w-[350px] max-w-[calc(100vw-32px)] bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl shadow-black/10 rounded-full px-2 py-1.5">
+      <div className="w-[376px] max-w-[calc(100vw-24px)] bg-slate-900/95 backdrop-blur-md border border-slate-800 shadow-2xl shadow-black/10 rounded-full px-1.5 py-1.5">
         <div className="relative w-full">
           {/* Capa base: Botones interactivos con íconos y texto en gris */}
           <div className="relative z-10 grid w-full items-center" style={gridColsStyle}>

@@ -1,7 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 import { TermsAndConditionsModal } from "../../components/TermsAndConditionsModal";
+import { ColombiaPhonePrefix } from "../../components/ColombiaPhonePrefix";
+import {
+  CURRENT_TERMS_VERSION,
+  sanitizeColombianPhoneInput,
+  formatColombianPhone,
+  validateColombianPhone,
+  extractColombianPhoneDigits,
+  sanitizeColombianIdInput,
+  formatColombianId,
+  validateColombianId,
+  extractColombianIdDigits,
+  getInitialVerificationStatus,
+} from "../../lib/authValidation";
 import type { UserRole } from "../../types/database.types";
 import logoImg from "../../assets/traigo-logo-transparent.png";
 import {
@@ -14,6 +27,7 @@ import {
   ShoppingBag,
   CreditCard,
   LogOut,
+  CheckCircle2,
 } from "lucide-react";
 
 export function CompleteProfileModal() {
@@ -28,8 +42,8 @@ export function CompleteProfileModal() {
     }
   }, []);
 
-  const [phone, setPhone] = useState(profile?.phone || "");
-  const [idNumber, setIdNumber] = useState(profile?.id_number || "");
+  const [phone, setPhone] = useState(extractColombianPhoneDigits(profile?.phone || ""));
+  const [idNumber, setIdNumber] = useState(extractColombianIdDigits(profile?.id_number || ""));
   const [selectedRole, setSelectedRole] = useState<UserRole>(
     (profile?.role as UserRole) || "cliente"
   );
@@ -41,33 +55,52 @@ export function CompleteProfileModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phoneWarning, setPhoneWarning] = useState<string | null>(null);
+  const [phoneStartHint, setPhoneStartHint] = useState<string | null>(null);
+  const [idZeroHint, setIdZeroHint] = useState<string | null>(null);
+  const [idTouched, setIdTouched] = useState(false);
 
-  // Validación de teléfono
+  const formattedPhone = useMemo(() => formatColombianPhone(phone), [phone]);
+  const formattedIdNumber = useMemo(() => formatColombianId(idNumber), [idNumber]);
+  const phoneValidation = useMemo(() => validateColombianPhone(phone), [phone]);
+  const idValidation = useMemo(() => validateColombianId(idNumber), [idNumber]);
+
+  // Validación de teléfono colombiano (+57, inicia en 3, 10 dígitos)
   const handlePhoneChange = async (val: string) => {
-    const clean = val.replace(/\D/g, "").slice(0, 10);
-    setPhone(clean);
+    const { digits, rejectedStart } = sanitizeColombianPhoneInput(val);
+    if (rejectedStart) {
+      setPhoneStartHint("El celular colombiano debe comenzar con 3 (ej. 300 123 4567).");
+      return;
+    }
+
+    setPhoneStartHint(null);
+    setPhone(digits);
     setError(null);
 
-    if (clean.length === 10) {
-      try {
-        const { data, error: qErr } = await supabase
-          .from("profiles")
-          .select("id, phone")
-          .eq("phone", clean)
-          .neq("id", user?.id || "")
-          .maybeSingle();
+    if (!digits) {
+      setPhoneWarning(null);
+      return;
+    }
 
-        if (!qErr && data) {
-          setPhoneWarning("⚠️ Este número ya existe registrado en la base de datos.");
-        } else {
-          setPhoneWarning(null);
-        }
-      } catch {
+    const check = validateColombianPhone(digits);
+    if (!check.valid) {
+      setPhoneWarning(check.error || "Número de celular colombiano inválido.");
+      return;
+    }
+
+    try {
+      const { data, error: qErr } = await supabase
+        .from("profiles")
+        .select("id, phone")
+        .eq("phone", digits)
+        .neq("id", user?.id || "")
+        .maybeSingle();
+
+      if (!qErr && data) {
+        setPhoneWarning("⚠️ Este número ya existe registrado en la base de datos.");
+      } else {
         setPhoneWarning(null);
       }
-    } else if (clean.length > 0 && clean.length < 10) {
-      setPhoneWarning("El número debe tener 10 dígitos (ej: 3123456789).");
-    } else {
+    } catch {
       setPhoneWarning(null);
     }
   };
@@ -76,9 +109,10 @@ export function CompleteProfileModal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setIdTouched(true);
 
-    const cleanPhone = phone.replace(/\D/g, "");
-    const cleanIdNumber = idNumber.replace(/\D/g, "");
+    const cleanPhone = extractColombianPhoneDigits(phone);
+    const cleanIdNumber = extractColombianIdDigits(idNumber);
 
     // El nombre se toma directamente de la cuenta de Google o del perfil existente
     const resolvedName =
@@ -89,8 +123,9 @@ export function CompleteProfileModal() {
           user?.email?.split("@")[0] ||
           "Usuario Traigo";
 
-    if (cleanPhone.length < 10) {
-      setError("Por favor ingresa un número de teléfono de 10 dígitos (WhatsApp).");
+    const phoneCheck = validateColombianPhone(cleanPhone);
+    if (!phoneCheck.valid) {
+      setError(phoneCheck.error || "Ingresa un número celular colombiano válido.");
       return;
     }
 
@@ -99,8 +134,9 @@ export function CompleteProfileModal() {
       return;
     }
 
-    if (!cleanIdNumber || cleanIdNumber.length < 5) {
-      setError("Por favor ingresa un número de cédula válido (mínimo 5 dígitos).");
+    const idCheck = validateColombianId(cleanIdNumber);
+    if (!idCheck.valid) {
+      setError(idCheck.error || "Ingresa un número de cédula colombiana válido.");
       return;
     }
 
@@ -116,6 +152,9 @@ export function CompleteProfileModal() {
         phone: cleanPhone,
         id_number: cleanIdNumber,
         role: selectedRole,
+        terms_accepted_at: new Date().toISOString(),
+        terms_version: CURRENT_TERMS_VERSION,
+        verification_status: getInitialVerificationStatus(selectedRole),
       });
 
       if (updateErr) {
@@ -169,7 +208,7 @@ export function CompleteProfileModal() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {/* ========================================================== */}
               {/* TRES CARTICAS EN LÍNEA HORIZONTAL (SIN PALOMITA)           */}
               {/* ========================================================== */}
@@ -275,76 +314,139 @@ export function CompleteProfileModal() {
               {/* SOLO TELÉFONO Y CÉDULA (EL NOMBRE VIENE DE GOOGLE)         */}
               {/* ========================================================== */}
               <div className="space-y-3.5 pt-1">
-                {/* Teléfono WhatsApp */}
+                {/* Teléfono WhatsApp en formato colombiano (+57 en div separado, inicia en 3) */}
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 mb-1">
                     Teléfono (WhatsApp)
                   </label>
+                  <div className="flex items-stretch gap-2">
+                    <ColombiaPhonePrefix className="bg-slate-950/80" />
+
+                    <div
+                      className={`relative flex-1 min-w-0 flex items-center rounded-2xl px-3.5 py-2.5 transition-all ${
+                        phoneStartHint || phoneWarning
+                          ? "border border-amber-500/60 bg-amber-500/10"
+                          : phone.length > 0 && phoneValidation.valid
+                          ? "bg-slate-950/80 border border-emerald-500/50 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15"
+                          : "bg-slate-950/80 border border-slate-800 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15"
+                      }`}
+                    >
+                      <Phone className="w-4 h-4 text-slate-500 shrink-0 mr-2.5" />
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        maxLength={12}
+                        required
+                        value={formattedPhone}
+                        onChange={(e) => handlePhoneChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (
+                            ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
+                            e.ctrlKey ||
+                            e.metaKey
+                          ) {
+                            return;
+                          }
+                          if (!/^[0-9]$/.test(e.key)) {
+                            e.preventDefault();
+                            return;
+                          }
+                          if (phone.length === 0 && e.key !== "3") {
+                            e.preventDefault();
+                            setPhoneStartHint(
+                              "El celular colombiano debe comenzar con 3 (ej. 300 123 4567)."
+                            );
+                          }
+                        }}
+                        placeholder="300 123 4567"
+                        className="w-full bg-transparent font-bold text-xs text-white tracking-wide outline-none placeholder:text-slate-500 placeholder:font-normal placeholder:tracking-normal"
+                      />
+                      {phone.length > 0 && phoneValidation.valid && !phoneWarning && (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 ml-1.5" />
+                      )}
+                    </div>
+                  </div>
+                  {phoneStartHint ? (
+                    <p className="text-[10px] font-bold text-amber-400 mt-1 pl-1">
+                      {phoneStartHint}
+                    </p>
+                  ) : phoneWarning ? (
+                    <p className="text-[10px] font-bold text-amber-400 mt-1 pl-1">
+                      {phoneWarning}
+                    </p>
+                  ) : null}
+                </div>
+
+                {/* Número de Cédula Colombiana con puntos automáticos */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                    Cédula de ciudadanía (Colombia)
+                  </label>
                   <div
-                    className={`relative flex items-center rounded-2xl px-3.5 py-2.5 transition-all ${
-                      phoneWarning
-                        ? "border border-amber-500/60 bg-amber-500/10"
-                        : "bg-slate-950/80 border border-slate-800 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15"
+                    className={`relative flex items-center bg-slate-950/80 border rounded-2xl px-3.5 py-2.5 focus-within:ring-2 transition-all ${
+                      idZeroHint || (idTouched && !idValidation.valid)
+                        ? "border-rose-500/70 focus-within:border-rose-500 focus-within:ring-rose-500/15"
+                        : idNumber.length > 0 && idValidation.valid
+                        ? "border-emerald-500/50 focus-within:border-emerald-500 focus-within:ring-emerald-500/15"
+                        : "border-slate-800 focus-within:border-emerald-500 focus-within:ring-emerald-500/15"
                     }`}
                   >
-                    <span className="text-xs font-black text-slate-400 mr-2">🇨🇴 +57</span>
+                    <CreditCard className="w-4 h-4 text-slate-500 shrink-0 mr-2.5" />
                     <input
                       type="tel"
                       inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={10}
+                      maxLength={13}
                       required
-                      value={phone}
-                      onChange={(e) => handlePhoneChange(e.target.value)}
+                      value={formattedIdNumber}
+                      onChange={(e) => {
+                        const { digits, rejectedLeadingZero } = sanitizeColombianIdInput(e.target.value);
+                        if (rejectedLeadingZero) {
+                          setIdZeroHint("La cédula colombiana no puede comenzar con 0.");
+                        } else {
+                          setIdZeroHint(null);
+                        }
+                        setIdNumber(digits);
+                        setError(null);
+                      }}
                       onKeyDown={(e) => {
                         if (
                           ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Enter"].includes(e.key) ||
-                          (e.ctrlKey || e.metaKey)
+                          e.ctrlKey ||
+                          e.metaKey
                         ) {
                           return;
                         }
                         if (!/^[0-9]$/.test(e.key)) {
                           e.preventDefault();
+                          return;
+                        }
+                        if (idNumber.length === 0 && e.key === "0") {
+                          e.preventDefault();
+                          setIdZeroHint("La cédula colombiana no puede comenzar con 0.");
                         }
                       }}
-                      placeholder="300 123 4567"
-                      className="w-full bg-transparent font-bold text-xs text-white outline-none placeholder:text-slate-500"
+                      onBlur={() => setIdTouched(true)}
+                      placeholder="Ej. 1.065.812.345"
+                      className="w-full bg-transparent font-bold text-xs text-white tracking-wide outline-none placeholder:text-slate-500 placeholder:font-normal placeholder:tracking-normal"
                     />
-                    <Phone className="w-4 h-4 text-slate-500 shrink-0" />
+                    {idNumber.length > 0 && idValidation.valid && (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 ml-1.5" />
+                    )}
                   </div>
-                  {phoneWarning && (
+                  {idZeroHint ? (
                     <p className="text-[10px] font-bold text-amber-400 mt-1 pl-1">
-                      {phoneWarning}
+                      {idZeroHint}
+                    </p>
+                  ) : (idTouched || idNumber.length >= 6) && !idValidation.valid ? (
+                    <p className="text-[10px] font-bold text-rose-400 mt-1 pl-1">
+                      {idValidation.error}
+                    </p>
+                  ) : (
+                    <p className="text-[10px] text-slate-500 mt-1 pl-1">
+                      Requerido por seguridad y validación oficial en Traigo.
                     </p>
                   )}
-                </div>
-
-                {/* Número de Cédula o Documento de Identidad */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                    Número de Cédula o Documento de Identidad
-                  </label>
-                  <div className="relative flex items-center bg-slate-950/80 border border-slate-800 rounded-2xl px-3.5 py-2.5 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 transition-all">
-                    <CreditCard className="w-4 h-4 text-slate-500 shrink-0 mr-2.5" />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={12}
-                      required
-                      value={idNumber}
-                      onChange={(e) => {
-                        const clean = e.target.value.replace(/\D/g, "");
-                        setIdNumber(clean);
-                        setError(null);
-                      }}
-                      placeholder="Ej: 1102839201"
-                      className="w-full bg-transparent font-bold text-xs text-white outline-none placeholder:text-slate-500"
-                    />
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-1 pl-1">
-                    Requerido por seguridad y validación oficial en Traigo.
-                  </p>
                 </div>
               </div>
 

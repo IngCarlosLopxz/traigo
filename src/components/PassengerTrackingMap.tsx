@@ -81,7 +81,7 @@ export const PassengerTrackingMap: React.FC<PassengerTrackingMapProps> = ({
       pitchWithRotate: false,
     });
 
-    map.on('load', () => {
+    map.on('style.load', () => {
       addLaJagua3DLayers(map, { isDark: true, is3D: false });
     });
 

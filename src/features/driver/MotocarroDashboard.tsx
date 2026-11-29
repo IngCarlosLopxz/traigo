@@ -1437,6 +1437,10 @@ export const MotocarroDashboard: React.FC = () => {
         pitchWithRotate: false,
       });
 
+      map.on("style.load", () => {
+        addLaJagua3DLayers(map, { isDark: true });
+      });
+
       map.on("load", () => {
         const el = document.createElement("div");
         el.className = "relative flex items-center justify-center select-none cursor-pointer";

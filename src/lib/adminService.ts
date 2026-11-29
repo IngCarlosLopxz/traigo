@@ -185,6 +185,32 @@ const settingsListeners = new Set<(settings: SystemSettings) => void>();
 let settingsChannel: ReturnType<typeof supabase.channel> | null = null;
 let settingsCleanupWindow: (() => void) | null = null;
 
+const SETTINGS_SESSION_CACHE_KEY = "traigo_system_settings_session_cache";
+const SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
+
+function getCachedSettingsFromSession(): SystemSettings | null {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    const raw = sessionStorage.getItem(SETTINGS_SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { ts?: number; data?: SystemSettings };
+    if (parsed?.ts && parsed?.data && Date.now() - parsed.ts < SETTINGS_CACHE_TTL_MS) {
+      return { ...DEFAULT_SETTINGS, ...parsed.data };
+    }
+  } catch {}
+  return null;
+}
+
+function setCachedSettingsInSession(settings: SystemSettings) {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    sessionStorage.setItem(
+      SETTINGS_SESSION_CACHE_KEY,
+      JSON.stringify({ ts: Date.now(), data: settings })
+    );
+  } catch {}
+}
+
 function uniqueChannelName(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `${prefix}_${Date.now()}_${rand}`;
@@ -204,10 +230,11 @@ if (import.meta.hot) {
   });
 }
 
-export type MediaFolder = "restaurants" | "products" | "banners" | "guilds";
+export type MediaFolder = "restaurants" | "products" | "banners" | "guilds" | "events";
 
 const MEDIA_LIMITS: Record<MediaFolder, { maxW: number; maxH: number; maxBytes: number }> = {
   banners: { maxW: 1200, maxH: 675, maxBytes: 420 * 1024 },
+  events: { maxW: 1080, maxH: 1920, maxBytes: 560 * 1024 },
   restaurants: { maxW: 960, maxH: 720, maxBytes: 380 * 1024 },
   products: { maxW: 720, maxH: 720, maxBytes: 320 * 1024 },
   guilds: { maxW: 600, maxH: 600, maxBytes: 280 * 1024 },
@@ -422,6 +449,7 @@ export const adminService = {
             if (payload.new && typeof payload.new === "object") {
               const updated = { ...DEFAULT_SETTINGS, ...payload.new } as SystemSettings;
               setLocal("system_settings", updated);
+              setCachedSettingsInSession(updated);
               notifyAll(updated);
             }
           }
@@ -469,7 +497,14 @@ export const adminService = {
     };
   },
 
-  async getSettings(): Promise<SystemSettings> {
+  async getSettings(force = false): Promise<SystemSettings> {
+    if (!force) {
+      const cached = getCachedSettingsFromSession();
+      if (cached) {
+        return cached;
+      }
+    }
+
     try {
       const { data, error } = await supabase
         .from("system_settings")
@@ -478,9 +513,10 @@ export const adminService = {
         .maybeSingle();
 
       if (!error && data) {
-        const merged = { ...DEFAULT_SETTINGS, ...data };
+        const merged = { ...DEFAULT_SETTINGS, ...data } as SystemSettings;
         setLocal("system_settings", merged);
-        return merged as SystemSettings;
+        setCachedSettingsInSession(merged);
+        return merged;
       }
     } catch (e) {
       console.warn("Supabase system_settings no disponible, usando fallback local:", e);
@@ -489,10 +525,11 @@ export const adminService = {
   },
 
   async updateSettings(updates: Partial<SystemSettings>): Promise<SystemSettings> {
-    const current = await this.getSettings();
+    const current = await this.getSettings(true);
     const merged = { ...current, ...updates, updated_at: new Date().toISOString() };
 
     setLocal("system_settings", merged);
+    setCachedSettingsInSession(merged);
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -1160,6 +1197,7 @@ export const adminService = {
       { name: "promotions", label: "Tiquetes", desc: "Cupones y descuentos activos" },
       { name: "guilds", label: "Gremios", desc: "Asociaciones de motocarristas y ranking" },
       { name: "banners", label: "Banners", desc: "Carrusel promocional de la app" },
+      { name: "events", label: "Eventos", desc: "Eventos gastronómicos, festivales y anuncios emergentes" },
       { name: "system_settings", label: "Configuración", desc: "Estado del sistema, módulos y puntos" },
     ];
 
