@@ -12,6 +12,7 @@ import { supabase } from "../../lib/supabase";
 import { adminService } from "../../lib/adminService";
 import { applyAppTheme } from "../../lib/theme";
 import { DriverBottomNavBar, type DriverNavTab } from "../../components/DriverBottomNavBar";
+import { OrderAttachmentsPreview } from "../../components/OrderAttachmentsPreview";
 import type { Order, Guild } from "../../types/database.types";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
@@ -415,7 +416,7 @@ export const RepartidorDashboard: React.FC = () => {
     () =>
       availableOrders.filter((o) => {
         if (dismissedOrderIds[o.id]) return false;
-        if (o.pickup_lng && o.pickup_lat) {
+        if (o.pickup_lng && o.pickup_lat && !o.is_errand) {
           const dist = getDistanceKm(driverCoords, [Number(o.pickup_lng), Number(o.pickup_lat)]);
           return dist <= PERIMETER_KM;
         }
@@ -1017,17 +1018,30 @@ export const RepartidorDashboard: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500 text-white flex items-center gap-1">
-                    <Navigation className="w-3 h-3" />
-                    {activeOrder.status === "confirmado" ? "Recoger pedido" : "En camino"}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500 text-slate-950 flex items-center gap-1">
+                      <Navigation className="w-3 h-3" />
+                      {activeOrder.status === "confirmado" ? "Recoger pedido" : "En camino"}
+                    </span>
+                    {activeOrder.is_errand && (
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        Envío / Mandado
+                      </span>
+                    )}
+                  </div>
                   <span className="text-sm font-black text-emerald-500">
                     {money(activeOrder.amount)}
                   </span>
                 </div>
-                <p className="text-xs font-extrabold truncate">
+                <p className="text-xs font-extrabold leading-relaxed line-clamp-3">
                   {activeOrder.description || "Domicilio en curso"}
                 </p>
+                <OrderAttachmentsPreview
+                  audioUrl={activeOrder.audio_url}
+                  audioDurationSec={activeOrder.audio_duration_sec}
+                  imageUrls={activeOrder.image_urls}
+                  compact
+                />
                 <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400">
                   <div className="truncate">
                     <span className="font-bold text-emerald-500">Recoger:</span>{" "}
@@ -1049,6 +1063,23 @@ export const RepartidorDashboard: React.FC = () => {
                       title="Llamar cliente"
                     >
                       <Phone className="w-4 h-4 text-emerald-500" />
+                    </button>
+                  )}
+                  {activeOrder.pickup_lat && activeOrder.pickup_lng && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          `https://www.google.com/maps/search/?api=1&query=${activeOrder.pickup_lat},${activeOrder.pickup_lng}`,
+                          "_blank"
+                        )
+                      }
+                      className={`tap h-10 w-10 rounded-xl grid place-items-center border cursor-pointer shrink-0 ${
+                        isDarkMode ? "bg-slate-800 border-slate-700" : "bg-slate-100 border-slate-200"
+                      }`}
+                      title="Abrir ubicación en Google Maps"
+                    >
+                      <MapPin className="w-4 h-4 text-sky-400" />
                     </button>
                   )}
                   <button
@@ -1369,13 +1400,26 @@ export const RepartidorDashboard: React.FC = () => {
                           isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-black">{order.pickup_address}</span>
-                          <span className="text-xs font-black text-emerald-500">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {order.is_errand && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[9px] font-black uppercase shrink-0">
+                                Envío
+                              </span>
+                            )}
+                            <span className="text-xs font-black truncate">{order.pickup_address}</span>
+                          </div>
+                          <span className="text-xs font-black text-emerald-500 shrink-0">
                             {money(order.amount)}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-400">{order.description}</p>
+                        <p className="text-[11px] text-slate-300 whitespace-pre-wrap">{order.description}</p>
+                        <OrderAttachmentsPreview
+                          audioUrl={order.audio_url}
+                          audioDurationSec={order.audio_duration_sec}
+                          imageUrls={order.image_urls}
+                          compact
+                        />
                         <button
                           type="button"
                           onClick={() => {
@@ -1662,13 +1706,19 @@ export const RepartidorDashboard: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="h-10 w-10 rounded-2xl bg-emerald-500/15 text-emerald-500 grid place-items-center shrink-0">
-                      <Bike className="w-5 h-5" />
+                      {currentOffer.is_errand ? (
+                        <Package className="w-5 h-5" />
+                      ) : (
+                        <Bike className="w-5 h-5" />
+                      )}
                     </div>
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500">
-                        Dentro del perímetro
+                        {currentOffer.is_errand ? "Nuevo Envío / Mandado" : "Dentro del perímetro"}
                       </span>
-                      <h3 className="text-base font-black leading-tight">Carrera disponible</h3>
+                      <h3 className="text-base font-black leading-tight">
+                        {currentOffer.is_errand ? "Solicitud de cliente" : "Carrera disponible"}
+                      </h3>
                     </div>
                   </div>
                   <span className="text-lg font-black text-emerald-500 tabular-nums">
@@ -1677,13 +1727,18 @@ export const RepartidorDashboard: React.FC = () => {
                 </div>
 
                 <div
-                  className={`p-3.5 rounded-2xl border space-y-2 text-xs ${
+                  className={`p-3.5 rounded-2xl border space-y-2.5 text-xs max-h-[42dvh] overflow-y-auto ${
                     isDarkMode ? "bg-slate-950/60 border-slate-800" : "bg-slate-50 border-slate-200"
                   }`}
                 >
-                  <p className="font-extrabold text-sm">
+                  <p className="font-extrabold text-sm leading-relaxed whitespace-pre-wrap">
                     {currentOffer.description || "Domicilio disponible"}
                   </p>
+                  <OrderAttachmentsPreview
+                    audioUrl={currentOffer.audio_url}
+                    audioDurationSec={currentOffer.audio_duration_sec}
+                    imageUrls={currentOffer.image_urls}
+                  />
                   <div className="flex items-start gap-2">
                     <MapPin className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                     <span className="font-medium">

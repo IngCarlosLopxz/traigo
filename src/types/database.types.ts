@@ -110,6 +110,10 @@ export interface Order {
   client_rating?: number;
   driver_rating?: number;
   rating_comment?: string;
+  is_errand?: boolean;
+  audio_url?: string | null;
+  audio_duration_sec?: number | null;
+  image_urls?: string[] | null;
   created_at: string;
   updated_at: string;
   client?: Profile;
