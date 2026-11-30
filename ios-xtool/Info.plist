@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>Traigo</string>
+    <key>UIUserInterfaceStyle</key>
+    <string>Dark</string>
+    <key>UIStatusBarStyle</key>
+    <string>UIStatusBarStyleLightContent</string>
+    <key>UIViewControllerBasedStatusBarAppearance</key>
+    <true/>
+    <key>UILaunchScreen</key>
+    <dict>
+        <key>UIColorName</key>
+        <string></string>
+    </dict>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+    </array>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <true/>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Traigo necesita acceso a tu red local para conectarse al servidor de pruebas.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Traigo usa tu ubicación para mostrar el mapa y enviar domiciliarios o conductores a tu punto exacto.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Traigo usa el micrófono para grabar notas de voz en tus solicitudes de envíos y mandados.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Traigo usa la cámara para tomar y adjuntar fotos en tus envíos y pedidos.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Traigo accede a tus fotos para adjuntar imágenes en tus envíos y perfil.</string>
+</dict>
+</plist>
