@@ -30,6 +30,8 @@
     <string>Traigo necesita acceso a tu red local para conectarse al servidor de pruebas.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Traigo usa tu ubicación para mostrar el mapa y enviar domiciliarios o conductores a tu punto exacto.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Traigo usa tu ubicación en segundo plano mientras estés disponible o en un servicio activo para asignar pedidos y mostrar tu recorrido.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Traigo usa el micrófono para grabar notas de voz en tus solicitudes de envíos y mandados.</string>
     <key>NSCameraUsageDescription</key>

@@ -160,7 +160,48 @@ export default function App() {
   }, [isSystemMaintenance, user, isAdmin, isLoading, signOut]);
 
   if (isLoading) {
-    return null;
+    return (
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          width: "100vw",
+          height: "100dvh",
+          margin: 0,
+          padding: 0,
+          boxSizing: "border-box",
+          background: "#0c0c0e",
+          color: "#f8fafc",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+          <div className="w-[26px] h-[26px] rounded-full border-[2.5px] border-emerald-500/20 border-t-emerald-500 animate-spin mb-2.5" />
+          <div className="text-xs font-semibold text-slate-300 tracking-wide">
+            Cargando Traigo...
+          </div>
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: "max(24px, env(safe-area-inset-bottom))",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <img
+            src="/leapcolplash.png"
+            alt="From leapcol"
+            style={{ height: 28, width: "auto", maxWidth: 92, objectFit: "contain", opacity: 0.9 }}
+          />
+        </div>
+      </div>
+    );
   }
 
   if (isSystemMaintenance && !(isAdmin && adminWantsDashboard)) {
