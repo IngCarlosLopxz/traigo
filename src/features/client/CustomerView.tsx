@@ -192,6 +192,7 @@ export function CustomerView() {
   const [passengers, setPassengers] = useState<"1" | "2" | "more">("1");
   const [rideVehicle, setRideVehicle] = useState<"moto" | "carro">("moto");
   const [isSelectingPax, setIsSelectingPax] = useState<boolean>(false);
+  const [hasIslandAnimated, setHasIslandAnimated] = useState<boolean>(false);
   const [driverSelectStep, setDriverSelectStep] = useState<"vehicle" | "prices">("vehicle");
   const paxSelectorRef = useRef<HTMLDivElement>(null);
 
@@ -347,6 +348,19 @@ export function CustomerView() {
   }, [cartItems]);
 
   const [confirmState, setConfirmState] = useState<"idle" | "loading" | "done">("idle");
+
+  useEffect(() => {
+    if (mode !== "ride") {
+      setHasIslandAnimated(false);
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (!isSelectingPax && confirmState !== "loading" && hasIslandAnimated) {
+      const timer = setTimeout(() => setHasIslandAnimated(false), 380);
+      return () => clearTimeout(timer);
+    }
+  }, [isSelectingPax, confirmState, hasIslandAnimated]);
   const [activeRideOrder, setActiveRideOrder] = useState<Order | null>(null);
   const [rideStartTime, setRideStartTime] = useState<number | null>(null);
   const [locateState, setLocateState] = useState<"idle" | "loading" | "success">("idle");
@@ -782,10 +796,11 @@ export function CustomerView() {
         }));
         setUserOrders(normalized as unknown as Order[]);
 
-        // Sincronizar pedido activo de domicilio desde la base de datos para que no se borre
+        // Sincronizar pedido activo de domicilio de comida (excluyendo envíos/mandados que tienen su propia pestaña)
         const activeDbDomicilio = data.find(
           (o: any) =>
             o.order_type === "domicilio" &&
+            !o.is_errand &&
             ["solicitado", "confirmado", "en_camino", "en_sitio"].includes(o.status)
         );
 
@@ -2929,212 +2944,299 @@ export function CustomerView() {
             )}
 
 
-            {/* CONTENEDOR DE LA ISLA DINÁMICA: GPU-ONLY (transform + opacity), SIN LAYOUT THRASHING NI BLUR COSTOSO */}
+            {/* CONTENEDOR DE LA ISLA DINÁMICA: MORPH LÍQUIDO EN 2 ETAPAS ESTILO IPHONE (1° LADOS, 2° ABAJO) */}
             {mode === "ride" && confirmState !== "done" && (
               <div
                 ref={paxSelectorRef}
-                style={{ contain: "layout style" }}
                 className="relative z-20 w-full pointer-events-none flex justify-center"
               >
-                <AnimatePresence mode="sync" initial={false}>
-                  {confirmState === "loading" ? (
-                    <motion.div
-                      key="loading"
-                      initial={{ opacity: 0, scale: 0.96, y: -4 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.96, y: -4 }}
-                      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                      style={{
-                        willChange: "transform, opacity",
-                        backfaceVisibility: "hidden",
-                        WebkitBackfaceVisibility: "hidden",
-                      }}
-                      className="pointer-events-auto w-full rounded-3xl bg-slate-900 border border-emerald-500/35 text-white shadow-[0_18px_45px_rgba(0,0,0,0.72)] flex items-center justify-between gap-2 px-3.5 py-3 select-none whitespace-nowrap transform-gpu"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <svg className="h-4 w-4 animate-spin text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none">
-                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
-                          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                        </svg>
-                        <span className="text-xs font-black truncate text-white whitespace-nowrap">
-                          Buscando {rideVehicle === "carro" ? "carro" : "moto"}…
-                        </span>
-                        <span className="text-xs font-extrabold text-emerald-400 shrink-0 whitespace-nowrap">
-                          · {money(rideVehicle === "carro" ? (passengers === "1" ? 14000 : passengers === "2" ? 16500 : 20000) : 10000)}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCancelRide}
-                        className="tap p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
-                        title="Cancelar búsqueda"
+                <motion.div
+                  initial={false}
+                  animate={
+                    confirmState === "loading"
+                      ? {
+                          width: "calc(100% - 0px)",
+                          height: 52,
+                          borderRadius: 24,
+                          backgroundColor: "#151518",
+                          borderColor: "rgba(16, 185, 129, 0.35)",
+                        }
+                      : isSelectingPax
+                      ? {
+                          width: ["calc(100% - 116px)", "calc(100% - 0px)", "calc(100% - 0px)"],
+                          height: [48, 50, 164],
+                          borderRadius: [24, 25, 28],
+                          backgroundColor: ["#10b981", "#151518", "#151518"],
+                          borderColor: [
+                            "rgba(52, 211, 153, 0.9)",
+                            "rgba(255, 255, 255, 0.14)",
+                            "rgba(255, 255, 255, 0.14)",
+                          ],
+                        }
+                      : hasIslandAnimated
+                      ? {
+                          width: ["calc(100% - 0px)", "calc(100% - 0px)", "calc(100% - 116px)"],
+                          height: [164, 48, 48],
+                          borderRadius: [28, 24, 24],
+                          backgroundColor: ["#151518", "#10b981", "#10b981"],
+                          borderColor: [
+                            "rgba(255, 255, 255, 0.14)",
+                            "rgba(52, 211, 153, 0.9)",
+                            "rgba(52, 211, 153, 0.9)",
+                          ],
+                        }
+                      : {
+                          width: "calc(100% - 116px)",
+                          height: 48,
+                          borderRadius: 24,
+                          backgroundColor: "#10b981",
+                          borderColor: "rgba(52, 211, 153, 0.9)",
+                        }
+                  }
+                  transition={
+                    confirmState === "loading"
+                      ? { duration: 0.28, ease: [0.32, 0.72, 0, 1] }
+                      : isSelectingPax
+                      ? {
+                          duration: 0.42,
+                          times: [0, 0.42, 1],
+                          ease: [0.22, 1.12, 0.36, 1],
+                        }
+                      : hasIslandAnimated
+                      ? {
+                          duration: 0.34,
+                          times: [0, 0.55, 1],
+                          ease: [0.32, 0.72, 0, 1],
+                        }
+                      : { duration: 0 }
+                  }
+                  style={{
+                    willChange: "width, height, border-radius, background-color, transform",
+                    transform: "translateZ(0)",
+                    backfaceVisibility: "hidden",
+                    WebkitBackfaceVisibility: "hidden",
+                  }}
+                  className={`pointer-events-auto border overflow-hidden select-none transform-gpu flex items-center justify-center ${
+                    confirmState === "loading"
+                      ? "shadow-[0_18px_45px_rgba(0,0,0,0.72)]"
+                      : isSelectingPax
+                      ? "shadow-[0_24px_60px_rgba(0,0,0,0.78)]"
+                      : "shadow-[0_10px_28px_rgba(16,185,129,0.4)]"
+                  }`}
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    {confirmState === "loading" ? (
+                      <motion.div
+                        key="loading"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.12 }}
+                        className="w-full h-full flex items-center justify-between gap-2 px-3.5 text-white whitespace-nowrap"
                       >
-                        <X className="h-3.5 w-3.5 text-white" />
-                      </button>
-                    </motion.div>
-                  ) : isSelectingPax ? (
-                    <motion.div
-                      key="selecting"
-                      initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                      style={{
-                        willChange: "transform, opacity",
-                        backfaceVisibility: "hidden",
-                        WebkitBackfaceVisibility: "hidden",
-                      }}
-                      className="pointer-events-auto w-full rounded-[28px] bg-slate-900 border border-white/15 text-white shadow-[0_24px_60px_rgba(0,0,0,0.78)] p-4 select-none overflow-hidden transform-gpu"
-                    >
-                      {driverSelectStep === "vehicle" ? (
-                        /* PASO 1: SOLO LOS 2 CUADROS LIMPIOS (MOTO CARRO Y MOTO) */
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between px-1 h-7 gap-2">
-                            <div className="flex items-center gap-1.5 text-slate-200 min-w-0">
-                              <Users className="h-4 w-4 text-emerald-400 shrink-0" />
-                              <span className="text-xs sm:text-[13px] font-black tracking-wide text-white truncate">
-                                ¿Qué conductor necesitas?
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setIsSelectingPax(false)}
-                              className="tap p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
-                              title="Cerrar"
-                            >
-                              <X className="h-4 w-4 text-white" />
-                            </button>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5 w-full">
-                            {/* Cuadro 1: Moto Carro con logo de Tuk-Tuk */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRideVehicle("carro");
-                                setDriverSelectStep("prices");
-                              }}
-                              className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm text-center"
-                            >
-                              <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1.5 shadow-inner">
-                                <TukTukIcon className="h-6 w-6" />
-                              </div>
-                              <span className="text-sm font-black text-white tracking-wide">Moto Carro</span>
-                            </button>
-
-                            {/* Cuadro 2: Moto */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRideVehicle("moto");
-                                setDriverSelectStep("prices");
-                              }}
-                              className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm text-center"
-                            >
-                              <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1.5 shadow-inner">
-                                <Bike className="h-6 w-6" />
-                              </div>
-                              <span className="text-sm font-black text-white tracking-wide">Moto</span>
-                            </button>
-                          </div>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <svg className="h-4 w-4 animate-spin text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
+                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                          </svg>
+                          <span className="text-xs font-black truncate text-white whitespace-nowrap">
+                            Buscando {rideVehicle === "carro" ? "carro" : "moto"}…
+                          </span>
+                          <span className="text-xs font-extrabold text-emerald-400 shrink-0 whitespace-nowrap">
+                            · {money(rideVehicle === "carro" ? (passengers === "1" ? 14000 : passengers === "2" ? 16500 : 20000) : 10000)}
+                          </span>
                         </div>
-                      ) : (
-                        /* PASO 2: PRECIOS INSTANTÁNEOS SIN ESPERA BLOQUEANTE */
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between px-1 h-7 gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setDriverSelectStep("vehicle")}
-                              className="tap flex items-center gap-1 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                        <button
+                          type="button"
+                          onClick={handleCancelRide}
+                          className="tap p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+                          title="Cancelar búsqueda"
+                        >
+                          <X className="h-3.5 w-3.5 text-white" />
+                        </button>
+                      </motion.div>
+                    ) : isSelectingPax ? (
+                      <motion.div
+                        key="selecting"
+                        initial={{ opacity: 0, scale: 0.97 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.97 }}
+                        transition={{ duration: 0.14, delay: 0.08 }}
+                        className="w-full h-full p-4 text-white"
+                      >
+                        <AnimatePresence mode="wait" initial={false}>
+                          {driverSelectStep === "vehicle" ? (
+                            /* PASO 1: SOLO LOS 2 CUADROS LIMPIOS (MOTO CARRO Y MOTO) */
+                            <motion.div
+                              key="step-vehicle"
+                              initial={{ opacity: 0, x: -12, scale: 0.98 }}
+                              animate={{ opacity: 1, x: 0, scale: 1 }}
+                              exit={{ opacity: 0, x: -12, scale: 0.98 }}
+                              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                              style={{ willChange: "transform, opacity" }}
+                              className="space-y-3 transform-gpu"
                             >
-                              <ChevronLeft className="h-4 w-4" />
-                              <span>Volver</span>
-                            </button>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="text-xs sm:text-[13px] font-black tracking-wide text-white truncate">
-                                Precios en {rideVehicle === "carro" ? "Moto Carro" : "Moto"}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsSelectingPax(false);
-                                setDriverSelectStep("vehicle");
-                              }}
-                              className="tap p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
-                              title="Cerrar"
-                            >
-                              <X className="h-4 w-4 text-white" />
-                            </button>
-                          </div>
-
-                          {/* Opciones según vehículo: Moto solo 1 persona, Moto Carro hasta 3 */}
-                          {rideVehicle === "carro" ? (
-                            <div className="grid grid-cols-3 gap-2 w-full">
-                              {[
-                                { id: "1" as const, label: "1 persona", price: 14000 },
-                                { id: "2" as const, label: "2 personas", price: 16500 },
-                                { id: "more" as const, label: "3 personas", price: 20000 },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => handleConfirmClick(opt.id)}
-                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm text-center"
-                                >
-                                  <span className="text-xs sm:text-[13px] font-black text-white leading-tight">{opt.label}</span>
-                                  <span className="text-xs sm:text-[13px] font-black text-emerald-400 mt-1.5">
-                                    {money(opt.price)}
+                              <div className="flex items-center justify-between px-1 h-7 gap-2">
+                                <div className="flex items-center gap-1.5 text-slate-200 min-w-0">
+                                  <Users className="h-4 w-4 text-emerald-400 shrink-0" />
+                                  <span className="text-xs sm:text-[13px] font-black tracking-wide text-white truncate">
+                                    ¿Qué conductor necesitas?
                                   </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setIsSelectingPax(false)}
+                                  className="tap p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+                                  title="Cerrar"
+                                >
+                                  <X className="h-4 w-4 text-white" />
                                 </button>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="w-full">
-                              <button
-                                type="button"
-                                onClick={() => handleConfirmClick("1")}
-                                className="tap group transform-gpu flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm w-full"
-                              >
-                                <div className="flex items-center gap-3.5">
-                                  <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-inner">
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2.5 w-full">
+                                {/* Cuadro 1: Moto Carro con logo de Tuk-Tuk */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRideVehicle("carro");
+                                    setDriverSelectStep("prices");
+                                  }}
+                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm text-center"
+                                >
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1.5 shadow-inner">
+                                    <TukTukIcon className="h-6 w-6" />
+                                  </div>
+                                  <span className="text-sm font-black text-white tracking-wide">Moto Carro</span>
+                                </button>
+
+                                {/* Cuadro 2: Moto */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRideVehicle("moto");
+                                    setDriverSelectStep("prices");
+                                  }}
+                                  className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm text-center"
+                                >
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1.5 shadow-inner">
                                     <Bike className="h-6 w-6" />
                                   </div>
-                                  <div className="text-left">
-                                    <div className="text-sm font-black text-white">1 persona</div>
-                                    <div className="text-xs text-slate-400 font-medium">Viaje individual seguro</div>
-                                  </div>
-                                </div>
-                                <div className="flex flex-col items-end">
-                                  <span className="text-sm sm:text-base font-black text-emerald-400">
-                                    {money(10000)}
+                                  <span className="text-sm font-black text-white tracking-wide">Moto</span>
+                                </button>
+                              </div>
+                            </motion.div>
+                          ) : (
+                            /* PASO 2: PRECIOS INSTANTÁNEOS CON ANIMACIÓN LÍQUIDA */
+                            <motion.div
+                              key={`step-prices-${rideVehicle}`}
+                              initial={{ opacity: 0, x: 14, scale: 0.97 }}
+                              animate={{ opacity: 1, x: 0, scale: 1 }}
+                              exit={{ opacity: 0, x: 14, scale: 0.97 }}
+                              transition={{ duration: 0.18, ease: [0.22, 1.08, 0.36, 1] }}
+                              style={{ willChange: "transform, opacity" }}
+                              className="space-y-3 transform-gpu"
+                            >
+                              <div className="flex items-center justify-between px-1 h-7 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setDriverSelectStep("vehicle")}
+                                  className="tap flex items-center gap-1 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                                >
+                                  <ChevronLeft className="h-4 w-4" />
+                                  <span>Volver</span>
+                                </button>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-xs sm:text-[13px] font-black tracking-wide text-white truncate">
+                                    Precios en {rideVehicle === "carro" ? "Moto Carro" : "Moto"}
                                   </span>
-                                  <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">Pedir viaje</span>
                                 </div>
-                              </button>
-                            </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsSelectingPax(false);
+                                    setDriverSelectStep("vehicle");
+                                  }}
+                                  className="tap p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+                                  title="Cerrar"
+                                >
+                                  <X className="h-4 w-4 text-white" />
+                                </button>
+                              </div>
+
+                              {/* Opciones según vehículo: Moto solo 1 persona, Moto Carro hasta 3 */}
+                              {rideVehicle === "carro" ? (
+                                <div className="grid grid-cols-3 gap-2 w-full">
+                                  {[
+                                    { id: "1" as const, label: "1 persona", price: 14000 },
+                                    { id: "2" as const, label: "2 personas", price: 16500 },
+                                    { id: "more" as const, label: "3 personas", price: 20000 },
+                                  ].map((opt, idx) => (
+                                    <motion.button
+                                      key={opt.id}
+                                      type="button"
+                                      initial={{ opacity: 0, y: 8, scale: 0.94 }}
+                                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                                      transition={{
+                                        duration: 0.2,
+                                        delay: idx * 0.04,
+                                        ease: [0.22, 1.1, 0.36, 1],
+                                      }}
+                                      onClick={() => handleConfirmClick(opt.id)}
+                                      className="tap group transform-gpu flex flex-col items-center justify-center h-[90px] px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm text-center"
+                                    >
+                                      <span className="text-xs sm:text-[13px] font-black text-white leading-tight">{opt.label}</span>
+                                      <span className="text-xs sm:text-[13px] font-black text-emerald-400 mt-1.5">
+                                        {money(opt.price)}
+                                      </span>
+                                    </motion.button>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="w-full">
+                                  <motion.button
+                                    type="button"
+                                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    transition={{
+                                      duration: 0.2,
+                                      ease: [0.22, 1.1, 0.36, 1],
+                                    }}
+                                    onClick={() => handleConfirmClick("1")}
+                                    className="tap group transform-gpu flex items-center justify-between h-[90px] px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 hover:border-emerald-500/60 cursor-pointer active:scale-95 shadow-sm w-full"
+                                  >
+                                    <div className="flex items-center gap-3.5">
+                                      <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shadow-inner">
+                                        <Bike className="h-6 w-6" />
+                                      </div>
+                                      <div className="text-left">
+                                        <div className="text-sm font-black text-white">1 persona</div>
+                                        <div className="text-xs text-slate-400 font-medium">Viaje individual seguro</div>
+                                      </div>
+                                    </div>
+                                    <div className="flex flex-col items-end">
+                                      <span className="text-sm sm:text-base font-black text-emerald-400">
+                                        {money(10000)}
+                                      </span>
+                                      <span className="text-[10px] uppercase font-bold text-slate-400 mt-0.5">Pedir viaje</span>
+                                    </div>
+                                  </motion.button>
+                                </div>
+                              )}
+                            </motion.div>
                           )}
-                        </div>
-                      )}
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="collapsed"
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
-                      style={{
-                        willChange: "transform, opacity",
-                        backfaceVisibility: "hidden",
-                        WebkitBackfaceVisibility: "hidden",
-                      }}
-                      className="pointer-events-auto w-[calc(100%-116px)] h-12 rounded-full bg-emerald-500 border border-emerald-400/90 text-slate-950 shadow-[0_10px_28px_rgba(16,185,129,0.4)] flex justify-center items-center whitespace-nowrap select-none transform-gpu"
-                    >
-                      <button
+                        </AnimatePresence>
+                      </motion.div>
+                    ) : (
+                      <motion.button
+                        key="collapsed"
                         id="btn-confirm"
                         type="button"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.1 }}
                         onClick={() => {
+                          setHasIslandAnimated(true);
                           setDriverSelectStep("vehicle");
                           setIsSelectingPax(true);
                         }}
@@ -3144,10 +3246,10 @@ export function CustomerView() {
                         <span className="text-[14px] font-black tracking-wide whitespace-nowrap">
                           Pedir conductor
                         </span>
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
               </div>
             )}
           </div>
@@ -6823,6 +6925,12 @@ export function CustomerView() {
         {mode === "delivery" && systemSettings.delivery_module_enabled !== false && (
           <EntregasView
             isDarkMode={isDarkMode}
+            userId={user?.id || null}
+            userPhone={profile?.phone || ""}
+            userCoords={userCoords}
+            onRefreshParentOrders={() => {
+              void fetchOrders();
+            }}
             onOpenMenu={() => setDrawerOpen(true)}
             showToast={showToast}
           />
